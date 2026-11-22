@@ -1,0 +1,15 @@
+{
+  "season": 2024,
+  "rounds_ingested": [
+    1
+  ],
+  "jolpica_base_url": "https://api.jolpi.ca/ergast/f1",
+  "openf1_base_url": "https://api.openf1.org/v1",
+  "timestamp": "2026-11-20T18:12:49.522255+00:00",
+  "row_counts": {
+    "r01_laps": 1129,
+    "r01_pitstops": 43,
+    "compounds": 63
+  },
+  "content_hash": "4809edc848fec051"
+}

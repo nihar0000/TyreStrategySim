@@ -1,0 +1,78 @@
+# Per-circuit overrides — only values that CANNOT be estimated from timing data.
+# The pipeline overwrites pit_lane_delta_prior_s once empirical data is fitted;
+# these priors are used as fallbacks (e.g. when a circuit is new to the dataset).
+#
+# Keys must match the circuit slugs used in the ingest layer (verify in Phase 1).
+# Pit-lane delta priors are from public circuit guides (Autosport, FIA circuit notes).
+
+bahrain:
+  pit_lane_delta_prior_s: 22.0
+
+saudi_arabia:
+  pit_lane_delta_prior_s: 24.0
+
+australia:
+  pit_lane_delta_prior_s: 24.0
+
+japan:
+  pit_lane_delta_prior_s: 22.0
+
+china:
+  pit_lane_delta_prior_s: 22.0
+
+miami:
+  pit_lane_delta_prior_s: 23.0
+
+emilia_romagna:
+  pit_lane_delta_prior_s: 22.0
+
+monaco:
+  pit_lane_delta_prior_s: 28.0  # long, slow pit lane
+
+canada:
+  pit_lane_delta_prior_s: 22.0
+
+spain:
+  pit_lane_delta_prior_s: 21.0
+
+austria:
+  pit_lane_delta_prior_s: 19.0  # shortest pit lane on calendar
+
+great_britain:
+  pit_lane_delta_prior_s: 21.0
+
+hungary:
+  pit_lane_delta_prior_s: 22.0
+
+belgium:
+  pit_lane_delta_prior_s: 19.0
+
+netherlands:
+  pit_lane_delta_prior_s: 22.0
+
+italy:
+  pit_lane_delta_prior_s: 22.0  # Monza
+
+azerbaijan:
+  pit_lane_delta_prior_s: 24.0
+
+singapore:
+  pit_lane_delta_prior_s: 26.0
+
+united_states:
+  pit_lane_delta_prior_s: 23.0  # COTA
+
+mexico:
+  pit_lane_delta_prior_s: 22.0
+
+brazil:
+  pit_lane_delta_prior_s: 22.0
+
+las_vegas:
+  pit_lane_delta_prior_s: 24.0
+
+qatar:
+  pit_lane_delta_prior_s: 22.0
+
+abu_dhabi:
+  pit_lane_delta_prior_s: 22.0

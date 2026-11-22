@@ -1,0 +1,118 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tyresim"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    # dataframes / arrays
+    "pandas>=2.2,<3",
+    "numpy>=1.26,<3",
+    "pyarrow>=15,<20",
+    # modelling
+    "scikit-learn>=1.4,<2",
+    "statsmodels>=0.14,<1",
+    # data validation
+    "pandera>=0.19,<1",
+    # config
+    "pydantic-settings>=2.3,<3",
+    "pyyaml>=6.0,<7",
+    "python-dotenv>=1.0,<2",
+    # artifact serialization
+    "joblib>=1.4,<2",
+    # CLI
+    "typer>=0.12,<1",
+    # viz / app
+    "plotly>=5.20,<7",
+    "streamlit>=1.40,<2",
+    # logging
+    "structlog>=24.1,<26",
+    # HTTP (Jolpica F1 API, unauthenticated)
+    "requests>=2.31,<3",
+]
+
+[project.optional-dependencies]
+# Requires a paid F1TV Access account (https://f1tv.formula1.com/).
+# Since October 2026 all F1 timing APIs require authentication.
+# When credentials are available: uv sync --extra fastf1
+fastf1 = ["fastf1>=3.9,<4"]
+
+[project.scripts]
+tyresim = "tyresim.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.1,<9",
+    "pytest-cov>=5.0,<7",
+    "pytest-benchmark>=4.0,<6",
+    "hypothesis>=6.100,<7",
+    "ruff>=0.8,<1",
+    "mypy>=1.11,<2",
+    "pandas-stubs>=2.2,<3",
+    "pre-commit>=3.7,<5",
+    "types-PyYAML>=6.0,<7",
+    "types-requests>=2.31,<3",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tyresim"]
+
+# ── Ruff ──────────────────────────────────────────────────────────────────────
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "TCH", "ANN"]
+ignore = [
+    "ANN401",  # allow Any in select places
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**"             = ["ANN", "TC", "E501"]  # tests: no type annotations, no TC moves, long lines ok
+"app/**"               = ["ANN"]
+"src/tyresim/cli.py"   = ["E501"]       # CLI help strings and markdown tables exceed 100 chars
+
+# ── Mypy ─────────────────────────────────────────────────────────────────────
+[tool.mypy]
+python_version = "3.12"
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_return_any = true
+
+# Full --strict on the core logic modules
+[[tool.mypy.overrides]]
+module = ["tyresim.models.*", "tyresim.sim.*"]
+strict = true
+
+# Third-party stubs are incomplete; silence import errors for them.
+# Add modules here as they are imported in src/.
+[[tool.mypy.overrides]]
+module = ["structlog.*", "pandera.*"]
+ignore_missing_imports = true
+
+# pandera's DataFrameSchema.__init__ has no type annotations in the installed stubs.
+[[tool.mypy.overrides]]
+module = ["tyresim.data.schemas"]
+disallow_untyped_calls = false
+
+# ── Pytest ────────────────────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=src/tyresim --cov-report=term-missing -q"
+markers = [
+    "integration: requires committed fixtures (run locally only)",
+    "network: makes real HTTP calls (never run in CI)",
+    "benchmark: performance benchmarks (run with --benchmark-enable)",
+]
+
+[tool.coverage.run]
+source = ["src/tyresim"]
+omit = ["*/cli.py"]

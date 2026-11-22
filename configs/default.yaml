@@ -1,0 +1,87 @@
+# ── Paths ─────────────────────────────────────────────────────────────────────
+data_dir: data
+artifacts_dir: artifacts
+reports_dir: reports
+
+# ── Data ingestion ─────────────────────────────────────────────────────────────
+# Primary seasons. 2026 is the main showcase; 2023–2025 for validation.
+# Do NOT pool 2026 with earlier seasons (regulation + tyre spec reset).
+seasons: [2023, 2024, 2025, 2026]
+
+# ── Lap-cleaning thresholds (PROJECT_SPEC §5) ──────────────────────────────────
+# Below 1.5 s gap to the car ahead a lap is in "dirty air" and unrepresentative
+# of the car's true pace. Laps removed by this rule are flagged, not deleted.
+traffic_gap_threshold_s: 1.5
+# k=3.5 gives robust IQR-style outlier removal per driver-stint. Lower k removes
+# more laps; higher k is more permissive. 3.5 is the standard MAD multiplier.
+outlier_mad_k: 3.5
+# If more than 50 % of a race's laps survive cleaning we flag it and exclude
+# it from model fitting. Races with too few clean laps produce unreliable fits.
+max_lap_removal_fraction: 0.50
+
+# ── Degradation model ─────────────────────────────────────────────────────────
+# Number of block-bootstrap resamples (by driver-stint) for uncertainty.
+# 200 is the minimum for stable 80 % intervals; 500 is better if time allows.
+n_bootstrap: 200
+# Race-progress slope γ should be negative (car gets faster as fuel burns off).
+# A rough prior: fuel effect ~0.03–0.08 s/lap, track evolution ~0.01–0.05 s/lap.
+# Flag (but don't auto-reject) if γ falls outside this range.
+gamma_plausible_range: [-0.15, 0.0]
+
+# ── Simulator ─────────────────────────────────────────────────────────────────
+# 10,000 sims gives stable P10/P50/P90 and <1 % sampling noise on win probability.
+n_sims: 10000
+# Stage-1 deterministic screen: keep the top-K strategies by expected time before
+# running full Monte Carlo. 50 is wide enough to avoid pruning good strategies.
+n_top_strategies: 50
+max_stops: 3
+# Fixed seed → reproducible rankings across runs. Record in every output file.
+random_seed: 42
+
+# ── Pit-loss sanity bounds (flag if outside this range) ───────────────────────
+# Empirically, pit-lane deltas range from ~18 s (Monza) to ~30 s (Monaco).
+# Values outside 10–40 s suggest a data error or unusual session.
+pit_loss_min_s: 10.0
+pit_loss_max_s: 40.0
+# Mixture component for slow-stop tail risk.
+# P(slow stop) ≈ 5 % of stops; extra time is roughly exponential with mean 4 s.
+p_slow_stop: 0.05
+slow_stop_extra_s_mean: 4.0
+
+# ── Safety Car / VSC ──────────────────────────────────────────────────────────
+# Under SC/VSC the pit lane delta is cheaper because the whole field slows.
+# 0.4 means a typical 22 s delta becomes ~9 s — a rough prior; tune from data.
+sc_pit_loss_multiplier: 0.4
+# Beta-Binomial prior for per-circuit SC rate (§7.3).
+# alpha=1, beta=4 implies a prior mean of ~20 % SC probability per race.
+sc_prior_alpha: 1.0
+sc_prior_beta: 4.0
+
+# ── Residual noise sanity ──────────────────────────────────────────────────────
+# Lap-to-lap noise σ above ~1 s indicates either dirty data or a circuit with
+# extreme variability. Flag it; the engineer should inspect the cleaning report.
+residual_sigma_warn_s: 1.0
+
+# ── Jolpica F1 API ─────────────────────────────────────────────────────────────
+# Free, unauthenticated Ergast successor. Used for race schedule (round numbers).
+jolpica_base_url: "https://api.jolpi.ca/ergast/f1"
+# Delay between consecutive requests to stay comfortably under the ~4 req/s limit.
+jolpica_request_delay_s: 0.3
+# Retries with exponential backoff on 429 / 5xx responses.
+jolpica_max_retries: 3
+
+# ── OpenF1 API ─────────────────────────────────────────────────────────────────
+# Free, unauthenticated API with lap times, tyre stints (compound!), and pit data.
+# Coverage starts from 2023. Identified by driver_number (int) per session.
+openf1_base_url: "https://api.openf1.org/v1"
+# Delay between consecutive requests (no documented limit; be conservative).
+openf1_request_delay_s: 0.1
+# Retries for transient failures.
+openf1_max_retries: 3
+
+# ── Safety Car heuristic ───────────────────────────────────────────────────────
+# Neither Jolpica nor OpenF1 provides TrackStatus codes for historical races.
+# Flag lap n as SC/VSC if the median lap time across all drivers on that lap
+# exceeds the rolling 5-lap median by this fraction. 0.20 = 20 %; tuned to
+# avoid false-positives on normal lap-time variance between compounds.
+sc_lap_time_pct_threshold: 0.20
