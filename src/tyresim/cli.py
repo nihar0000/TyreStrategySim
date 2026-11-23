@@ -290,6 +290,9 @@ def fit(
             season, inputs, cfg, np.random.default_rng([cfg.random_seed, season]), show
         )
         write_text(validation.to_json(), out_dir / "validation.json")
+    elif circuit is None:
+        # Validation skipped: don't leave an older run's scores next to new fits.
+        (out_dir / "validation.json").unlink(missing_ok=True)
 
     if circuit is None:
         write_text(fits_json(result, cfg), out_dir / "fits.json")

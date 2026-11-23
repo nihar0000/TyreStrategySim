@@ -198,7 +198,9 @@ def validation_markdown(v: SeasonValidation) -> list[str]:
         f"- GBM on residuals beat the structured model in {s.get('gbm_beats_structured')} of "
         f"{s.get('compared_gbm')} races",
         f"- Cross-race transfer (season-average slopes, leave-one-race-out) beat constant pace "
-        f"in {s.get('loro_beats_constant')} of {s.get('compared_loro')} races",
+        f"in {s.get('loro_beats_constant')} of {s.get('compared_loro')} races; forward "
+        f"chaining (earlier races only) in {s.get('fwd_beats_constant')} of "
+        f"{s.get('compared_fwd')}",
         f"- Stint-slope interval coverage (target {_num(_level(v), '.0%')}): parameter "
         f"{_num(_f(s.get('coverage_param')), '.0%')}, predictive "
         f"{_num(_f(s.get('coverage_predictive')), '.0%')} over {s.get('n_coverage')} stints",

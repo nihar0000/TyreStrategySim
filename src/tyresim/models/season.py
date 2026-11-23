@@ -36,6 +36,7 @@ from tyresim.features.stints import build_features, model_frame
 from tyresim.logging import git_sha
 from tyresim.models.degradation import (
     DRY_ORDER,
+    MODEL_VERSION,
     DegFit,
     DegFitError,
     PhysicsFlag,
@@ -43,7 +44,7 @@ from tyresim.models.degradation import (
     physics_flags,
 )
 from tyresim.models.pooling import PooledCompound, pool_season
-from tyresim.models.registry import ArtifactMeta, save_artifact
+from tyresim.models.registry import ArtifactMeta, save_artifact, sidecar_path
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -130,9 +131,14 @@ def fit_season(
     """Fit every cleanable race (or the one matching `circuit`); save artifacts.
 
     Raises SeasonFitError if there is no clean data or raw manifest, or if
-    `circuit` matches no race. NominationsError propagates if the
-    nominations file is broken or disagrees with the data.
+    `circuit` is empty or doesn't match exactly one race. NominationsError
+    propagates if the nominations file is broken or disagrees with the data.
+    A full-season run deletes artifacts of rounds it didn't fit, so a race
+    that is no longer fittable can't leave a stale model behind.
     """
+    if circuit is not None and not circuit.strip():
+        msg = "--circuit can't be empty"
+        raise SeasonFitError(msg)
     clean_files = sorted(clean_season_dir(cfg.data_dir, season).glob("r??/laps.parquet"))
     if not clean_files:
         msg = f"no clean data for {season}; run `tyresim clean --season {season}` first"
@@ -143,6 +149,19 @@ def fit_season(
         raise SeasonFitError(str(exc)) from exc
     nominations = load_nominations(cfg.compound_nominations_file)
     nominations_hash = file_hash(cfg.compound_nominations_file)
+
+    if circuit is not None:
+        names = {
+            int(f.parent.name[1:]): str(read_parquet(f)["race_name"].iloc[0]) for f in clean_files
+        }
+        hits = [r for r, n in names.items() if matches_circuit(n, r, circuit)]
+        if not hits:
+            msg = f"no {season} race matches --circuit {circuit!r}"
+            raise SeasonFitError(msg)
+        if len(hits) > 1:
+            options = ", ".join(f"R{r} {names[r]}" for r in hits)
+            msg = f"--circuit {circuit!r} matches several races ({options}); be more specific"
+            raise SeasonFitError(msg)
 
     result = SeasonFitResult(season)
     for path in clean_files:
@@ -182,13 +201,13 @@ def fit_season(
             continue
         outcome.fit = fit
         outcome.flags = physics_flags(fit, cfg)
-        for flag in outcome.flags:
-            log.warning("physics_flag", season=season, round=round_num, code=flag.code)
         if nomination is None:
             outcome.flags = (
                 *outcome.flags,
                 PhysicsFlag("c_number_unknown", "race missing from compound nominations"),
             )
+        for flag in outcome.flags:
+            log.warning("physics_flag", season=season, round=round_num, code=flag.code)
         save_artifact(
             fit,
             _meta(
@@ -206,11 +225,14 @@ def fit_season(
             race_artifact_path(cfg.artifacts_dir, season, round_num),
         )
 
-    if circuit is not None and not result.races:
-        msg = f"no {season} race matches --circuit {circuit!r}"
-        raise SeasonFitError(msg)
-
     fits = result.fitted
+    if circuit is None:
+        current = {race_artifact_path(cfg.artifacts_dir, season, f.round) for f in fits}
+        for stale in sorted(deg_artifact_dir(cfg.artifacts_dir, season).glob("r??.joblib")):
+            if stale not in current:
+                log.warning("removing_stale_artifact", path=str(stale))
+                stale.unlink()
+                sidecar_path(stale).unlink(missing_ok=True)
     if circuit is None and fits:
         pooled = pool_season(fits, cfg.pooling_min_races)
         result.season_deg = SeasonDeg(
@@ -262,7 +284,7 @@ def _meta(
         )
     return ArtifactMeta(
         kind=kind,
-        model_version=fit.model_version if fit is not None else "deg-1",
+        model_version=fit.model_version if fit is not None else MODEL_VERSION,
         season=season,
         round=round_num,
         race_name=race_name,

@@ -186,7 +186,8 @@ Every number in the validation report is a prediction for laps the model did not
   against three baselines:
   - constant pace;
   - linear degradation without the fuel/track term;
-  - the previous race's model, matched on C-number.
+  - the most recent earlier fitted race's model, matched on C-number. It counts in the headline
+    only with at least `validation_min_compare_stints` matched stints.
 - **Across races:** season-average slopes from the other races (leave-one-race-out), and from
   earlier races only (forward chaining: never use the future to predict the past).
 - **A challenger:** gradient boosting fitted to the structured model's leftovers. If it wins
@@ -196,11 +197,15 @@ Every number in the validation report is a prediction for laps the model did not
   gives two numbers:
   - **parameter interval**: uncertainty in the average slope only. It is expected to cover far
     less than 80 % of individual stints.
-  - **predictive interval**: adds the stint's own lap noise.
+  - **predictive interval**: adds the stint's own slope noise. That noise comes from the plain
+    lap-to-lap spread, outlier laps included, because the observed stint slope is an ordinary
+    least-squares slope over raw laps. A unit test checks that this interval covers about 80 %
+    of stints on synthetic races where the model is exactly right. (An earlier version used a
+    robust sigma that understates the spread, and under-covered even then.)
 
-  Where even the predictive interval falls short, individual stints vary in slope more than lap
-  noise explains (tyre management, set-to-set variation, track temperature). That is a finding
-  for the Phase 3 simulator, not something to hide.
+  On real races, any shortfall left after that check means individual stints vary in slope more
+  than lap noise explains (tyre management, set-to-set variation, track temperature). That is a
+  finding for the Phase 3 simulator, not something to hide.
 
 ### 2.7 Physics checks
 

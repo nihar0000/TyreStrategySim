@@ -95,7 +95,8 @@ deg_cv_folds: 5
 # the physically right sign (warm-up and cliff must slow the car).
 deg_min_cv_gain_s: 0.005
 # A compound with fewer clean laps than this at a race is not fitted there
-# (flagged thin_data); the season-pooled estimate stands in for it.
+# (flagged thin_data). Phase 3 will let the season-pooled estimate for its
+# C-number stand in for it in the simulator.
 deg_min_laps_per_compound: 30
 # ...and from at least this many stints. 35 laps from one driver's single
 # stint are really one observation of how that compound behaves; the
@@ -134,6 +135,10 @@ validation_min_eval_laps: 3
 # Bootstrap resamples per CV fold for the interval-calibration check (fewer
 # than n_bootstrap to keep validation fast; coverage needs ~50 to be stable).
 validation_bootstrap: 50
+# A race only counts in the "beats the previous race's model" headline when at
+# least this many stints could be matched on the same C-number: a win or loss
+# on two stints is noise.
+validation_min_compare_stints: 5
 # Gradient-boosting comparison model (fitted to the structured model's
 # residuals). Conservative settings: it is a challenger, not the product.
 gbm_max_iter: 200

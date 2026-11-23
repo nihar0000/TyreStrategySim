@@ -13,7 +13,8 @@ What is compared, per race:
   constant      baseline (a): pace stays at the anchor level
   no_progress   baseline (b): linear deg with no fuel/track term, so the
                 tyre slope soaks up the fuel gain (the confound ignored)
-  prev_race     baseline (c): the previous round's fitted model, matched
+  prev_race     baseline (c): the most recent earlier race that was fitted
+                (an excluded wet race is skipped), matched
                 on the same Pirelli C-number
   gbm           challenger: gradient boosting on the structured model's
                 residuals (structured + GBM vs structured alone)
@@ -36,6 +37,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
+from scipy.stats import norm
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import GroupKFold
 
@@ -92,6 +94,7 @@ class RaceValidation:
     n_stints_transfer: int = 0
     mae_loro: float = math.nan
     mae_fwd: float = math.nan
+    mae_constant_on_fwd: float = math.nan
     mae_constant_on_transfer: float = math.nan
     coverage_param: float = math.nan
     coverage_predictive: float = math.nan
@@ -299,12 +302,19 @@ def validate_race(
     lower_q: list[float] = []
     upper_q: list[float] = []
     tail = (1.0 - cfg.deg_interval_level) / 2.0
+    z_tail = float(norm.ppf(1.0 - tail))
 
     groups = df["stint_id"].to_numpy()
     n_splits = min(cfg.deg_cv_folds, len(np.unique(groups)))
     keep = shape_columns(spec)
     for train_idx, test_idx in GroupKFold(n_splits=n_splits).split(df, groups=groups):
         train, test = df.iloc[train_idx], df.iloc[test_idx]
+        if set(train["compound"]) != set(spec.compounds):
+            # A compound with no training stints would get an all-zero column
+            # and a meaningless slope; leave its held-out stints unscored.
+            for name in shapes:
+                shapes[name][test_idx] = np.nan
+            continue
         params = fit_params(spec, train, cfg).params
         shapes["structured"][test_idx] = within_stint_shape(spec, params, test)
         np_params = fit_params(no_progress, train, cfg).params
@@ -318,7 +328,17 @@ def validate_race(
             early_stopping=False,
             random_state=cfg.random_seed,
         )
-        gbm.fit(gbm_x[train_idx], y[train_idx] - predict(spec, params, train))
+        train_resid = y[train_idx] - predict(spec, params, train)
+        gbm.fit(gbm_x[train_idx], train_resid)
+        # Lap noise for the predictive interval: the *plain* residual SD of
+        # the training fold, with a degrees-of-freedom correction. The
+        # observed stint slope is an ordinary least-squares slope over raw
+        # laps (outlier laps included), so its sampling spread follows the
+        # plain variance. A robust (MAD) sigma understates it and made a
+        # perfectly specified model under-cover (QA probe: 58 % vs 80 %).
+        dof = max(len(train_idx) - len(params), 1)
+        centred = train_resid - train_resid.mean()
+        lap_sigma = math.sqrt(float(centred @ centred) / dof)
         shapes["gbm"][test_idx] = shapes["structured"][test_idx] + np.asarray(
             gbm.predict(gbm_x[test_idx]), dtype=np.float64
         )
@@ -339,15 +359,17 @@ def validate_race(
                 continue
             s = draw_shapes[idx]
             draw_slopes = dx @ (s - s.mean(axis=0)) / sxx
-            se_noise = fit.sigma_pooled / math.sqrt(sxx)
-            predictive = draw_slopes + rng.normal(0.0, se_noise, size=draw_slopes.size)
             slopes_actual.append(ols_slope(xs, y[rows[k:]]))
             lo, hi = np.quantile(draw_slopes, [tail, 1 - tail])
             lower_p.append(float(lo))
             upper_p.append(float(hi))
-            lo, hi = np.quantile(predictive, [tail, 1 - tail])
-            lower_q.append(float(lo))
-            upper_q.append(float(hi))
+            # Predictive: model uncertainty plus this stint's own slope noise,
+            # combined as variances (normal approximation; steadier than
+            # quantiles of a few dozen noisy draws).
+            spread = math.sqrt(float(np.var(draw_slopes, ddof=1)) + lap_sigma**2 / sxx)
+            centre = float(np.mean(draw_slopes))
+            lower_q.append(centre - z_tail * spread)
+            upper_q.append(centre + z_tail * spread)
 
     scores, used = _score_subset(df, stints, shapes, k)
     out.n_stints = used
@@ -385,8 +407,14 @@ def validate_race(
     out.mae_loro = transfer["loro"].mae
     out.mae_constant_on_transfer = transfer["constant"].mae
     if fwd_train:
-        fwd, _ = _score_subset(df, stints, {"fwd": _transfer_shape(fwd_train, fit, df, cfg)}, k)
+        fwd, _ = _score_subset(
+            df,
+            stints,
+            {"fwd": _transfer_shape(fwd_train, fit, df, cfg), "constant": shapes["constant"]},
+            k,
+        )
         out.mae_fwd = fwd["fwd"].mae
+        out.mae_constant_on_fwd = fwd["constant"].mae
     return out
 
 
@@ -414,7 +442,7 @@ def validate_season(
         results.append(result)
         if progress is not None:
             progress(result)
-    summary = summarise(results)
+    summary = summarise(results, cfg.validation_min_compare_stints)
     summary["interval_level"] = cfg.deg_interval_level
     return SeasonValidation(season, results, summary)
 
@@ -429,8 +457,14 @@ def _wins(
     return sum(a < b for a, b in valid), len(valid)
 
 
-def summarise(results: Sequence[RaceValidation]) -> dict[str, float | int]:
-    """Headline numbers: in how many races the model beats each baseline."""
+def summarise(
+    results: Sequence[RaceValidation], min_compare_stints: int = 1
+) -> dict[str, float | int]:
+    """Headline numbers: in how many races the model beats each baseline.
+
+    A previous-race comparison only counts when at least min_compare_stints
+    stints could be matched (a win on two stints says little).
+    """
     scored = [r for r in results if r.n_stints > 0]
     summary: dict[str, float | int] = {"races_scored": len(scored)}
 
@@ -441,12 +475,15 @@ def summarise(results: Sequence[RaceValidation]) -> dict[str, float | int]:
         won, of = _wins(scored, m("structured"), m(name))
         summary[f"beats_{name}"] = won
         summary[f"compared_{name}"] = of
-    won, of = _wins(scored, lambda r: r.mae_structured_on_prev, lambda r: r.mae_prev)
+    prev_ok = [r for r in scored if r.n_stints_prev >= min_compare_stints]
+    won, of = _wins(prev_ok, lambda r: r.mae_structured_on_prev, lambda r: r.mae_prev)
     summary["beats_prev_race"], summary["compared_prev_race"] = won, of
     won, of = _wins(scored, m("gbm"), m("structured"))
     summary["gbm_beats_structured"], summary["compared_gbm"] = won, of
     won, of = _wins(scored, lambda r: r.mae_loro, lambda r: r.mae_constant_on_transfer)
     summary["loro_beats_constant"], summary["compared_loro"] = won, of
+    won, of = _wins(scored, lambda r: r.mae_fwd, lambda r: r.mae_constant_on_fwd)
+    summary["fwd_beats_constant"], summary["compared_fwd"] = won, of
 
     for name in MODELS:
         vals = [r.mae[name] for r in scored if not math.isnan(r.mae.get(name, math.nan))]

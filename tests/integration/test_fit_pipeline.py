@@ -101,6 +101,7 @@ def test_rerun_is_byte_identical(fitted: str, workdir: Path) -> None:
             out / "fits.json",
             out / "validation.json",
             out / "report.md",
+            out / "curves.html",
             art,
             sidecar_path(art),
         )
@@ -118,6 +119,37 @@ def test_single_circuit(fitted: str, workdir: Path) -> None:
     assert result.exit_code == 0, result.output
     assert "Fitted 1 race(s)" in result.output
     assert "Bahrain" not in result.output
+
+
+@pytest.mark.parametrize("query", ["grand prix", "a"])
+def test_ambiguous_circuit_fails(fitted: str, workdir: Path, query: str) -> None:
+    result = runner.invoke(app, ["fit", "--season", "2024", "--circuit", query], env=_env(workdir))
+    assert result.exit_code == 1
+    assert "matches several races" in result.output
+
+
+def test_empty_circuit_fails(fitted: str, workdir: Path) -> None:
+    result = runner.invoke(app, ["fit", "--season", "2024", "--circuit", "  "], env=_env(workdir))
+    assert result.exit_code == 1
+    assert "can't be empty" in result.output
+
+
+def test_stale_artifact_removed_and_skip_validation_clears_old_scores(
+    fitted: str, workdir: Path
+) -> None:
+    stale = race_artifact_path(workdir / "artifacts", 2024, 9)
+    shutil.copy(race_artifact_path(workdir / "artifacts", 2024, 1), stale)
+    shutil.copy(
+        sidecar_path(race_artifact_path(workdir / "artifacts", 2024, 1)), sidecar_path(stale)
+    )
+    result = runner.invoke(app, ["fit", "--season", "2024", "--skip-validation"], env=_env(workdir))
+    assert result.exit_code == 0, result.output
+    assert not stale.exists()
+    assert not sidecar_path(stale).exists()
+    assert not (workdir / "reports" / "deg" / "2024" / "validation.json").exists()
+    # Restore the full run for any test that runs after this one.
+    again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
+    assert again.exit_code == 0, again.output
 
 
 def test_unknown_circuit_fails(fitted: str, workdir: Path) -> None:

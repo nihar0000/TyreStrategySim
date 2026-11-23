@@ -371,8 +371,13 @@ def select_forms(
                 cliff_best = (trial, mae)
         if cliff_best is not None:
             trial, mae = cliff_best
-            delta = fit_params(trial, df, cfg).params[1 + trial.columns.index(f"cliff:{c}")]
-            ok = best_mae - mae >= cfg.deg_min_cv_gain_s and delta > 0
+            p = fit_params(trial, df, cfg).params
+            delta = p[1 + trial.columns.index(f"cliff:{c}")]
+            beta = p[1 + trial.columns.index(f"beta:{c}")]
+            # A cliff must slow the car (delta > 0) without bending the linear
+            # phase downhill (beta >= 0): "faster with age, then a cliff" is a
+            # curve fitted to noise (2024 Singapore C5 did exactly that).
+            ok = best_mae - mae >= cfg.deg_min_cv_gain_s and delta > 0 and beta >= 0
             steps.append(SelectionStep(c, trial.forms[c].name, mae, ok))
             if ok:
                 best, best_mae = trial, mae

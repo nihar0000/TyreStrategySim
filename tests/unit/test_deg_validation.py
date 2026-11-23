@@ -126,6 +126,34 @@ class TestValidateRace:
         assert math.isnan(res.mae_loro)
 
 
+class TestCalibration:
+    def test_predictive_interval_is_calibrated_when_the_model_is_right(self) -> None:
+        # No stint-to-stint slope variation in the truth, so a correct metric
+        # must cover close to 80 % of held-out stint slopes (QA: the first
+        # version gave ~58 % here, which would have been misread as a model flaw).
+        cfg = Settings().with_overrides(
+            n_bootstrap=20, validation_bootstrap=40, cliff_age_grid_size=2
+        )
+        covered = total = 0.0
+        for seed in range(4):
+            df = make_race(Truth(), seed=600 + seed, n_drivers=24)
+            fit = fit_race(
+                df,
+                season=2024,
+                round_num=1,
+                race_name="S",
+                c_numbers={"HARD": 2, "MEDIUM": 3, "SOFT": 4},
+                cfg=cfg,
+                rng=np.random.default_rng(seed),
+            )
+            r = dv.validate_race(
+                dv.RaceInput(1, "S", df, fit), None, [], [], cfg, np.random.default_rng(seed)
+            )
+            covered += r.coverage_predictive * r.n_coverage
+            total += r.n_coverage
+        assert 0.70 <= covered / total <= 0.92
+
+
 class TestMatching:
     def test_prev_race_matched_on_c_number_not_label(self, races: list[dv.RaceInput]) -> None:
         fit = races[0].fit

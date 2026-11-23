@@ -99,9 +99,17 @@ def deg_curve_figure(fit: DegFit, df: pd.DataFrame, level: float = 0.8) -> go.Fi
 
 
 def figures_html(figures: list[go.Figure], title: str) -> str:
-    """Several figures in one self-contained page (Plotly JS from its CDN)."""
+    """Several figures in one self-contained page (Plotly JS from its CDN).
+
+    Fixed div ids (Plotly would pick random ones) keep the page byte-identical
+    across re-runs, like every other report file.
+    """
     parts = [
-        fig.to_html(full_html=False, include_plotlyjs="cdn" if i == 0 else False)
+        fig.to_html(
+            full_html=False,
+            include_plotlyjs="cdn" if i == 0 else False,
+            div_id=f"figure-{i}",
+        )
         for i, fig in enumerate(figures)
     ]
     body = "\n".join(f"<section>{p}</section>" for p in parts)

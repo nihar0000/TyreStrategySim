@@ -205,7 +205,7 @@ class Settings(BaseSettings):
     gap_data_warn_fraction: float = Field(default=0.01, gt=0, le=1)
 
     # ── Degradation model ───────────────────────────────────────────────────
-    n_bootstrap: int = Field(default=200, ge=1)
+    n_bootstrap: int = Field(default=200, ge=10)  # a std needs 2+; intervals need many
     # [min, max] plausible range for the race-progress slope γ (s per lap).
     # γ < 0 is expected (fuel burn + track evolution make the car faster);
     # a value outside this band triggers a sanity flag, not a rejection.
@@ -227,6 +227,7 @@ class Settings(BaseSettings):
     validation_anchor_laps: int = Field(default=3, ge=1)
     validation_min_eval_laps: int = Field(default=3, ge=2)
     validation_bootstrap: int = Field(default=50, ge=10)
+    validation_min_compare_stints: int = Field(default=5, ge=1)
     gbm_max_iter: int = Field(default=200, ge=10)
     gbm_learning_rate: float = Field(default=0.05, gt=0, le=1)
     gbm_min_samples_leaf: int = Field(default=20, ge=1)

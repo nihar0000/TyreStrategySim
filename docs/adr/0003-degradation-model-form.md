@@ -35,13 +35,13 @@ correlated; and the ~0.25 s lap-to-lap noise has occasional slow laps the cleani
    - it cuts held-out MAE by at least `deg_min_cv_gain_s`;
    - it has the physically right sign (warm-up and cliff must slow the car);
    - for a cliff, it has `cliff_min_laps` clean laps from `cliff_min_stints` stints past the
-     onset age.
+     onset age, and the linear phase doesn't run downhill (β ≥ 0).
 5. **Warm-up applies only to sets fitted at a pit stop.** First-stint tyres have done the
    formation lap and the standing-start lap 1 (which cleaning removes), so race laps 2–3 aren't
    cold-tyre laps.
 6. **Thin compounds are not fitted.** A compound needs `deg_min_laps_per_compound` laps *and*
-   `deg_min_stints_per_compound` stints; otherwise it is flagged `thin_data`, and the season-pooled
-   estimate for its C-number stands in for it.
+   `deg_min_stints_per_compound` stints; otherwise it is flagged `thin_data` and not fitted at that
+   race (Phase 3 will let the season-pooled estimate for its C-number stand in for it).
 7. **Uncertainty: a block bootstrap over driver-stints, stratified by compound.** The forms stay
    fixed at the full-data choice. Stratification keeps every fitted compound in every resample;
    an unstratified resample could miss all stints of a thin compound and produce a fake
@@ -59,6 +59,7 @@ correlated; and the ~0.25 s lap-to-lap noise has occasional slow laps the cleani
 - Cost: the CV gain is averaged over every lap of the race, so terms that affect few laps (warm-up)
   need a low threshold. Spurious acceptance is limited by the sign and evidence rules.
 - Alternative considered: a random-slope mixed model (stint-level slope variation). It is not
-  needed for point estimates, but it would explain why the bootstrap intervals under-cover
-  individual stints (see the validation report). That makes it a candidate for the Phase 3
-  noise model.
+  needed for point estimates. Whether real stints vary in slope beyond lap noise is measured by
+  the predictive-interval coverage in the validation report. That metric is checked to reach
+  ~80 % on correctly specified synthetic races, so a real shortfall points to stint-level
+  variation (a Phase 3 noise-model question).
