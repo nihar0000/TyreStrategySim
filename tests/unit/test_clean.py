@@ -218,10 +218,12 @@ class TestTrackStatus:
         assert report.diagnostics["unclosed_yellows"] == 0
 
     def test_unclosed_window_runs_to_end_and_is_reported(self) -> None:
+        # A truncated feed: SC deployed, then no TRACK CLEAR and no CHEQUERED flag.
         spec = RaceSpec()
         t = lap_start(spec, 1, 25) + pd.Timedelta(5, unit="s")
-        spec = replace(spec, race_control=[rc(t, "SafetyCar", "SAFETY CAR DEPLOYED")])
-        laps, report = run(spec)
+        data = build(replace(spec, race_control=[rc(t, "SafetyCar", "SAFETY CAR DEPLOYED")]))
+        rc_in = data.race_control[data.race_control["flag"] != "CHEQUERED"]
+        laps, report = apply_cleaning_rules(replace(data, race_control=rc_in), Settings(), LOG)
         assert report.diagnostics["unclosed_neutralisations"] == 1
         assert all(at(laps, d, 30)["flag_track_status"] for d in range(1, 5))
 
@@ -308,6 +310,32 @@ class TestTrackStatus:
         assert {22, 23} <= hit
         assert not hit & set(range(6, 21))
         assert not report.race_excluded
+
+    def test_race_finishing_under_vsc_is_not_reported_unclosed(self) -> None:
+        # 2024 Australia / Azerbaijan: VSC to the flag, TRACK CLEAR after it.
+        spec = RaceSpec()
+        start = lap_start(spec, 1, 29) + pd.Timedelta(5, unit="s")
+        spec = replace(spec, race_control=[rc(start, "SafetyCar", "VIRTUAL SAFETY CAR DEPLOYED")])
+        laps, report = run(spec)  # the builder adds a CHEQUERED FLAG at the end
+        assert all(at(laps, d, 30)["flag_track_status"] for d in range(1, 5))
+        assert report.diagnostics["unclosed_neutralisations"] == 0
+
+    def test_lap1_safety_car_kept_when_lap1_start_times_missing(self) -> None:
+        spec = RaceSpec()
+        t = lap_start(spec, 1, 1) + pd.Timedelta(30, unit="s")
+        clear = lap_end(spec, 1, 3) - pd.Timedelta(1, unit="s")
+        spec = replace(
+            spec,
+            race_control=[
+                rc(t, "SafetyCar", "SAFETY CAR DEPLOYED"),
+                rc(clear, "Flag", "TRACK CLEAR", "CLEAR", "Track"),
+            ],
+        )
+        data = build(spec)
+        laps_in = data.laps.copy()
+        laps_in.loc[laps_in["lap_number"] == 1, "date_start"] = pd.NaT
+        laps, _ = apply_cleaning_rules(replace(data, laps=laps_in), Settings(), LOG)
+        assert all(at(laps, d, 2)["flag_track_status"] for d in range(1, 5))
 
     def test_messages_outside_the_race_are_ignored(self) -> None:
         from tests.synthetic import T0
@@ -440,6 +468,24 @@ class TestDeletedAndMissing:
 
 
 class TestTraffic:
+    def test_only_the_laps_spent_close_behind_are_traffic(self) -> None:
+        # Driver 3 is 0.8 s behind only on laps 10-12, 5 s behind otherwise.
+        spec = RaceSpec(interval_by_lap={(3, lap): 0.8 for lap in (10, 11, 12)})
+        laps, _ = run(spec)
+        assert flagged(laps, "flag_traffic") == {(3, 10), (3, 11), (3, 12)}
+
+    def test_lap_uses_mean_gap_over_its_own_window(self) -> None:
+        # Half the lap at 0.5 s and half at 3.0 s: mean 1.75 s, not traffic.
+        # Half at 0.5 s and half at 1.9 s: mean 1.2 s, traffic.
+        spec = RaceSpec(interval_by_lap={(3, 10): (0.5, 3.0), (3, 20): (0.5, 1.9)})
+        laps, _ = run(spec)
+        assert flagged(laps, "flag_traffic") == {(3, 20)}
+
+    def test_threshold_applies_to_the_lap_mean(self) -> None:
+        spec = RaceSpec(interval_by_lap={(2, 8): 1.4, (2, 9): 1.6})
+        laps, _ = run(spec)
+        assert flagged(laps, "flag_traffic") == {(2, 8)}
+
     def test_car_close_behind_is_traffic(self) -> None:
         laps, _ = run(RaceSpec(interval_s={3: 0.8}))
         hit = flagged(laps, "flag_traffic")

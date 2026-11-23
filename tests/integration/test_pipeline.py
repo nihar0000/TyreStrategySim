@@ -66,7 +66,33 @@ class TestBahrain:
         # Regression: OpenF1 reports the leader's interval as 0.0. Verstappen led
         # all race; his laps must not be flagged as traffic.
         laps, _ = cleaned[1]
-        assert laps.loc[laps["driver_number"] == 1, "flag_traffic"].sum() < 5
+        assert laps.loc[laps["driver_number"] == 1, "flag_traffic"].sum() == 0
+
+    def test_traffic_agrees_with_raw_interval_samples(self, cleaned: dict) -> None:
+        # Independent of the implementation: read the raw 4 s interval samples
+        # inside each lap's time window and check the flag agrees with laps whose
+        # samples are ALL clearly close (< 1.0 s) or ALL clearly free (> 3.0 s).
+        laps, _ = cleaned[1]
+        iv = read_parquet(FIXTURE_DIR / "raw" / "2024" / "r01" / "intervals.parquet")
+        iv["gap"] = pd.to_numeric(iv["interval"], errors="coerce")
+        close = free = 0
+        for row in laps.dropna(subset=["lap_time_s", "date_start"]).itertuples():
+            end = row.date_start + pd.Timedelta(row.lap_time_s, unit="s")
+            gaps = iv.loc[
+                (iv["driver_number"] == row.driver_number)
+                & (iv["date"] >= row.date_start)
+                & (iv["date"] < end),
+                "gap",
+            ].dropna()
+            gaps = gaps[gaps > 0]
+            if len(gaps) >= 10 and (gaps < 1.0).all():
+                assert row.flag_traffic, f"car {row.driver_number} lap {row.lap_number}"
+                close += 1
+            elif len(gaps) >= 10 and (gaps > 3.0).all():
+                assert not row.flag_traffic, f"car {row.driver_number} lap {row.lap_number}"
+                free += 1
+        assert close > 20
+        assert free > 100
 
     def test_every_pit_stop_flagged_both_ways(self, cleaned: dict) -> None:
         laps, report = cleaned[1]
@@ -98,6 +124,14 @@ class TestSaudiArabia:
     def test_dry(self, cleaned: dict) -> None:
         laps, _ = cleaned[2]
         assert not laps["flag_non_dry"].any()
+
+    def test_leader_traffic_only_while_following_norris(self, cleaned: dict) -> None:
+        # Verstappen led Saudi 2024 except while Norris (not yet pitted) led
+        # around the Safety Car; real traffic laps sit in that spell only.
+        laps, _ = cleaned[2]
+        leader_traffic = laps.loc[(laps["driver_number"] == 1) & laps["flag_traffic"], "lap_number"]
+        assert 0 < len(leader_traffic) <= 6
+        assert leader_traffic.between(7, 15).all()
 
     def test_kept_despite_heavy_traffic(self, cleaned: dict) -> None:
         # Jeddah DRS trains remove many laps, but only disruption (ADR 0002)

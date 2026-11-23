@@ -431,6 +431,16 @@ class TestIngestSeason:
         assert len(manifest.files) == 12
         assert manifest.config_hash == settings.config_hash()
 
+    def test_manifest_row_counts_match_files(self, settings: Settings) -> None:
+        # Regression: every count used to be 0.
+        run_ingest(settings, {1: openf1_records(n_laps=6)})
+        rows = {f.path: f.rows for f in Manifest.load(settings.data_dir, 2024).files}
+        assert rows["r01/laps.parquet"] == 12  # 2 drivers x 6 laps
+        assert rows["r01/stints.parquet"] == 4
+        for entry in Manifest.load(settings.data_dir, 2024).files:
+            df = pd.read_parquet(settings.data_dir / "raw" / "2024" / entry.path)
+            assert entry.rows == len(df) > 0
+
     def test_interval_text_kept_raw(self, settings: Settings) -> None:
         run_ingest(settings, {1: openf1_records()})
         df = pd.read_parquet(raw_table_path(settings.data_dir, 2024, 1, "intervals"))

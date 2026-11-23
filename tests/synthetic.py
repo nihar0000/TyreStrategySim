@@ -38,6 +38,10 @@ class RaceSpec:
     compounds: tuple[str, str] = ("SOFT", "HARD")
     car_gap_s: float = 5.0  # gap between consecutive cars on track
     interval_s: dict[int, object] = field(default_factory=dict)  # per-driver override
+    # Per-(driver, lap) override of the interval samples inside that lap's time
+    # window. A value applies to the whole lap; a (first, second) pair applies
+    # `first` to the first half of the lap's samples and `second` to the rest.
+    interval_by_lap: dict[tuple[int, int], object] = field(default_factory=dict)
     extra_s: dict[tuple[int, int], float] = field(default_factory=dict)  # (driver, lap) → +s
     missing_time: set[tuple[int, int]] = field(default_factory=set)
     race_control: list[dict[str, object]] = field(default_factory=list)
@@ -167,11 +171,32 @@ def build(spec: RaceSpec | None = None) -> RoundData:
     iv_rows = []
     for d in drivers:
         # Real OpenF1 data reports the leader's interval as 0.0, not null.
-        value = spec.interval_s.get(d, 0.0 if d == 1 else spec.car_gap_s)
-        text = None if value is None else str(value)
+        default = spec.interval_s.get(d, 0.0 if d == 1 else spec.car_gap_s)
+        values: list[object] = [default] * len(sample_times)
+        for (driver, lap), override in spec.interval_by_lap.items():
+            if driver != d:
+                continue
+            inside = [
+                i
+                for i, t in enumerate(sample_times)
+                if lap_start(spec, d, lap) <= t < lap_end(spec, d, lap)
+            ]
+            if isinstance(override, tuple):
+                half = len(inside) // 2
+                for j, i in enumerate(inside):
+                    values[i] = override[0] if j < half else override[1]
+            else:
+                for i in inside:
+                    values[i] = override
         iv_rows.extend(
-            {**keys, "driver_number": d, "date": t, "interval": text, "gap_to_leader": None}
-            for t in sample_times
+            {
+                **keys,
+                "driver_number": d,
+                "date": t,
+                "interval": None if v is None else str(v),
+                "gap_to_leader": None,
+            }
+            for t, v in zip(sample_times, values, strict=True)
         )
     intervals = pd.DataFrame(iv_rows)
     intervals["date"] = pd.to_datetime(intervals["date"], utc=True)
