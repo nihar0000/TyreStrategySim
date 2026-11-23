@@ -1,9 +1,10 @@
 # Per-circuit overrides — only values that CANNOT be estimated from timing data.
-# The pipeline overwrites pit_lane_delta_prior_s once empirical data is fitted;
-# these priors are used as fallbacks (e.g. when a circuit is new to the dataset).
+# NOT LOADED BY ANY CODE YET. Phase 3 (pit-loss model) will decide whether these
+# priors are needed at all; pit loss is meant to be estimated from OpenF1 /pit data.
 #
-# Keys must match the circuit slugs used in the ingest layer (verify in Phase 1).
-# Pit-lane delta priors are from public circuit guides (Autosport, FIA circuit notes).
+# Keys are informal circuit slugs. Ingest currently stores only Jolpica's race name
+# (e.g. "Bahrain Grand Prix"), so a circuit key must be added before these can join.
+# Values are rough public figures and must be checked against fitted data.
 
 bahrain:
   pit_lane_delta_prior_s: 22.0

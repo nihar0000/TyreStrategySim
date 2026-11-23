@@ -25,7 +25,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: uv sync --group dev
+        run: uv sync --locked --group dev
 
       - name: Ruff lint
         run: uv run ruff check .
@@ -54,15 +54,12 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: uv sync --group dev
+        run: uv sync --locked --group dev
 
       - name: Run tests
-        # Exclude network tests (need live API) and benchmark tests (slow)
+        # Fixtures only. tests/conftest.py blocks all sockets, so any
+        # accidental API call fails the build. Benchmarks run separately.
         run: uv run pytest -m "not network and not benchmark" -q
-        env:
-          # Ensure no accidental API calls; override credentials to empty
-          TYRESIM_F1TV_USERNAME: ""
-          TYRESIM_F1TV_PASSWORD: ""
 
   docker:
     name: Docker build

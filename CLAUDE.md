@@ -1,7 +1,7 @@
 # CLAUDE.md — F1 Tyre Strategy Simulator
 
 ## What this project is
-A production-grade F1 tyre strategy simulator: it measures tyre degradation per compound from FastF1 timing data, then runs vectorised Monte Carlo race simulations to recommend pit strategies with uncertainty. It is a portfolio piece for AI/ML engineering roles at F1 teams, so code, tests and docs must meet a professional team's standard.
+A production-grade F1 tyre strategy simulator: it measures tyre degradation per compound from OpenF1 timing data (FastF1 replaced, see `docs/adr/0001-data-source-openf1-jolpica.md`), then runs vectorised Monte Carlo race simulations to recommend pit strategies with uncertainty. It is a portfolio piece for AI/ML engineering roles at F1 teams, so code, tests and docs must meet a professional team's standard.
 
 **Full spec: `docs/PROJECT_SPEC.md`.** Read the relevant sections at the start of every phase and before any modelling decision. It defines scope, the domain primer, model equations, simulator design, validation and phase acceptance criteria. If this file and the spec disagree, the spec wins; flag the conflict.
 
@@ -12,16 +12,19 @@ Act as a senior race-strategy software engineer with 20+ years on F1 teams. Prio
 See `PROGRESS.md` (create it in Phase 0). Update it at the end of every session: done / in progress / blocked / decisions.
 
 ## Stack
-Python 3.12 · uv · FastF1 ≥ 3.9 · pandas · NumPy · scikit-learn (+ statsmodels allowed) · pandera · pydantic-settings · Typer · Plotly · Streamlit · pytest + hypothesis + pytest-benchmark · ruff · mypy · Docker · GitHub Actions.
+Python 3.12 · uv · OpenF1 + Jolpica APIs (requests) · pandas · NumPy · scikit-learn (+ statsmodels allowed) · pandera · pydantic-settings · Typer · Plotly · Streamlit · pytest + hypothesis + pytest-benchmark · ruff · mypy · Docker · GitHub Actions.
 
 ## Commands (keep this list current as they are created)
 ```bash
 uv sync                          # install deps
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src
-uv run pytest -q                 # unit + property + integration (fixtures only, no network)
-uv run tyresim --help            # CLI: ingest | clean | fit | simulate | optimise | backtest | report
-uv run streamlit run app/Home.py
+uv run pytest -q                 # unit + property + integration (fixtures only; sockets blocked)
+uv run tyresim --help            # CLI: ingest | clean | inspect | fit | simulate | optimise | backtest | report
+uv run tyresim ingest --season 2024 [--rounds 1,2]   # NETWORK: OpenF1 + Jolpica -> data/raw (owner's machine only)
+uv run tyresim clean --season 2024                   # data/raw -> data/clean + cleaning_report.json
+uv run tyresim inspect --season 2024 --round 1       # NETWORK: describe OpenF1 data -> reports/inspect/
+# Phase 5 (app/ not created yet): uv run streamlit run app/Home.py
 ```
 
 ## Hard rules

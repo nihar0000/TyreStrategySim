@@ -14,19 +14,18 @@ Updated at the end of every session. Format: ✅ done | 🔄 in progress | ⏳ b
 - ✅ CLI: Typer skeleton with all subcommand stubs + `inspect` command (`tyresim --help` works)
 - ✅ Dockerfile: multi-stage, non-root
 - ✅ Pre-commit: ruff + standard hooks
-- ✅ `docs/data_dictionary.md`: template ready
+- ✅ `docs/data_dictionary.md`: written from real OpenF1 data in Phase 1.5 (see below)
 - ✅ All checks green: `ruff check`, `ruff format`, `mypy src`, `pytest` (17/17)
 
 ### In progress
 - (nothing yet)
 
 ### Blocked
-- `tyresim inspect` data-inspection spike: needs Kaggle CSV files downloaded manually
-  into `data/raw/kaggle/` before the command can populate `docs/data_dictionary.md`.
-  → Owner action: download the vopani Kaggle F1 dataset (free account required).
+- (nothing) — the Kaggle blocker is obsolete; the data source is now OpenF1 + Jolpica
+  (see Phase 1 decisions and docs/adr/0001).
 
 ### Decisions
-- 📝 **Data source**: F1TV credentials unavailable and outside budget. Using
+- 📝 **Data source** (superseded by Phase 1, then ADR 0001): F1TV credentials unavailable and outside budget. Using
   Kaggle (lap times, pit stops) + Jolpica F1 API (free, unauthenticated) for
   stint/compound metadata + f1db for tyre compound details.
   FastF1 kept as `[fastf1]` optional extra for future upgrade.
@@ -61,6 +60,57 @@ Updated at the end of every session. Format: ✅ done | 🔄 in progress | ⏳ b
 - 📝 **SC detection**: Heuristic only (no TrackStatus codes from either API). Flag lap n if median lap time across all drivers exceeds rolling 5-lap median by >20%. Documented in schemas + data dictionary.
 - 📝 **Traffic detection**: Best-effort only (no gap telemetry). Flags laps within 1.5s of the driver ranked ahead. Documented as approximation.
 - 📝 **pandera import**: Updated to `import pandera.pandas as pa` (new recommended API); added mypy override to suppress `no-untyped-call` for DataFrameSchema.__init__.
+
+---
+
+## Phase 1.5: PR-review fixes (2026-11-22, branch `fix/phase1-review`)
+
+A five-agent review of Phase 0–1 found the pipeline gave wrong results while every check passed:
+the old traffic rule (lap-time similarity) removed 95.9 % of laps on the dry 2024 Bahrain fixture,
+the SC heuristic missed any SC of 3+ laps, OpenF1 "INTERMEDIATE" counted as dry, schema errors were
+swallowed, HTTP retries returned empty data, and a partial ingest overwrote other rounds.
+
+### Done ✅
+- ✅ Git initialised (baseline commit on `main`), fixes on `fix/phase1-review`
+- ✅ Real-data spike: OpenF1 laps/stints/pit/intervals/race_control/weather for 2024 R1, R2, R21;
+  `docs/data_dictionary.md` rewritten from observed data
+- ✅ Config: frozen, range-validated, YAML typos and missing file fail loudly, SecretStr creds,
+  config hash excludes paths
+- ✅ Ingest: one retrying HTTP client that raises `IngestError`; OpenF1 for all race data (one
+  driver key), per-round files, validate-all-then-write, compound normalisation, manifest rebuilt
+  from disk and merged across runs; failed re-ingest keeps the previous good round
+- ✅ Clean: rules from official race-control windows (incl. red-flag restarts and restart laps),
+  real deleted laps, traffic from `/intervals` (leader's 0.0 gap handled), wet detection from
+  compounds + rainfall, leave-one-out slow-only outlier test, saved `race_excluded`,
+  `cleaning_report.json` (byte-identical on re-run)
+- ✅ CLI: exit codes (1 failure, 2 usage, 3 not implemented), ASCII output, `inspect` rewritten for
+  OpenF1, logging crash fixed (stdlib processors with PrintLogger)
+- ✅ Tests: 236 passing, coverage 97 %, sockets blocked in tests, real fixtures for 3 races
+  (Bahrain dry, Saudi SC, São Paulo wet, 1.5 MB)
+- ✅ Docs: ADR 0001 (OpenF1 + Jolpica), ADR 0002 (exclusion counts disruption; rain needs 3+ min),
+  `docs/methodology.md` lap-cleaning section
+- ✅ Full 2024 season ingested and cleaned locally: 24/24 rounds ingested, 21 kept, 3 excluded
+  (Canada, Britain, São Paulo: the wet races)
+
+### In progress
+- 🔄 Re-run `/pr-review-toolkit:review-pr`, then merge to `main` and start Phase 2 planning
+
+### Known debt (deferred)
+- Docker polish for Phase 5: pin the uv image, non-editable install, `.dockerignore`, trailing
+  `:` in `PYTHONPATH`, copy `app/`
+- `configs/circuits.yaml` is not loaded by any code; decide in Phase 3 (pit loss) if it's needed
+- Ingest 2023, 2025, 2026 seasons (only 2024 done so far)
+
+### Decisions
+- 📝 **OpenF1 for all race data** (ADR 0001); Jolpica only for the schedule. `/pit` stop counts
+  matched Jolpica on all checked races (43, 19, 35).
+- 📝 **Race exclusion counts disruption only** (owner decision, ADR 0002): traffic laps are removed
+  but don't push a race over the 50 % line. 2024: 21 races kept instead of 13.
+- 📝 **Wet race = wet tyres or ≥ 3 rain samples** (owner decision, ADR 0002): one sensor blip no
+  longer excludes a dry race (2024 Spain).
+- 📝 **Outlier rule is slow-only and leave-one-out**: false-positive rate on pure noise 0.3 %
+  (was ~11 % with the lap inside its own median).
+- 📝 **Restart lap after SC/VSC/red is flagged** (`track_status_laps_after: 1`).
 
 ---
 
