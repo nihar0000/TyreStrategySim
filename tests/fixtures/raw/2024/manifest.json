@@ -2,11 +2,11 @@
   "schema_version": 2,
   "season": 2024,
   "tyresim_version": "0.1.0",
-  "git_sha": "e21bced0",
-  "config_hash": "197041b95aa7faec",
+  "git_sha": "5f66525d",
+  "config_hash": "7f2d16ba92c3a744",
   "jolpica_base_url": "https://api.jolpi.ca/ergast/f1",
   "openf1_base_url": "https://api.openf1.org/v1",
-  "updated_at": "2026-11-22T22:47:52.016946Z",
+  "updated_at": "2026-11-23T00:37:34.914120Z",
   "rounds": [
     {
       "round": 1,
@@ -14,7 +14,9 @@
       "status": "ok",
       "reason": "",
       "session_key": 9472,
-      "attempted_at": "2026-11-22T22:46:56.224942Z"
+      "attempted_at": "2026-11-22T22:46:56.224942Z",
+      "last_error": "",
+      "last_error_at": null
     },
     {
       "round": 2,
@@ -22,7 +24,9 @@
       "status": "ok",
       "reason": "",
       "session_key": 9480,
-      "attempted_at": "2026-11-22T22:47:11.528798Z"
+      "attempted_at": "2026-11-22T22:47:11.528798Z",
+      "last_error": "",
+      "last_error_at": null
     },
     {
       "round": 21,
@@ -30,99 +34,101 @@
       "status": "ok",
       "reason": "",
       "session_key": 9636,
-      "attempted_at": "2026-11-22T22:47:26.131978Z"
+      "attempted_at": "2026-11-22T22:47:26.131978Z",
+      "last_error": "",
+      "last_error_at": null
     }
   ],
   "files": [
     {
       "path": "r01/intervals.parquet",
       "sha256": "8b5f108c6cc7571f2aa3fa0ccd3472e9a2902d097ba606dcada0616ad0a554c3",
-      "rows": 0
+      "rows": 29844
     },
     {
       "path": "r01/laps.parquet",
       "sha256": "ea43769dd9548d2af495643085a95f61dd027cff3d6703a1798539370c794dba",
-      "rows": 0
+      "rows": 1129
     },
     {
       "path": "r01/pits.parquet",
       "sha256": "1f2538c21ad70f32e256f7b9af403973efd0fe84e90714eb5db082430ca18f7f",
-      "rows": 0
+      "rows": 43
     },
     {
       "path": "r01/race_control.parquet",
       "sha256": "4dd00857fc7d9b379f30a16f4a6204f2e013585b96381f82a4f8e31354dae002",
-      "rows": 0
+      "rows": 71
     },
     {
       "path": "r01/stints.parquet",
       "sha256": "39825cdad915681150841354f7d7395b770c7538f0e8a7d8a73abe3e6aa04009",
-      "rows": 0
+      "rows": 63
     },
     {
       "path": "r01/weather.parquet",
       "sha256": "f4dc91a8d5dc863e240e70bb49dfe6b6828c2c48c6fe6e708233538e5d3488da",
-      "rows": 0
+      "rows": 157
     },
     {
       "path": "r02/intervals.parquet",
       "sha256": "9420c0df71e4564fdcdcf0e6b6d91a2a7686001a8848cd5f77a1f00aa7988424",
-      "rows": 0
+      "rows": 21328
     },
     {
       "path": "r02/laps.parquet",
       "sha256": "e0cb0fb022160ce022677b61c8192b68085541fee3992a043a231ae4e56ee35f",
-      "rows": 0
+      "rows": 902
     },
     {
       "path": "r02/pits.parquet",
       "sha256": "a636be13f39af85dee2bf1472998597b7a3efaa72ede7520975a50f68a1f1cb7",
-      "rows": 0
+      "rows": 19
     },
     {
       "path": "r02/race_control.parquet",
       "sha256": "89d64c50c57d6245a46d76ffa3d4221bc7278213df4695131d8521c960eaa454",
-      "rows": 0
+      "rows": 68
     },
     {
       "path": "r02/stints.parquet",
       "sha256": "e6d6312c6a84403a18e9c7a31f874f3fb6c7d185f6e2b229650c04be3836a52a",
-      "rows": 0
+      "rows": 39
     },
     {
       "path": "r02/weather.parquet",
       "sha256": "adf093fdc9d461a671d82ef8063e230f14191f6668cd29e9ff0eaa0af062d182",
-      "rows": 0
+      "rows": 146
     },
     {
       "path": "r21/intervals.parquet",
       "sha256": "e57868177d2be6261d14824720b4913c714a1267f2bd649e3437d401f0f75662",
-      "rows": 0
+      "rows": 21060
     },
     {
       "path": "r21/laps.parquet",
       "sha256": "8189a3abf9d33c56ec4df7afcd4627818e5133cd61ee2faa88d9066834a5658b",
-      "rows": 0
+      "rows": 1137
     },
     {
       "path": "r21/pits.parquet",
       "sha256": "721b0992e5eafa064527aac4c0fa737ebb0234201f8bbd23df747306714d0133",
-      "rows": 0
+      "rows": 35
     },
     {
       "path": "r21/race_control.parquet",
       "sha256": "7ed2f158bcf23158ca5eed0b08445e5cea1f0045bbf2ae98fd19b05df8b3be51",
-      "rows": 0
+      "rows": 111
     },
     {
       "path": "r21/stints.parquet",
       "sha256": "bba3e3e0a75d42ae0482f3518872e8e7dfd0e699558ed63ea91513fb62829c9a",
-      "rows": 0
+      "rows": 54
     },
     {
       "path": "r21/weather.parquet",
       "sha256": "7d5fedb368a557666a9e225153dccb8e42f53def97a46593b2980cc683e70b02",
-      "rows": 0
+      "rows": 201
     }
   ],
   "content_hash": "01ce2c23798b6ba9"

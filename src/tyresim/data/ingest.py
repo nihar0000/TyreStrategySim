@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Any, Literal, Self
 
 import pandas as pd
 import pandera.errors
+import pyarrow.parquet as pq
 import requests
 from pydantic import BaseModel, ConfigDict, ValidationError, computed_field
 
@@ -101,7 +102,7 @@ class IngestError(RuntimeError):
 class HttpClient:
     """GET JSON with polite pacing, bounded retries and loud failure.
 
-    Retries on 429, 5xx, timeouts and connection errors, waiting for the
+    Retries on 429, 500, 502, 503, 504, timeouts and connection errors, waiting for the
     server's Retry-After header when present, otherwise base ** attempt
     seconds (capped). Any other 4xx fails immediately, because retrying a bad
     request cannot help. After the last attempt it raises IngestError.
@@ -658,7 +659,9 @@ def scan_raw_files(data_dir: Path, season: int) -> tuple[FileEntry, ...]:
     base = raw_season_dir(data_dir, season)
     entries = []
     for path in sorted(base.glob("r??/*.parquet")):
-        rows = int(pd.read_parquet(path, columns=[]).shape[0])
+        # Row count from the parquet footer. (read_parquet(columns=[]) returns
+        # an empty frame with 0 rows, which silently zeroed every count.)
+        rows = int(pq.read_metadata(path).num_rows)
         entries.append(
             FileEntry(path=path.relative_to(base).as_posix(), sha256=_sha256_file(path), rows=rows)
         )
@@ -884,7 +887,7 @@ def _ingest_rounds(
             session_key = match_session(sessions, entry.race_date, cfg.session_date_tolerance_days)
             if session_key is None:
                 msg = (
-                    f"no OpenF1 race session within ±{cfg.session_date_tolerance_days} "
+                    f"no OpenF1 race session within +/-{cfg.session_date_tolerance_days} "
                     f"day(s) of {entry.race_date}"
                 )
                 raise IngestError(msg)
