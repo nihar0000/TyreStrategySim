@@ -22,7 +22,8 @@ Rules, in the spec's order (plain-language "why" for each):
      flagged too (track_status_laps_after).
   4. flag_deleted: lap times the stewards deleted for track limits (the
      driver gained time by leaving the track). flag_missing_data: laps with
-     no lap time, no start time, or no known compound cannot be used.
+     no lap time, no start time, no known compound, or no gap data (so
+     traffic can't be ruled out) cannot be used.
   5. flag_traffic: a car close behind another loses downforce in its "dirty
      air", so its lap understates the car's pace. Flagged when the average
      gap to the car ahead (OpenF1 /intervals) over the lap is below
@@ -61,6 +62,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pandas as pd
 import pandera.errors
+import pyarrow as pa
 
 from tyresim.data.ingest import IngestError, Manifest
 from tyresim.data.io import (
@@ -510,30 +512,48 @@ def _flag_deleted(
     return mask, unmatched
 
 
-def _flag_missing_data(laps: pd.DataFrame) -> pd.Series:
-    """Rule 4b: no lap time, no start time, or no known compound."""
-    return laps["lap_time_s"].isna() | laps["date_start"].isna() | laps["compound"].isna()
+def _flag_missing_data(laps: pd.DataFrame, no_gap_data: pd.Series) -> pd.Series:
+    """Rule 4b: no lap time, no start time, no known compound, or no gap data.
+
+    Why no gap data? Without any interval sample we can't tell whether the car
+    was in clean air, so the lap can't be trusted as representative pace.
+    Treating it as clean air would let an outage in the gap feed slip traffic
+    laps into the fit.
+    """
+    return (
+        laps["lap_time_s"].isna()
+        | laps["date_start"].isna()
+        | laps["compound"].isna()
+        | no_gap_data
+    )
 
 
 def _flag_traffic(
     laps: pd.DataFrame, intervals: pd.DataFrame, threshold_s: float
-) -> tuple[pd.Series, int]:
+) -> tuple[pd.Series, pd.Series]:
     """Rule 5: mean gap to the car ahead during the lap is below threshold_s.
 
-    Samples meaning "no car close ahead" are ignored: "+1 LAP" (the car
-    ahead is a lap up the road), null, and 0 or less. OpenF1 reports the
-    race leader's interval as 0.0 (observed in 2024 Bahrain and Saudi
-    Arabia), so treating 0 as a gap would flag the leader on every lap.
-    Laps with no interval samples at all in their time window are counted in
-    the diagnostics.
+    Each interval sample is one of:
+      - a positive number: the gap to the car ahead, used in the mean;
+      - 0 or less, or "+N LAP(S)": a known "no car close ahead" (OpenF1
+        reports the race leader's interval as 0.0, observed in 2024 Bahrain
+        and Saudi Arabia; "+1 LAP" means the car ahead is a lap up the road);
+      - null: unknown.
+    A lap is traffic if the mean of its positive gaps is below threshold_s.
+
+    Returns (traffic, no_gap_data). no_gap_data marks laps whose time window
+    holds no known sample at all (none, or only nulls); those laps go to
+    flag_missing_data instead of silently counting as clean air.
 
     Implementation: per driver, cumulative sums over the time-sorted samples
-    give each lap's sample count and sum in O(n) via searchsorted.
+    give each lap's sample counts and sum, located with searchsorted.
     """
     t0, t1 = _lap_times_window(laps)
-    gap = pd.to_numeric(intervals["interval"], errors="coerce")
+    text = intervals["interval"]
+    gap = pd.to_numeric(text, errors="coerce")
+    known_sample = (gap.notna() | text.astype(str).str.startswith("+")).to_numpy()
     mask = np.zeros(len(laps), dtype=bool)
-    no_samples = 0
+    no_gap = np.zeros(len(laps), dtype=bool)
     positions = pd.Series(np.arange(len(laps)), index=laps.index)
 
     for driver, lap_idx in laps.groupby("driver_number").groups.items():
@@ -541,10 +561,11 @@ def _flag_traffic(
         order = np.argsort(intervals.loc[sel, "date"].to_numpy(), kind="stable")
         times = intervals.loc[sel, "date"].to_numpy()[order]
         values = gap[sel].to_numpy(dtype=float)[order]
-        values[~(values > 0)] = np.nan  # leader (0.0), null, "+1 LAP": no car ahead
+        values[~(values > 0)] = np.nan  # leader (0.0), null, "+1 LAP": no gap to average
         valid = ~np.isnan(values)
         csum = np.concatenate([[0.0], np.cumsum(np.where(valid, values, 0.0))])
         ccount = np.concatenate([[0], np.cumsum(valid)])
+        cknown = np.concatenate([[0], np.cumsum(known_sample[sel.to_numpy()][order])])
 
         starts, ends = t0.loc[lap_idx], t1.loc[lap_idx]
         known = (starts.notna() & ends.notna()).to_numpy()
@@ -556,11 +577,11 @@ def _flag_traffic(
         mean_gap = np.divide(
             csum[i1] - csum[i0], n_valid, out=np.full(len(i0), np.inf), where=n_valid > 0
         )
-        no_samples += int(np.sum(i1 == i0))
         rows = positions.loc[lap_idx].to_numpy()[known]
         mask[rows] = mean_gap < threshold_s
+        no_gap[rows] = (cknown[i1] - cknown[i0]) == 0
 
-    return pd.Series(mask, index=laps.index), no_samples
+    return pd.Series(mask, index=laps.index), pd.Series(no_gap, index=laps.index)
 
 
 def _flag_non_dry(
@@ -573,19 +594,25 @@ def _flag_non_dry(
 
     Why a minimum? The weather feed has isolated blips: 2024 Spain had a
     single rainfall sample (1 of the 90 taken during the race, track at
-    38.7 C) and nobody
-    fitted intermediates. Real wet races (Canada, Britain, São Paulo 2024)
+    38.7 C) and nobody fitted intermediates. Real wet races (Canada, Britain, São Paulo 2024)
     had wet tyres in use, so they are caught either way.
+
+    Raises CleaningError if no weather sample falls inside the race: without
+    one, "no rain recorded" would really mean "nothing recorded".
 
     Returns (mask, any_wet_compound, rain_samples_during_race).
     """
     wet_compound = bool(laps["compound"].isin(WET_COMPOUNDS).any())
     t0, t1 = _lap_times_window(laps)
-    rain_samples = 0
-    if t0.notna().any() and len(weather):
-        start, end = t0.min(), t1.max() if t1.notna().any() else t0.max()
-        during = weather[(weather["date"] >= start) & (weather["date"] <= end)]
-        rain_samples = int(during["rainfall"].sum())
+    if not t0.notna().any():
+        msg = "no lap start times, so the race window for the weather check is unknown"
+        raise CleaningError(msg)
+    start, end = t0.min(), t1.max() if t1.notna().any() else t0.max()
+    during = weather[(weather["date"] >= start) & (weather["date"] <= end)]
+    if during.empty:
+        msg = "no weather samples during the race; cannot confirm it was dry"
+        raise CleaningError(msg)
+    rain_samples = int(during["rainfall"].sum())
     wet = wet_compound or rain_samples >= rain_min_samples
     return pd.Series(wet, index=laps.index), wet_compound, rain_samples
 
@@ -699,7 +726,7 @@ def apply_cleaning_rules(
     deleted, deleted_unmatched = _flag_deleted(
         laps, data.race_control, cfg.deleted_lap_time_tolerance_s
     )
-    traffic, traffic_no_samples = _flag_traffic(laps, data.intervals, cfg.traffic_gap_threshold_s)
+    traffic, no_gap_data = _flag_traffic(laps, data.intervals, cfg.traffic_gap_threshold_s)
     non_dry, wet_compound, rain_samples = _flag_non_dry(laps, data.weather, cfg.rain_min_samples)
 
     flags: dict[str, pd.Series] = {
@@ -708,7 +735,7 @@ def apply_cleaning_rules(
         "flag_lap1": laps["lap_number"] == 1,
         "flag_track_status": track_status,
         "flag_deleted": deleted,
-        "flag_missing_data": _flag_missing_data(laps),
+        "flag_missing_data": _flag_missing_data(laps, no_gap_data),
         "flag_traffic": traffic,
         "flag_non_dry": non_dry,
     }
@@ -740,7 +767,7 @@ def apply_cleaning_rules(
         diagnostics={
             "pit_record_mismatches": pit_mismatches,
             "deleted_messages_unmatched": deleted_unmatched,
-            "laps_without_interval_samples": traffic_no_samples,
+            "laps_without_gap_data": int(no_gap_data.sum()),
             "outlier_stints_skipped": outlier_skipped,
             "wet_compound_used": int(wet_compound),
             "rain_samples_during_race": rain_samples,
@@ -822,8 +849,9 @@ def clean_season(season: int, cfg: Settings, log: structlog.BoundLogger) -> Clea
                 {f"{c}:{k}" for c, k in zip(cases["column"], cases["check"], strict=False)}
             )
             failed[round_num] = f"schema validation failed ({len(cases)} cases): {checks[:5]}"
-        except (CleaningError, OSError, ValueError, KeyError) as exc:
-            # OSError: missing or corrupt parquet; ValueError includes pyarrow's ArrowInvalid.
+        except (CleaningError, OSError, pa.ArrowException) as exc:
+            # Data problems only: inconsistent tables, a missing or corrupt
+            # parquet. Anything else is a bug and propagates with its traceback.
             failed[round_num] = f"{type(exc).__name__}: {exc}"
         else:
             write_parquet(validated, out_path)

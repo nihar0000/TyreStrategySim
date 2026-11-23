@@ -500,7 +500,8 @@ class TestTraffic:
         # Leader (car 1) reports "0.0" by default, exactly like real OpenF1 data.
         laps, report = run(RaceSpec(interval_s={2: "+1 LAP"}))
         assert not laps["flag_traffic"].any()
-        assert report.diagnostics["laps_without_interval_samples"] == 0
+        assert report.diagnostics["laps_without_gap_data"] == 0
+        assert not laps["flag_missing_data"].any()  # 0.0 and "+1 LAP" are known gaps
 
     def test_null_interval_is_not_traffic(self) -> None:
         laps, _ = run(RaceSpec(interval_s={1: None}))
@@ -513,12 +514,22 @@ class TestTraffic:
         assert not report.race_excluded
         assert laps.loc[laps["driver_number"] == 1, "is_clean"].sum() > 20
 
-    def test_laps_without_samples_are_counted_not_flagged(self) -> None:
+    def test_laps_without_gap_data_are_missing_data_not_clean_air(self) -> None:
+        # An outage in the gap feed must not make laps look like free air.
         data = build()
         intervals = data.intervals[data.intervals["driver_number"] != 4]
         laps, report = apply_cleaning_rules(replace(data, intervals=intervals), Settings(), LOG)
-        assert not laps.loc[laps["driver_number"] == 4, "flag_traffic"].any()
-        assert report.diagnostics["laps_without_interval_samples"] == 30
+        driver4 = laps[laps["driver_number"] == 4]
+        assert not driver4["flag_traffic"].any()
+        assert driver4["flag_missing_data"].all()
+        assert not driver4["is_clean"].any()
+        assert report.diagnostics["laps_without_gap_data"] == 30
+
+    def test_only_null_samples_count_as_no_gap_data(self) -> None:
+        laps, report = run(RaceSpec(interval_by_lap={(3, 12): None}))
+        assert at(laps, 3, 12)["flag_missing_data"]
+        assert not at(laps, 3, 11)["flag_missing_data"]
+        assert report.diagnostics["laps_without_gap_data"] == 1
 
 
 # ---------------------------------------------------------------------------
@@ -551,6 +562,14 @@ class TestNonDry:
         laps, report = run(replace(spec, rain_at=[lap_start(spec, 1, 20)]))
         assert not laps["flag_non_dry"].any()
         assert report.diagnostics["rain_samples_during_race"] == 1
+
+    def test_no_weather_during_race_fails_instead_of_assuming_dry(self) -> None:
+        from tests.synthetic import T0
+
+        data = build()
+        weather = data.weather[data.weather["date"] < T0]
+        with pytest.raises(CleaningError, match="no weather samples during the race"):
+            apply_cleaning_rules(replace(data, weather=weather), Settings(), LOG)
 
     def test_rain_before_the_race_is_ignored(self) -> None:
         from tests.synthetic import T0
@@ -717,6 +736,19 @@ class TestCleanSeason:
         assert 2 in result.failed
         assert not clean_laps_path(fixture_data.data_dir, 2024, 2).exists()
         assert [r.round_num for r in result.reports] == [1, 21]
+
+    def test_programming_errors_propagate(
+        self, fixture_data: Settings, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Only data problems become "failed rounds"; a bug must not be hidden.
+        import tyresim.data.clean as clean_mod
+
+        def broken(*_a: object, **_k: object) -> None:
+            raise KeyError("misspelled_column")
+
+        monkeypatch.setattr(clean_mod, "apply_cleaning_rules", broken)
+        with pytest.raises(KeyError, match="misspelled_column"):
+            clean_season(2024, fixture_data, LOG)
 
     def test_corrupt_raw_file_fails_only_that_round(self, fixture_data: Settings) -> None:
         raw_table_path(fixture_data.data_dir, 2024, 2, "weather").write_bytes(b"not parquet")
