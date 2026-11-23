@@ -88,11 +88,19 @@ deg_warmup_laps: 2
 # stint are correlated: holding out single laps would leak the stint's level).
 deg_cv_folds: 5
 # A warm-up or cliff term is kept only if it cuts held-out MAE by at least
-# this many seconds. Stops the model adding shape that is just noise.
-deg_min_cv_gain_s: 0.01
+# this many seconds. Stops the model adding shape that is just noise. The
+# gain is averaged over every lap of the race, while warm-up touches only
+# the ~2 laps after each stop (~4 % of laps): a real 0.8 s warm-up moves the
+# race-wide MAE by only ~0.01 s, so the bar sits below that. Terms also need
+# the physically right sign (warm-up and cliff must slow the car).
+deg_min_cv_gain_s: 0.005
 # A compound with fewer clean laps than this at a race is not fitted there
 # (flagged thin_data); the season-pooled estimate stands in for it.
 deg_min_laps_per_compound: 30
+# ...and from at least this many stints. 35 laps from one driver's single
+# stint are really one observation of how that compound behaves; the
+# bootstrap (which resamples stints) can't estimate its uncertainty either.
+deg_min_stints_per_compound: 3
 # γ (fuel + track) is only identifiable from drivers with 2+ stints, because
 # tyre age resets at a stop while race lap doesn't. Fewer than this many such
 # drivers and the race is not fitted rather than fitted wrongly.

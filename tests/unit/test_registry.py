@@ -57,7 +57,8 @@ def test_round_trip(tmp_path: Path, fit: DegFit) -> None:
     path = tmp_path / "deg" / "2024" / "r01.joblib"
     save_artifact(fit, META, path)
     loaded, meta = load_artifact(path, "deg_race", DegFit)
-    assert meta == META
+    assert meta == replace(META, payload_sha256=meta.payload_sha256)
+    assert len(meta.payload_sha256) == 64
     np.testing.assert_array_equal(loaded.params, fit.params)
     np.testing.assert_array_equal(loaded.draws, fit.draws)
     assert loaded.spec == fit.spec
@@ -129,6 +130,40 @@ def test_corrupt_payload(tmp_path: Path, fit: DegFit) -> None:
     path = tmp_path / "r01.joblib"
     save_artifact(fit, META, path)
     path.write_bytes(b"garbage")
+    with pytest.raises(ArtifactError, match="payload hash"):
+        load_artifact(path, "deg_race", DegFit)
+
+
+def test_truncated_payload(tmp_path: Path, fit: DegFit) -> None:
+    path = tmp_path / "r01.joblib"
+    save_artifact(fit, META, path)
+    path.write_bytes(path.read_bytes()[:-3])
+    with pytest.raises(ArtifactError, match="payload hash"):
+        load_artifact(path, "deg_race", DegFit)
+
+
+def test_stale_sidecar_detected(tmp_path: Path, fit: DegFit) -> None:
+    path, other = tmp_path / "r01.joblib", tmp_path / "other.joblib"
+    save_artifact(fit, META, path)
+    save_artifact({"different": "object"}, META, other)
+    path.write_bytes(other.read_bytes())  # new payload, old sidecar
+    with pytest.raises(ArtifactError, match="payload hash"):
+        load_artifact(path, "deg_race", DegFit)
+
+
+def test_unpickle_failure_is_an_artifact_error(tmp_path: Path, fit: DegFit) -> None:
+    import hashlib
+    from dataclasses import replace as dc_replace
+
+    from tyresim.models.registry import ArtifactMeta as Meta
+
+    path = tmp_path / "r01.joblib"
+    save_artifact(fit, META, path)
+    junk = b"not a pickle at all"
+    path.write_bytes(junk)
+    side = sidecar_path(path)
+    meta = Meta.from_json(side.read_text(encoding="utf-8"))
+    side.write_text(dc_replace(meta, payload_sha256=hashlib.sha256(junk).hexdigest()).to_json())
     with pytest.raises(ArtifactError, match="cannot load"):
         load_artifact(path, "deg_race", DegFit)
 

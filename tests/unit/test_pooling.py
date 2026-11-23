@@ -35,6 +35,12 @@ class TestPoolCompound:
         assert p.tau2 == 0.0
         assert all(r.weight == 0.0 for r in p.races)
         assert all(r.pooled == pytest.approx(p.season_mean) for r in p.races)
+        # ...but never with zero uncertainty: the season mean itself is
+        # estimated from three noisy races (sd = 0.05 / sqrt(3)).
+        assert all(r.pooled_se == pytest.approx(0.05 / np.sqrt(3)) for r in p.races)
+        draws = np.random.default_rng(0).normal(0.10, 0.05, 2000)
+        shrunk = shrink_draws(draws, p.races[0])
+        assert shrunk.std() == pytest.approx(0.05 / np.sqrt(3), rel=0.05)
 
     def test_too_few_races_means_no_pooling(self) -> None:
         p = pool_compound(2024, 5, [(1, "SOFT", 0.2, 0.01), (2, "SOFT", 0.1, 0.05)], min_races=3)
@@ -53,6 +59,14 @@ class TestPoolCompound:
         assert p.season_mean == pytest.approx(mean)
         w1 = tau2 / (tau2 + se2[0])
         assert p.races[0].pooled == pytest.approx(w1 * 0.05 + (1 - w1) * mean)
+        mean_var = 1 / np.sum(1 / (se2 + tau2))
+        expected_se = np.sqrt(w1 * se2[0] + (1 - w1) ** 2 * mean_var)
+        assert p.races[0].pooled_se == pytest.approx(expected_se)
+        assert p.races[0].pooled_se < 0.01  # pooling narrows, never widens, a precise race
+
+    def test_min_races_guard(self) -> None:
+        with pytest.raises(ValueError, match="min_races"):
+            pool_compound(2024, 3, [(1, "M", 0.1, 0.01)], min_races=1)
 
     @pytest.mark.parametrize("bad_se", [0.0, -0.1, float("nan"), float("inf")])
     def test_bad_se_rejected(self, bad_se: float) -> None:
@@ -68,10 +82,10 @@ class TestShrinkDraws:
     def test_centre_and_spread(self) -> None:
         rng = np.random.default_rng(0)
         draws = rng.normal(0.2, 0.02, 4000)
-        slope = RaceSlope(1, "SOFT", 0.2, 0.02, weight=0.25, pooled=0.15)
+        slope = RaceSlope(1, "SOFT", 0.2, 0.02, weight=0.25, pooled=0.15, pooled_se=0.01)
         out = shrink_draws(draws, slope)
         assert out.mean() == pytest.approx(0.15, abs=1e-9)
-        assert out.std() == pytest.approx(0.02 * 0.5, rel=0.05)
+        assert out.std() == pytest.approx(0.01, rel=0.05)
 
 
 class TestPoolSeason:

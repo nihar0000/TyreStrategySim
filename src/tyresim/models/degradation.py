@@ -67,6 +67,18 @@ MAD_TO_SIGMA = 1.4826
 
 MODEL_VERSION = "deg-1"
 
+# Columns of the model-ready frame (features.stints.model_frame) the fit reads.
+MODEL_COLUMNS: tuple[str, ...] = (
+    "driver_number",
+    "lap_number",
+    "lap_time_s",
+    "stint",
+    "stint_id",
+    "compound",
+    "laps_in_stint",
+    "tyre_age",
+)
+
 
 class DegFitError(RuntimeError):
     """A race can't be fitted honestly (too little or unidentifiable data)."""
@@ -121,6 +133,10 @@ class DegSpec:
     drivers: tuple[int, ...]
     forms: Mapping[str, CompoundForm]
     warmup_laps: int
+    # False drops the race-progress term (gamma). Only the validation
+    # baseline "linear deg without fuel/track correction" uses it, to show
+    # what ignoring the confound costs.
+    progress: bool = True
 
     def __post_init__(self) -> None:
         if not self.compounds:
@@ -144,11 +160,11 @@ class DegSpec:
     def with_form(self, compound: str, form: CompoundForm) -> DegSpec:
         forms = dict(self.forms)
         forms[compound] = form
-        return DegSpec(self.compounds, self.drivers, forms, self.warmup_laps)
+        return DegSpec(self.compounds, self.drivers, forms, self.warmup_laps, self.progress)
 
     @property
     def columns(self) -> tuple[str, ...]:
-        cols = ["gamma"]
+        cols = ["gamma"] if self.progress else []
         cols += [f"offset:{c}" for c in self.compounds[1:]]
         for c in self.compounds:
             cols.append(f"beta:{c}")
@@ -165,6 +181,18 @@ class DegSpec:
         return ("intercept", *self.columns)
 
 
+def _warmup_indicator(df: pd.DataFrame, lis: FloatArray, k: int) -> FloatArray:
+    """1 for a set's first k flying laps after a pit stop.
+
+    The first stint is excluded: by race lap 2 its tyres have already done
+    the formation lap and the standing-start lap 1 (which cleaning removes),
+    so they are no longer cold.
+    """
+    after_stop = df["stint"].to_numpy() > 1
+    out: FloatArray = ((lis <= k) & after_stop).astype(np.float64)
+    return out
+
+
 def design_matrix(spec: DegSpec, df: pd.DataFrame) -> FloatArray:
     """Build the design matrix (no intercept column) for model-ready laps."""
     lap = df["lap_number"].to_numpy(dtype=np.float64)
@@ -173,14 +201,14 @@ def design_matrix(spec: DegSpec, df: pd.DataFrame) -> FloatArray:
     comp = df["compound"].to_numpy(dtype=object)
     drv = df["driver_number"].to_numpy()
 
-    cols: list[FloatArray] = [lap]
+    cols: list[FloatArray] = [lap] if spec.progress else []
     is_c = {c: (comp == c).astype(np.float64) for c in spec.compounds}
     cols += [is_c[c] for c in spec.compounds[1:]]
     for c in spec.compounds:
         form = spec.forms[c]
         cols.append(is_c[c] * age)
         if form.warmup:
-            cols.append(is_c[c] * (lis <= spec.warmup_laps))
+            cols.append(is_c[c] * _warmup_indicator(df, lis, spec.warmup_laps))
         if form.cliff_age is not None:
             cols.append(is_c[c] * np.maximum(0.0, age - form.cliff_age) ** 2)
     cols += [(drv == d).astype(np.float64) for d in spec.drivers[1:]]
@@ -201,12 +229,17 @@ def within_stint_shape(spec: DegSpec, params: FloatArray, df: pd.DataFrame) -> F
     where a stint's level comes from its first laps and only the shape is
     predicted.
     """
-    names = spec.param_names
-    keep = np.array(
-        [n == "gamma" or n.split(":")[0] in ("beta", "warmup", "cliff") for n in names[1:]]
-    )
+    keep = shape_columns(spec)
     out: FloatArray = design_matrix(spec, df)[:, keep] @ params[1:][keep]
     return out
+
+
+def shape_columns(spec: DegSpec) -> npt.NDArray[np.bool_]:
+    """Mask over spec.columns: True for terms that vary within a stint."""
+    return np.array(
+        [n == "gamma" or n.split(":")[0] in ("beta", "warmup", "cliff") for n in spec.columns],
+        dtype=bool,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -263,7 +296,10 @@ def cv_mae(spec: DegSpec, df: pd.DataFrame, cfg: Settings) -> float:
 def _warmup_supported(df: pd.DataFrame, compound: str, cfg: Settings) -> bool:
     """Enough stints show early laps (to measure warm-up) and later laps (to contrast)."""
     sub = df[df["compound"] == compound]
-    early = sub.loc[sub["laps_in_stint"] <= cfg.deg_warmup_laps, "stint_id"].nunique()
+    after_stop = sub["stint"] > 1
+    early = sub.loc[
+        (sub["laps_in_stint"] <= cfg.deg_warmup_laps) & after_stop, "stint_id"
+    ].nunique()
     late = sub.loc[sub["laps_in_stint"] > cfg.deg_warmup_laps, "stint_id"].nunique()
     return cfg.deg_warmup_laps > 0 and min(early, late) >= cfg.cliff_min_stints
 
@@ -320,7 +356,10 @@ def select_forms(
         if _warmup_supported(df, c, cfg):
             trial = best.with_form(c, CompoundForm(warmup=True))
             mae = cv_mae(trial, df, cfg)
-            ok = best_mae - mae >= cfg.deg_min_cv_gain_s
+            # A warm-up term must be a penalty: fresh rubber can't be faster
+            # *because* it is cold, so a negative w is noise, not physics.
+            w = fit_params(trial, df, cfg).params[1 + trial.columns.index(f"warmup:{c}")]
+            ok = best_mae - mae >= cfg.deg_min_cv_gain_s and w > 0
             steps.append(SelectionStep(c, trial.forms[c].name, mae, ok))
             if ok:
                 best, best_mae = trial, mae
@@ -354,17 +393,24 @@ def bootstrap_params(
     Resampling single laps would pretend there is far more information than
     there is and give intervals that are too narrow.
 
+    Stratified by compound: each compound's stints are resampled among
+    themselves, keeping its stint count. An unstratified resample can miss
+    every stint of a thin compound; its columns are then all zero and its
+    slope silently comes out as 0, a fake "no degradation" draw the
+    simulator would sample.
+
     The curve forms stay fixed at the full-data choice. Returns
     (draws of shape (n_resamples, n_params), number of non-converged fits).
     """
     stint_ids = df["stint_id"].to_numpy()
-    unique = np.unique(stint_ids)
-    rows_of = {s: np.flatnonzero(stint_ids == s) for s in unique}
+    rows_of = {s: np.flatnonzero(stint_ids == s) for s in np.unique(stint_ids)}
+    stint_compound = df.groupby("stint_id")["compound"].first()
+    strata = [stint_compound.index[stint_compound == c].to_numpy() for c in spec.compounds]
     draws = np.empty((n_resamples, len(spec.param_names)), dtype=np.float64)
     not_converged = 0
     for i in range(n_resamples):
-        picked = rng.integers(0, len(unique), size=len(unique))
-        rows = np.concatenate([rows_of[unique[j]] for j in picked])
+        picked = [s[rng.integers(0, len(s), size=len(s))] for s in strata if len(s)]
+        rows = np.concatenate([rows_of[sid] for sid in np.concatenate(picked)])
         outcome = fit_params(spec, df.iloc[rows], cfg)
         draws[i] = outcome.params
         not_converged += int(not outcome.converged)
@@ -496,12 +542,30 @@ def fit_race(
     with enough laps, too few drivers with 2+ stints to separate γ from
     tyre age, or a rank-deficient design.
     """
+    missing = [c for c in MODEL_COLUMNS if c not in df.columns]
+    if missing:
+        msg = f"model frame lacks column(s) {missing}"
+        raise DegFitError(msg)
+    if df[list(MODEL_COLUMNS)].isna().any().any():
+        msg = "model frame has missing values; build it with features.stints.model_frame"
+        raise DegFitError(msg)
     counts = df.groupby("compound").size()
+    stint_counts = df.groupby("compound")["stint_id"].nunique()
     present = [c for c in DRY_ORDER if c in counts.index]
-    compounds = tuple(c for c in present if counts[c] >= cfg.deg_min_laps_per_compound)
+    # Laps alone aren't enough: one driver's 35-lap stint is 35 laps but a
+    # single observation of that compound's behaviour.
+    compounds = tuple(
+        c
+        for c in present
+        if counts[c] >= cfg.deg_min_laps_per_compound
+        and stint_counts[c] >= cfg.deg_min_stints_per_compound
+    )
     thin = tuple(c for c in present if c not in compounds)
     if not compounds:
-        msg = f"no compound has {cfg.deg_min_laps_per_compound}+ clean laps"
+        msg = (
+            f"no compound has {cfg.deg_min_laps_per_compound}+ clean laps from "
+            f"{cfg.deg_min_stints_per_compound}+ stints"
+        )
         raise DegFitError(msg)
     data = df[df["compound"].isin(compounds)].reset_index(drop=True)
 
@@ -578,9 +642,14 @@ class PhysicsFlag:
 
 
 def softness(fit: DegFit, compound: str) -> float:
-    """Rank for 'softer than': the C-number when known, else the label order."""
+    """Rank for 'softer than': C-numbers if every fitted compound has one, else labels.
+
+    Never mixes the two scales (C1-C6 vs label index 0-2), which could put a
+    soft below a medium.
+    """
+    known = all(fit.c_numbers.get(c) is not None for c in fit.spec.compounds)
     c = fit.c_numbers.get(compound)
-    return float(c) if c is not None else float(DRY_ORDER.index(compound))
+    return float(c) if known and c is not None else float(DRY_ORDER.index(compound))
 
 
 def physics_flags(fit: DegFit, cfg: Settings) -> tuple[PhysicsFlag, ...]:
@@ -629,8 +698,9 @@ def physics_flags(fit: DegFit, cfg: Settings) -> tuple[PhysicsFlag, ...]:
         flags.append(
             PhysicsFlag(
                 f"thin_data:{c}",
-                f"{c}: only {fit.n_laps[c]} clean laps "
-                f"(< {cfg.deg_min_laps_per_compound}), not fitted",
+                f"{c}: only {fit.n_laps[c]} clean laps from {fit.n_stints[c]} stint(s) "
+                f"(need {cfg.deg_min_laps_per_compound} laps, "
+                f"{cfg.deg_min_stints_per_compound} stints), not fitted",
             )
         )
     if fit.bootstrap_not_converged:

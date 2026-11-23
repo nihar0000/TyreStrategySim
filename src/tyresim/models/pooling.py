@@ -46,6 +46,7 @@ class RaceSlope:
     se: float
     weight: float  # w: share of the pooled value that is the race's own estimate
     pooled: float
+    pooled_se: float  # standard error after pooling (see shrink_draws)
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,9 @@ def pool_compound(
     if not slopes:
         msg = "no slopes to pool"
         raise ValueError(msg)
+    if min_races < 2:
+        msg = "min_races must be >= 2 (between-race variance needs two races)"
+        raise ValueError(msg)
     beta = np.array([s[2] for s in slopes], dtype=np.float64)
     se = np.array([s[3] for s in slopes], dtype=np.float64)
     se2 = se**2
@@ -84,16 +88,20 @@ def pool_compound(
 
     if len(slopes) < min_races:
         mean = float(np.average(beta, weights=1.0 / se2))
-        races = tuple(RaceSlope(r, c, b, s, 1.0, b) for r, c, b, s in slopes)
+        races = tuple(RaceSlope(r, c, b, s, 1.0, b, s) for r, c, b, s in slopes)
         return PooledCompound(season, c_number, mean, float("nan"), False, races)
 
     tau2 = max(0.0, float(np.var(beta, ddof=1) - se2.mean()))
     mean = float(np.average(beta, weights=1.0 / (se2 + tau2)))
+    # The season mean is itself estimated: keep its uncertainty, or a race
+    # fully shrunk to it (w = 0, when tau^2 = 0) would claim zero spread.
+    mean_var = 1.0 / float(np.sum(1.0 / (se2 + tau2)))
     w = tau2 / (tau2 + se2)
     pooled = w * beta + (1.0 - w) * mean
+    pooled_se = np.sqrt(w * se2 + (1.0 - w) ** 2 * mean_var)
     races = tuple(
-        RaceSlope(r, c, b, s, float(wi), float(pi))
-        for (r, c, b, s), wi, pi in zip(slopes, w, pooled, strict=True)
+        RaceSlope(r, c, b, s, float(wi), float(pi), float(qi))
+        for (r, c, b, s), wi, pi, qi in zip(slopes, w, pooled, pooled_se, strict=True)
     )
     return PooledCompound(season, c_number, mean, tau2, True, races)
 
@@ -127,11 +135,12 @@ def pool_season(fits: Sequence[DegFit], min_races: int) -> Mapping[int, PooledCo
 def shrink_draws(draws: FloatArray, slope: RaceSlope) -> FloatArray:
     """Bootstrap draws of beta moved to the pooled estimate.
 
-    Centre moves to the pooled value and the spread scales by sqrt(w), so the
-    variance becomes w * se^2 = tau^2 se^2 / (tau^2 + se^2): the usual
-    normal-normal posterior variance. Pooling narrows the uncertainty of a
-    noisy race, but never to zero unless w = 0 (races don't differ at all).
+    The centre moves to the pooled value and the spread is rescaled from se
+    to pooled_se, where pooled_se^2 = w * se^2 + (1 - w)^2 * Var(season mean).
+    The first part is the usual normal-normal posterior variance; the second
+    keeps the uncertainty in the season mean itself, so even a race fully
+    shrunk to the season mean (w = 0) keeps an honest, non-zero spread.
     """
     centre = float(np.mean(draws))
-    out: FloatArray = slope.pooled + np.sqrt(slope.weight) * (draws - centre)
+    out: FloatArray = slope.pooled + (slope.pooled_se / slope.se) * (draws - centre)
     return out

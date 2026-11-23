@@ -26,10 +26,11 @@ produce or review.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
-from dataclasses import asdict, dataclass, field
-from typing import TYPE_CHECKING, Any, TypeVar
+from dataclasses import asdict, dataclass, field, replace
+from typing import TYPE_CHECKING, Any
 
 import joblib
 
@@ -39,8 +40,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 SCHEMA_VERSION = 1
-
-T = TypeVar("T")
 
 
 class ArtifactError(RuntimeError):
@@ -64,6 +63,10 @@ class ArtifactMeta:
     seed: int
     metrics: dict[str, float] = field(default_factory=dict)
     flags: tuple[str, ...] = ()
+    # sha256 of the .joblib bytes, set by save_artifact and checked on load:
+    # catches a truncated/corrupt payload or a sidecar that belongs to an
+    # older payload (the two files are written separately).
+    payload_sha256: str = ""
     schema_version: int = SCHEMA_VERSION
 
     def to_json(self) -> str:
@@ -92,12 +95,14 @@ def save_artifact(obj: object, meta: ArtifactMeta, path: Path) -> None:
         raise ArtifactError(msg)
     buffer = io.BytesIO()
     joblib.dump(obj, buffer, compress=3)
+    payload = buffer.getvalue()
+    meta = replace(meta, payload_sha256=hashlib.sha256(payload).hexdigest())
     try:
         sidecar = meta.to_json()
     except ValueError as exc:
         msg = f"artifact metadata for {path.name} has a non-finite metric: {exc}"
         raise ArtifactError(msg) from exc
-    write_bytes(buffer.getvalue(), path)
+    write_bytes(payload, path)
     write_text(sidecar, sidecar_path(path))
 
 
@@ -125,9 +130,21 @@ def load_artifact[T](path: Path, kind: str, expected_type: type[T]) -> tuple[T, 
         msg = f"{path} is a {meta.kind!r} artifact, expected {kind!r}"
         raise ArtifactError(msg)
     try:
-        obj = joblib.load(path)
-    except (OSError, EOFError, ValueError) as exc:
-        msg = f"cannot load artifact {path}: {exc}"
+        payload = path.read_bytes()
+    except OSError as exc:
+        msg = f"cannot read artifact {path}: {exc}"
+        raise ArtifactError(msg) from exc
+    if hashlib.sha256(payload).hexdigest() != meta.payload_sha256:
+        msg = f"{path} doesn't match its sidecar's payload hash (corrupt or replaced); re-run fit"
+        raise ArtifactError(msg)
+    try:
+        obj = joblib.load(io.BytesIO(payload))
+    # The payload hash already matched, so a failure here means the bytes are
+    # a valid file of the wrong shape (e.g. a class that moved since it was
+    # saved). Unpickling can fail with almost any exception type (joblib
+    # raises KeyError on junk), so every failure becomes an ArtifactError.
+    except Exception as exc:  # noqa: BLE001
+        msg = f"cannot load artifact {path}: {type(exc).__name__}: {exc}"
         raise ArtifactError(msg) from exc
     if not isinstance(obj, expected_type):
         msg = f"{path} holds a {type(obj).__name__}, expected {expected_type.__name__}"

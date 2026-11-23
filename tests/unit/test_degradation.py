@@ -161,7 +161,9 @@ class TestFormSelection:
         assert cliff_candidates(df, "HARD", cfg) == []
 
     def test_selection_steps_recorded(self) -> None:
-        fit = _fit(make_race(Truth(warmup={"MEDIUM": 0.8}), seed=11))
+        fit = _fit(
+            make_race(Truth(warmup={"MEDIUM": 0.8}, outlier_share=0.0), seed=11, n_drivers=24)
+        )
         assert any(s.accepted and "warm-up" in s.form for s in fit.selection)
         assert fit.cv_mae <= fit.cv_mae_linear
 
@@ -193,6 +195,74 @@ class TestRefusals:
         df["tyre_age"] = df["lap_number"]  # age now identical to race lap
         with pytest.raises(DegFitError, match="rank-deficient"):
             _fit(df, _cfg(deg_warmup_laps=0, cliff_min_laps=10_000))
+
+
+class TestQaRegressions:
+    """Cases found in QA review of the first version."""
+
+    def _thin_soft(self, n_soft_stints: int, seed: int) -> pd.DataFrame:
+        df = make_race(Truth(), seed=seed, n_drivers=24)
+        soft_stints = sorted(df.loc[df["compound"] == "SOFT", "stint_id"].unique())
+        drop = set(soft_stints[n_soft_stints:])
+        return df[~df["stint_id"].isin(drop)].reset_index(drop=True)
+
+    def test_no_bootstrap_draw_loses_a_fitted_compound(self) -> None:
+        # Three soft stints: an unstratified resample misses all three often.
+        df = self._thin_soft(3, seed=40)
+        fit = _fit(df, _cfg(n_bootstrap=80, deg_min_laps_per_compound=10))
+        assert "SOFT" in fit.spec.compounds
+        assert not np.any(fit.draws_of("beta:SOFT") == 0.0)
+        assert not np.any(fit.draws_of("offset:SOFT") == 0.0)
+
+    def test_compound_needs_enough_stints_not_just_laps(self) -> None:
+        df = self._thin_soft(2, seed=41)
+        fit = _fit(df, _cfg(deg_min_laps_per_compound=10, deg_min_stints_per_compound=3))
+        assert "SOFT" in fit.thin_compounds
+        flag = next(f for f in physics_flags(fit, _cfg()) if f.code == "thin_data:SOFT")
+        assert "2 stint(s)" in flag.message
+
+    def test_missing_values_refused(self) -> None:
+        df = make_race(Truth(), seed=42)
+        df.loc[5, "lap_time_s"] = np.nan
+        with pytest.raises(DegFitError, match="missing values"):
+            _fit(df)
+
+    def test_missing_column_refused(self) -> None:
+        df = make_race(Truth(), seed=43).drop(columns="stint")
+        with pytest.raises(DegFitError, match="lacks column"):
+            _fit(df)
+
+    def test_negative_warmup_is_not_accepted(self) -> None:
+        # Fresh tyres faster than worn ones on their first laps is not warm-up.
+        fit = _fit(make_race(Truth(warmup={"MEDIUM": -0.8}, outlier_share=0.0), seed=44))
+        assert not fit.spec.forms["MEDIUM"].warmup
+
+    def test_softness_never_mixes_scales(self) -> None:
+        fit = _fit(make_race(Truth(), seed=45))
+        partial = replace_c(fit, {"HARD": 2, "MEDIUM": 3, "SOFT": None})
+        from tyresim.models.degradation import softness
+
+        order = sorted(partial.spec.compounds, key=lambda c: softness(partial, c))
+        assert order == ["HARD", "MEDIUM", "SOFT"]
+
+    def test_first_stint_gets_no_warmup_term(self) -> None:
+        df = make_race(Truth(), seed=46)
+        spec = DegSpec(
+            ("HARD", "MEDIUM", "SOFT"),
+            tuple(sorted(df["driver_number"].unique())),
+            {"HARD": CompoundForm(), "MEDIUM": CompoundForm(warmup=True), "SOFT": CompoundForm()},
+            2,
+        )
+        col = design_matrix(spec, df)[:, spec.columns.index("warmup:MEDIUM")]
+        first = (df["stint"] == 1).to_numpy()
+        assert col[first].sum() == 0
+        assert col[~first].sum() > 0
+
+
+def replace_c(fit: DegFit, c_numbers: dict[str, int | None]) -> DegFit:
+    from dataclasses import replace
+
+    return replace(fit, c_numbers=c_numbers)
 
 
 class TestBootstrap:

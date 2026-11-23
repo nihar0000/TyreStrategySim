@@ -74,7 +74,9 @@ def make_race(
                     + t.beta[compound] * age
                     + rng.normal(0, t.noise_sd)
                 )
-                if compound in t.warmup and lis <= t.warmup_laps:
+                # Warm-up only on sets fitted at a stop (first-stint tyres
+                # have done the formation lap and lap 1), as in the model.
+                if compound in t.warmup and lis <= t.warmup_laps and s > 1:
                     y += t.warmup[compound]
                 if compound in t.cliff:
                     a_star, delta = t.cliff[compound]
