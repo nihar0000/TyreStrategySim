@@ -117,7 +117,7 @@ Unique key: (season, round, driver_number, date).
 | Column | dtype | Null? | Observed values |
 |---|---|---|---|
 | `date` | datetime UTC | no | |
-| `lap_number` | Int64 | yes | leader's lap |
+| `lap_number` | Int64 | yes | leader's lap; 0 for pre-race notices (2026 Australia) |
 | `category` | str | no | `Flag`, `Other`, `SafetyCar`, `SessionStatus`, `CarEvent`, `Drs` |
 | `flag` | str | yes | `GREEN`, `YELLOW`, `DOUBLE YELLOW`, `CLEAR`, `RED`, `BLUE`, `BLACK AND WHITE`, `CHEQUERED` |
 | `scope` | str | yes | `Track`, `Sector`, `Driver` |
@@ -232,3 +232,12 @@ Written by `tyresim fit` from the clean layer plus raw `stints` and
   `configs/compound_nominations.yaml` (ADR 0005).
 - `laps.date_start` is approximate, so lap time windows can be off by a fraction of a second.
   `track_status_end_pad_s` can widen windows if needed.
+- **2025 Australian GP is not ingested (source defect, deliberately left failing).** OpenF1's
+  stints for car 30 contradict each other:
+  - stints 2 and 4 both cover lap 2;
+  - stint 3 runs from lap 3 back to lap 1;
+  - stints 3 and 5 both start on lap 3.
+
+  Repairing them would mean guessing which record is true. The race was run largely on
+  intermediates, so cleaning would exclude it from fitting anyway. The `stint_bounds` check stays
+  strict so such records can't slip into the data.

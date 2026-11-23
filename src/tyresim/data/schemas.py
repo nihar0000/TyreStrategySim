@@ -193,7 +193,10 @@ RawRaceControlSchema = pa.DataFrameSchema(
         "season": _SEASON,
         "round": _ROUND,
         "date": pa.Column(_UTC),
-        "lap_number": pa.Column("Int64", pa.Check.ge(1), nullable=True),
+        # Leader's lap. 0 = before the start: OpenF1 logs pre-race notices at
+        # lap 0 (observed 2026 Australia: "PINK HEAD PADDING MATERIAL MUST BE
+        # USED"). Cleaning never reads this column (it uses timestamps).
+        "lap_number": pa.Column("Int64", pa.Check.ge(0), nullable=True),
         "category": pa.Column(str),
         "flag": pa.Column(str, nullable=True),
         "scope": pa.Column(str, nullable=True),

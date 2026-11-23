@@ -149,6 +149,9 @@ def fit_season(
         raise SeasonFitError(str(exc)) from exc
     nominations = load_nominations(cfg.compound_nominations_file)
     nominations_hash = file_hash(cfg.compound_nominations_file)
+    # Read once: every artifact of one run must name the same code version,
+    # even if the working tree changes while the run is going.
+    code_version = git_sha()
 
     if circuit is not None:
         names = {
@@ -217,6 +220,7 @@ def fit_season(
                 (round_num,),
                 manifest.content_hash,
                 nominations_hash,
+                code_version,
                 round_num=round_num,
                 race_name=race_name,
                 fit=fit,
@@ -250,6 +254,7 @@ def fit_season(
                 result.season_deg.rounds,
                 manifest.content_hash,
                 nominations_hash,
+                code_version,
                 metrics={"gamma_mean": result.season_deg.gamma_mean},
             ),
             season_artifact_path(cfg.artifacts_dir, season),
@@ -264,6 +269,7 @@ def _meta(
     rounds: tuple[int, ...],
     data_hash: str,
     nominations_hash: str,
+    code_version: str,
     *,
     round_num: int | None = None,
     race_name: str | None = None,
@@ -291,7 +297,7 @@ def _meta(
         training_rounds=rounds,
         data_hash=data_hash,
         nominations_hash=nominations_hash,
-        git_sha=git_sha(),
+        git_sha=code_version,
         config_hash=cfg.config_hash(),
         seed=cfg.random_seed,
         metrics={k: round(v, 6) for k, v in values.items() if math.isfinite(v)},

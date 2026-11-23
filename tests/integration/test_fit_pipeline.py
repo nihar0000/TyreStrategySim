@@ -152,6 +152,28 @@ def test_stale_artifact_removed_and_skip_validation_clears_old_scores(
     assert again.exit_code == 0, again.output
 
 
+def test_one_run_stamps_one_code_version(
+    fitted: str, workdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # If the working tree changes mid-run, every artifact of the run must
+    # still name the code version the run started with.
+    import itertools
+
+    import tyresim.models.season as season_mod
+
+    counter = itertools.count()
+    monkeypatch.setattr(season_mod, "git_sha", lambda: f"sha{next(counter)}")
+    result = runner.invoke(app, ["fit", "--season", "2024", "--skip-validation"], env=_env(workdir))
+    assert result.exit_code == 0, result.output
+    shas = {
+        json.loads(p.read_text(encoding="utf-8"))["git_sha"]
+        for p in (workdir / "artifacts" / "deg" / "2024").glob("*.json")
+    }
+    assert shas == {"sha0"}
+    again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
+    assert again.exit_code == 0, again.output
+
+
 def test_unknown_circuit_fails(fitted: str, workdir: Path) -> None:
     result = runner.invoke(
         app, ["fit", "--season", "2024", "--circuit", "monaco"], env=_env(workdir)
