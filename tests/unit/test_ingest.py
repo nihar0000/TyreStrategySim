@@ -19,8 +19,10 @@ from tyresim.data.ingest import (
     OpenF1Client,
     RoundMeta,
     ScheduleEntry,
+    UnknownRoundError,
     build_laps_df,
     build_stints_df,
+    build_weather_df,
     ingest_season,
     match_session,
     normalise_compound,
@@ -139,10 +141,25 @@ class TestHttpClient:
         assert len(http._session.calls) == 1  # type: ignore[attr-defined]
 
     def test_404_is_none_only_when_allowed(self) -> None:
-        http, _ = make_http(FakeResponse(404), FakeResponse(404))
+        no_results = {"detail": "No results found."}
+        http, _ = make_http(FakeResponse(404, no_results), FakeResponse(404, no_results))
         assert http.get_json("x", not_found_ok=True) is None
         with pytest.raises(IngestError):
             http.get_json("x")
+
+    @pytest.mark.parametrize("body", [None, {"detail": "Not Found"}, "<html>gone</html>"])
+    def test_other_404s_raise_even_when_allowed(self, body: object) -> None:
+        # A renamed endpoint or wrong base URL must not look like "no rows".
+        http, _ = make_http(FakeResponse(404, body))
+        with pytest.raises(IngestError) as info:
+            http.get_json("pit", not_found_ok=True)
+        assert info.value.status == 404
+
+    def test_dropped_body_transfer_is_retried(self) -> None:
+        http, _ = make_http(
+            requests.exceptions.ChunkedEncodingError("connection reset"), FakeResponse(200, [1])
+        )
+        assert http.get_json("x") == [1]
 
     def test_invalid_json_raises(self) -> None:
         http, _ = make_http(FakeResponse(200, ValueError("no json")))
@@ -181,6 +198,12 @@ class TestJolpicaClient:
         offsets = [p["offset"] for _, p in http._session.calls]  # type: ignore[attr-defined]
         assert offsets == [0, 2]
 
+    def test_malformed_schedule_entry_raises(self) -> None:
+        page = {"MRData": {"total": "1", "RaceTable": {"Races": [{"round": "1", "date": "x"}]}}}
+        http, _ = make_http(FakeResponse(200, page))
+        with pytest.raises(IngestError, match="malformed Jolpica"):
+            JolpicaClient(http, page_size=2).get_schedule(2024)
+
     def test_incomplete_schedule_raises(self) -> None:
         page1 = {"MRData": {"total": "3", "RaceTable": {"Races": _races(1, 2)}}}
         page2 = {"MRData": {"total": "3", "RaceTable": {"Races": []}}}
@@ -217,6 +240,11 @@ class TestMatchSession:
 
     def test_cancelled_sessions_ignored(self) -> None:
         assert match_session(self.SESSIONS, date(2024, 4, 21), 1) is None
+
+    def test_malformed_session_record_raises(self) -> None:
+        bad = [{"session_key": 1, "date_start": "not-a-date"}]
+        with pytest.raises(IngestError, match="malformed OpenF1 session"):
+            match_session(bad, date(2024, 3, 2), 1)
 
     def test_ambiguous_match_raises(self) -> None:
         sessions = [
@@ -257,6 +285,16 @@ class TestBuilders:
         df = build_laps_df(_lap_records(driver=1, n=3, missing={2}), META)
         assert len(df) == 3
         assert df["lap_time_s"].isna().tolist() == [False, True, False]
+
+    @pytest.mark.parametrize("value", [None, 2, "yes"])
+    def test_rainfall_must_be_zero_or_one(self, value: object) -> None:
+        records = [{"date": "2024-03-02T15:00:00+00:00", "rainfall": value}]
+        if value is None:
+            df = build_weather_df(records, META)
+            assert df["rainfall"].dtype == object  # rejected by the schema at ingest
+        else:
+            with pytest.raises(ValueError, match="rainfall"):
+                build_weather_df(records, META)
 
     def test_open_stint_end_is_imputed_from_last_lap(self) -> None:
         laps = build_laps_df(_lap_records(driver=1, n=10), META)
@@ -498,6 +536,79 @@ class TestIngestSeason:
         assert manifest.ok_rounds() == [1, 2]
         assert {f.path.split("/")[0] for f in manifest.files} == {"r01", "r02"}
 
+    def test_empty_pits_with_pit_out_laps_fails_round(self, settings: Settings) -> None:
+        bad = openf1_records()
+        bad["pit"] = []  # laps still show pit-out laps on lap 4
+        result = run_ingest(settings, {1: bad})
+        assert result.attempted[0].status == "failed"
+        assert "/pit returned no stops" in result.attempted[0].reason
+
+    @pytest.mark.parametrize("value", ["fast", "0,532", "LAP 1"])
+    def test_unknown_interval_text_fails_round(self, settings: Settings, value: str) -> None:
+        bad = openf1_records()
+        bad["intervals"][0]["interval"] = value
+        result = run_ingest(settings, {1: bad})
+        assert result.attempted[0].status == "failed"
+        assert "intervals failed schema validation" in result.attempted[0].reason
+
+    @pytest.mark.parametrize("value", ["+2 LAPS", 1e-05, -0.1])
+    def test_known_interval_formats_accepted(self, settings: Settings, value: object) -> None:
+        records = openf1_records()
+        records["intervals"][0]["interval"] = value
+        assert run_ingest(settings, {1: records}).attempted[0].status == "ok"
+
+    def test_missing_rainfall_fails_round(self, settings: Settings) -> None:
+        bad = openf1_records()
+        bad["weather"][0]["rainfall"] = None
+        result = run_ingest(settings, {1: bad})
+        assert result.attempted[0].status == "failed"
+        assert "weather failed schema validation" in result.attempted[0].reason
+
+    def test_write_failure_keeps_previous_files_and_round(
+        self, settings: Settings, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import tyresim.data.ingest as ingest_mod
+
+        run_ingest(settings, {1: openf1_records()})
+        before = {f.path: f.sha256 for f in Manifest.load(settings.data_dir, 2024).files}
+        real_write = ingest_mod.write_parquet
+        calls = {"n": 0}
+
+        def fail_third(df: Any, path: Any) -> None:
+            calls["n"] += 1
+            if calls["n"] == 3:
+                raise OSError("disk full")
+            real_write(df, path)
+
+        monkeypatch.setattr(ingest_mod, "write_parquet", fail_third)
+        changed = openf1_records()
+        changed["laps"][0]["lap_duration"] = 99.999
+        result = run_ingest(settings, {1: changed})
+        assert result.attempted[0].status == "failed"
+        assert "disk full" in result.attempted[0].reason
+        manifest = Manifest.load(settings.data_dir, 2024)
+        assert {f.path: f.sha256 for f in manifest.files} == before  # nothing half-replaced
+        assert manifest.ok_rounds() == [1]
+        assert "disk full" in manifest.rounds[0].last_error
+        leftovers = [p.name for p in (settings.data_dir / "raw" / "2024").iterdir()]
+        assert sorted(leftovers) == ["manifest.json", "r01"]
+
+    def test_unreadable_manifest_recovers_rounds_from_disk(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records(), 2: openf1_records()})
+        manifest_path(settings.data_dir, 2024).write_text("{truncated", "utf-8")
+        run_ingest(settings, {1: openf1_records(), 2: openf1_records()}, rounds=[2])
+        manifest = Manifest.load(settings.data_dir, 2024)
+        assert manifest.ok_rounds() == [1, 2]  # round 1 not forgotten
+        r1 = next(r for r in manifest.rounds if r.round == 1)
+        assert "recovered from files on disk" in r1.last_error
+        assert r1.session_key is not None
+
+    def test_corrupt_raw_file_raises_with_its_path(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records(), 2: openf1_records()})
+        raw_table_path(settings.data_dir, 2024, 1, "weather").write_bytes(b"")
+        with pytest.raises(IngestError, match=r"unreadable raw file .*weather\.parquet"):
+            run_ingest(settings, {1: openf1_records(), 2: openf1_records()}, rounds=[2])
+
     def test_failed_reingest_keeps_previous_good_round(self, settings: Settings) -> None:
         run_ingest(settings, {1: openf1_records(), 2: openf1_records()})
         flaky = openf1_records()
@@ -585,7 +696,7 @@ class TestIngestSeason:
         assert a.manifest.content_hash != b.manifest.content_hash
 
     def test_unknown_requested_round_raises(self, settings: Settings) -> None:
-        with pytest.raises(ValueError, match=r"\[9\]"):
+        with pytest.raises(UnknownRoundError, match=r"\[9\]"):
             run_ingest(settings, {1: openf1_records()}, rounds=[9])
 
     def test_empty_schedule_raises(self, settings: Settings) -> None:

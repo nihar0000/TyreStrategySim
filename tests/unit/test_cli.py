@@ -12,7 +12,13 @@ from typer.testing import CliRunner
 from tests.conftest import FIXTURE_DIR
 from tyresim.cli import app
 from tyresim.config import CONFIG_FILE_ENV_VAR, Settings
-from tyresim.data.ingest import IngestError, IngestResult, Manifest, RoundStatus
+from tyresim.data.ingest import (
+    IngestError,
+    IngestResult,
+    Manifest,
+    RoundStatus,
+    UnknownRoundError,
+)
 
 runner = CliRunner()
 
@@ -123,7 +129,7 @@ class TestInspect:
 
     def test_failure_exits_1(self, monkeypatch: pytest.MonkeyPatch) -> None:
         def boom(*_a: object, **_k: object) -> str:
-            raise ValueError("round 9 is not in the 2024 schedule")
+            raise UnknownRoundError("round 9 is not in the 2024 schedule")
 
         monkeypatch.setattr("tyresim.data.inspect.inspect_round", boom)
         result = runner.invoke(app, ["inspect", "--season", "2024", "--round", "9"])

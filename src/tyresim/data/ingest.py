@@ -35,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import shutil
 import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -43,14 +44,16 @@ from typing import TYPE_CHECKING, Any, Literal, Self
 
 import pandas as pd
 import pandera.errors
+import pyarrow as pa
 import pyarrow.parquet as pq
 import requests
 from pydantic import BaseModel, ConfigDict, ValidationError, computed_field
 
 from tyresim.data.io import (
     manifest_path,
+    raw_round_dir,
     raw_season_dir,
-    raw_table_path,
+    read_parquet,
     round_dirname,
     write_parquet,
     write_text,
@@ -69,6 +72,14 @@ if TYPE_CHECKING:
 
 MANIFEST_SCHEMA_VERSION = 2
 _RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+# Transport failures worth retrying: no connection, a timeout, or a connection
+# dropped while the (multi-megabyte) body was being read.
+_RETRYABLE_EXCEPTIONS = (
+    requests.ConnectionError,
+    requests.Timeout,
+    requests.exceptions.ChunkedEncodingError,
+    requests.exceptions.ContentDecodingError,
+)
 _HTTP_OK = 200
 _HTTP_NOT_FOUND = 404
 
@@ -92,6 +103,10 @@ class IngestError(RuntimeError):
             if part
         )
         super().__init__(f"{message} ({details})" if details else message)
+
+
+class UnknownRoundError(ValueError):
+    """A requested round is not in the season's schedule (a usage error)."""
 
 
 # ---------------------------------------------------------------------------
@@ -162,8 +177,10 @@ class HttpClient:
         """GET base_url/path and return the decoded JSON body.
 
         Args:
-            not_found_ok: return None on HTTP 404 (OpenF1 answers 404
-                "No results found" when a query matches nothing).
+            not_found_ok: return None on an HTTP 404 whose body is OpenF1's
+                {"detail": "No results found."} (its answer when a query
+                matches nothing). Any other 404 (a renamed endpoint, a wrong
+                base URL, an error page) still raises.
         """
         url = f"{self._base}/{path.lstrip('/')}"
         last_status: int | None = None
@@ -171,7 +188,7 @@ class HttpClient:
             resp: requests.Response | None = None
             try:
                 resp = self._session.get(url, params=params, timeout=self._timeout)
-            except (requests.ConnectionError, requests.Timeout) as exc:
+            except _RETRYABLE_EXCEPTIONS as exc:
                 last_status = None
                 reason = type(exc).__name__
             except requests.RequestException as exc:
@@ -186,7 +203,7 @@ class HttpClient:
                         raise IngestError(
                             "response is not valid JSON", url=url, status=resp.status_code
                         ) from exc
-                if resp.status_code == _HTTP_NOT_FOUND and not_found_ok:
+                if resp.status_code == _HTTP_NOT_FOUND and not_found_ok and _is_no_results(resp):
                     self._sleep(self._delay)
                     return None
                 if resp.status_code not in _RETRYABLE_STATUS:
@@ -206,6 +223,15 @@ class HttpClient:
                 self._sleep(wait)
 
         raise IngestError("retries exhausted", url=url, status=last_status, attempts=self._retries)
+
+
+def _is_no_results(resp: requests.Response) -> bool:
+    """True if a 404 is OpenF1's normal "query matched nothing" answer."""
+    try:
+        body = resp.json()
+    except ValueError:
+        return False
+    return isinstance(body, dict) and "no results" in str(body.get("detail", "")).lower()
 
 
 def jolpica_http(cfg: Settings, log: structlog.BoundLogger) -> HttpClient:
@@ -270,14 +296,18 @@ class JolpicaClient:
         if total is not None and len(races) != total:
             msg = f"Jolpica schedule incomplete: got {len(races)} of {total} races"
             raise IngestError(msg)
-        return [
-            ScheduleEntry(
-                round=int(r["round"]),
-                race_name=str(r["raceName"]),
-                race_date=date.fromisoformat(r["date"]),
-            )
-            for r in races
-        ]
+        try:
+            return [
+                ScheduleEntry(
+                    round=int(r["round"]),
+                    race_name=str(r["raceName"]),
+                    race_date=date.fromisoformat(r["date"]),
+                )
+                for r in races
+            ]
+        except (KeyError, TypeError, ValueError) as exc:
+            msg = f"malformed Jolpica schedule entry: {type(exc).__name__}: {exc}"
+            raise IngestError(msg) from exc
 
 
 class OpenF1Client:
@@ -315,8 +345,9 @@ OPENF1_ENDPOINTS: dict[str, str] = {
 }
 
 # Tables that must have rows for a completed race; an empty one means the
-# fetch failed or OpenF1 is incomplete, so the round fails. Pits may legally
-# be empty only in a race without stops (warned, not failed).
+# fetch failed or OpenF1 is incomplete, so the round fails. Pits are checked
+# separately: empty pits are only accepted if no lap after lap 1 is a pit-out
+# lap (the two-compound rule means a dry race always has stops).
 _REQUIRED_NON_EMPTY: frozenset[str] = frozenset(
     {"laps", "stints", "intervals", "race_control", "weather"}
 )
@@ -335,10 +366,15 @@ def match_session(
     for s in sessions:
         if s.get("is_cancelled") or not s.get("date_start"):
             continue
-        start = datetime.fromisoformat(str(s["date_start"])).astimezone(UTC).date()
+        try:
+            start = datetime.fromisoformat(str(s["date_start"])).astimezone(UTC).date()
+            key = int(s["session_key"])
+        except (KeyError, TypeError, ValueError) as exc:
+            msg = f"malformed OpenF1 session record: {type(exc).__name__}: {exc}"
+            raise IngestError(msg) from exc
         gap = abs((start - race_date).days)
         if gap <= tolerance_days:
-            candidates.append((gap, int(s["session_key"])))
+            candidates.append((gap, key))
     if not candidates:
         return None
     candidates.sort()
@@ -525,11 +561,23 @@ def build_race_control_df(records: list[dict[str, Any]], meta: RoundMeta) -> pd.
     return _with_keys(df, meta).sort_values("date", kind="stable", ignore_index=True)
 
 
+def _rainfall(values: list[Any]) -> pd.Series:
+    """OpenF1 sends rainfall as 0/1. Nulls are kept (the schema then rejects the
+    round) and any other value raises, so missing weather can never read as dry."""
+    if any(v is None for v in values):
+        return pd.Series(values, dtype="object")
+    bad = sorted({repr(v) for v in values if v not in (0, 1, True, False)})
+    if bad:
+        msg = f"unexpected rainfall value(s) {bad}; expected 0 or 1"
+        raise ValueError(msg)
+    return pd.Series([bool(v) for v in values], dtype="bool")
+
+
 def build_weather_df(records: list[dict[str, Any]], meta: RoundMeta) -> pd.DataFrame:
     df = pd.DataFrame(
         {
             "date": _utc([r["date"] for r in records]),
-            "rainfall": pd.Series([bool(r.get("rainfall")) for r in records], dtype="bool"),
+            "rainfall": _rainfall([r.get("rainfall") for r in records]),
             "air_temperature": _float([r.get("air_temperature") for r in records]),
             "track_temperature": _float([r.get("track_temperature") for r in records]),
         }
@@ -661,11 +709,44 @@ def scan_raw_files(data_dir: Path, season: int) -> tuple[FileEntry, ...]:
     for path in sorted(base.glob("r??/*.parquet")):
         # Row count from the parquet footer. (read_parquet(columns=[]) returns
         # an empty frame with 0 rows, which silently zeroed every count.)
-        rows = int(pq.read_metadata(path).num_rows)
+        try:
+            rows = int(pq.read_metadata(path).num_rows)
+        except (OSError, pa.ArrowException) as exc:
+            msg = f"unreadable raw file {path}: {exc}; delete it and re-ingest that round"
+            raise IngestError(msg) from exc
         entries.append(
             FileEntry(path=path.relative_to(base).as_posix(), sha256=_sha256_file(path), rows=rows)
         )
     return tuple(entries)
+
+
+def recover_round_statuses(data_dir: Path, season: int, now: datetime) -> dict[int, RoundStatus]:
+    """Rebuild ok statuses for rounds whose six raw tables are all on disk.
+
+    Used when the manifest is unreadable. The recovery is recorded in
+    last_error so it stays visible.
+    """
+    recovered: dict[int, RoundStatus] = {}
+    for round_dir in sorted(raw_season_dir(data_dir, season).glob("r??")):
+        if not all((round_dir / f"{t}.parquet").exists() for t in RAW_TABLES):
+            continue
+        try:
+            laps = read_parquet(round_dir / "laps.parquet")
+            race_name = str(laps["race_name"].iloc[0])
+            session_key = int(laps["session_key"].iloc[0])
+        except (OSError, pa.ArrowException, KeyError, IndexError, ValueError):
+            continue  # unreadable: leave it out; scan_raw_files will report it
+        round_num = int(round_dir.name[1:])
+        recovered[round_num] = RoundStatus(
+            round=round_num,
+            race_name=race_name,
+            status="ok",
+            session_key=session_key,
+            attempted_at=now,
+            last_error="manifest was unreadable; status recovered from files on disk",
+            last_error_at=now,
+        )
+    return recovered
 
 
 def _package_version() -> str:
@@ -686,15 +767,23 @@ def build_manifest(
 
     An unreadable or outdated existing manifest is replaced (with a warning)
     rather than raised: otherwise re-running ingest, the documented fix,
-    could never repair it. Files are rescanned from disk either way.
+    could never repair it. Rounds whose complete file set is on disk are
+    recovered as ok, so a partial re-ingest can't make the others disappear.
+    Files are rescanned from disk either way.
     """
     previous: dict[int, RoundStatus] = {}
     if manifest_path(cfg.data_dir, season).exists():
         try:
             previous = {r.round: r for r in Manifest.load(cfg.data_dir, season).rounds}
         except IngestError as exc:
+            previous = recover_round_statuses(cfg.data_dir, season, now)
             if log is not None:
-                log.warning("replacing_unreadable_manifest", season=season, reason=str(exc))
+                log.warning(
+                    "replacing_unreadable_manifest",
+                    season=season,
+                    reason=str(exc),
+                    recovered_rounds=sorted(previous),
+                )
     for status in attempted:
         before = previous.get(status.round)
         if status.status == "failed" and before is not None and before.status == "ok":
@@ -767,7 +856,48 @@ def ingest_round(
             validated[table] = validate_raw(table, df)
         except pandera.errors.SchemaErrors as exc:
             raise IngestError(_summarise_schema_errors(table, exc)) from exc
+    laps = validated["laps"]
+    pit_out_laps = int((laps["is_pit_out_lap"] & (laps["lap_number"] > 1)).sum())
+    if validated["pits"].empty and pit_out_laps:
+        msg = f"/pit returned no stops but {pit_out_laps} laps are pit-out laps"
+        raise IngestError(msg)
     return validated
+
+
+def write_round(
+    tables: dict[str, pd.DataFrame], data_dir: Path, season: int, round_num: int
+) -> None:
+    """Write one round's six tables as a unit.
+
+    The tables go to a staging directory first, which then replaces the
+    round's directory. A failure part-way (disk full, a locked file) leaves
+    the previous files untouched instead of a mix of old and new tables.
+
+    Raises IngestError if the files could not be written.
+    """
+    target = raw_round_dir(data_dir, season, round_num)
+    staging = target.with_name(target.name + ".staging")
+    backup = target.with_name(target.name + ".old")
+    try:
+        for leftover in (staging, backup):
+            if leftover.exists():
+                shutil.rmtree(leftover)
+        for table in RAW_TABLES:
+            write_parquet(tables[table], staging / f"{table}.parquet")
+        if target.exists():
+            target.rename(backup)
+        try:
+            staging.rename(target)
+        except OSError:
+            if backup.exists() and not target.exists():
+                backup.rename(target)  # put the previous round back
+            raise
+        if backup.exists():
+            shutil.rmtree(backup)
+    except OSError as exc:
+        shutil.rmtree(staging, ignore_errors=True)
+        msg = f"could not write the round's files: {exc}"
+        raise IngestError(msg) from exc
 
 
 def ingest_season(
@@ -787,8 +917,9 @@ def ingest_season(
     written; other rounds continue. Clients can be injected for testing.
 
     Raises:
-        IngestError: the schedule could not be fetched or is empty.
-        ValueError: a requested round is not in the season's schedule.
+        IngestError: the schedule could not be fetched or is empty, or the
+            manifest could not be written.
+        UnknownRoundError: a requested round is not in the season's schedule.
     """
     today = today or datetime.now(tz=UTC).date()
     own_http: list[HttpClient] = []
@@ -825,18 +956,29 @@ def _ingest_season(
         unknown = sorted(set(rounds) - known)
         if unknown:
             msg = f"round(s) {unknown} not in the {season} schedule (rounds 1-{max(known)})"
-            raise ValueError(msg)
+            raise UnknownRoundError(msg)
         schedule = [e for e in schedule if e.round in set(rounds)]
 
     sessions = openf1.get_race_sessions(season)
     attempted: list[RoundStatus] = []
+    run_error: BaseException | None = None
     try:
         _ingest_rounds(season, schedule, sessions, cfg, log, openf1, today, attempted)
+    except BaseException as exc:
+        run_error = exc
+        raise
     finally:
         # Always describe what is on disk, even if an unexpected error stops
         # the run part-way, so the manifest never disagrees with the files.
-        manifest = build_manifest(season, cfg, attempted, datetime.now(tz=UTC), log)
-        manifest.save(cfg.data_dir)
+        # If the manifest itself fails while another error is in flight, log
+        # it and let the original error surface instead of masking it.
+        try:
+            manifest = build_manifest(season, cfg, attempted, datetime.now(tz=UTC), log)
+            manifest.save(cfg.data_dir)
+        except IngestError as manifest_exc:
+            if run_error is None:
+                raise
+            log.error("manifest_not_saved", season=season, reason=str(manifest_exc))
     result = IngestResult(manifest=manifest, attempted=tuple(attempted))
     log.info(
         "ingest_complete",
@@ -899,8 +1041,12 @@ def _ingest_rounds(
 
         if tables["pits"].empty:
             log.warning("round_has_no_pit_stops", season=season, round=entry.round)
-        for table in RAW_TABLES:
-            write_parquet(tables[table], raw_table_path(cfg.data_dir, season, entry.round, table))
+        try:
+            write_round(tables, cfg.data_dir, season, entry.round)
+        except IngestError as exc:
+            log.error("round_failed", season=season, round=entry.round, reason=str(exc))
+            attempted.append(status("failed", str(exc), session_key=session_key))
+            continue
         log.info(
             "round_written",
             season=season,

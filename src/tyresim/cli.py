@@ -107,13 +107,13 @@ def ingest(
 
     Needs network access. Run it on your own machine, never in CI.
     """
-    from tyresim.data.ingest import IngestError, ingest_season
+    from tyresim.data.ingest import IngestError, UnknownRoundError, ingest_season
 
     round_list = _parse_rounds(rounds)
     cfg, log = _start("ingest")
     try:
         result = ingest_season(season, round_list, cfg, log)
-    except (IngestError, ValueError) as exc:
+    except (IngestError, UnknownRoundError) as exc:
         _fail(str(exc))
 
     for status in result.attempted:
@@ -183,6 +183,7 @@ def inspect(
         IngestError,
         JolpicaClient,
         OpenF1Client,
+        UnknownRoundError,
         jolpica_http,
         openf1_http,
     )
@@ -199,7 +200,7 @@ def inspect(
                 openf1=OpenF1Client(o_http),
                 tolerance_days=cfg.session_date_tolerance_days,
             )
-        except (IngestError, ValueError) as exc:
+        except (IngestError, UnknownRoundError) as exc:
             _fail(str(exc))
 
     target = out or cfg.reports_dir / "inspect" / f"{season}-r{round_num:02d}.md"

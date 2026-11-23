@@ -34,8 +34,12 @@ def raw_season_dir(data_dir: Path, season: int) -> Path:
     return data_dir / "raw" / str(season)
 
 
+def raw_round_dir(data_dir: Path, season: int, round_num: int) -> Path:
+    return raw_season_dir(data_dir, season) / round_dirname(round_num)
+
+
 def raw_table_path(data_dir: Path, season: int, round_num: int, table: str) -> Path:
-    return raw_season_dir(data_dir, season) / round_dirname(round_num) / f"{table}.parquet"
+    return raw_round_dir(data_dir, season, round_num) / f"{table}.parquet"
 
 
 def manifest_path(data_dir: Path, season: int) -> Path:

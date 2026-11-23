@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
-from tyresim.data.ingest import OPENF1_ENDPOINTS, IngestError, match_session
+from tyresim.data.ingest import OPENF1_ENDPOINTS, IngestError, UnknownRoundError, match_session
 
 if TYPE_CHECKING:
     from tyresim.data.ingest import JolpicaClient, OpenF1Client
@@ -66,13 +66,13 @@ def inspect_round(
     """Return a Markdown report describing every endpoint for one race.
 
     Raises:
-        ValueError: the round is not in the season's schedule.
+        UnknownRoundError: the round is not in the season's schedule.
         IngestError: a request failed or no OpenF1 session matches the race.
     """
     schedule = {e.round: e for e in jolpica.get_schedule(season)}
     if round_num not in schedule:
         msg = f"round {round_num} is not in the {season} schedule"
-        raise ValueError(msg)
+        raise UnknownRoundError(msg)
     entry = schedule[round_num]
     session_key = match_session(openf1.get_race_sessions(season), entry.race_date, tolerance_days)
     if session_key is None:

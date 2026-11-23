@@ -77,6 +77,12 @@ FLAG_COLUMNS: tuple[str, ...] = (
 # race with lots of traffic still has usable free-air laps (docs/adr/0002).
 DISRUPTION_FLAGS: tuple[str, ...] = ("flag_track_status", "flag_missing_data", "flag_non_dry")
 
+# OpenF1 interval / gap text: a number of seconds (Python's str() of a float,
+# so an exponent is possible for tiny values) or "+N LAP(S)". Anything else is
+# a format we have never seen and must fail ingest rather than be read as
+# "no car ahead" (the same reasoning as unknown compound labels).
+INTERVAL_TEXT_PATTERN = r"^([-+]?\d+(\.\d+)?([eE][-+]?\d+)?|\+\d+ LAPS?)$"
+
 _UTC = "datetime64[ns, UTC]"
 _SEASON = pa.Column(int, pa.Check.ge(2000))
 _ROUND = pa.Column(int, pa.Check.ge(1))
@@ -167,8 +173,8 @@ RawIntervalsSchema = pa.DataFrameSchema(
         "date": pa.Column(_UTC),
         # Stored as the original text because OpenF1 mixes numbers with
         # strings such as "+1 LAP"; parsed during cleaning.
-        "interval": pa.Column(str, nullable=True),
-        "gap_to_leader": pa.Column(str, nullable=True),
+        "interval": pa.Column(str, pa.Check.str_matches(INTERVAL_TEXT_PATTERN), nullable=True),
+        "gap_to_leader": pa.Column(str, pa.Check.str_matches(INTERVAL_TEXT_PATTERN), nullable=True),
     },
     strict=True,
     name="RawIntervals",
