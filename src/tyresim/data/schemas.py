@@ -259,6 +259,59 @@ CleanLapsSchema = pa.DataFrameSchema(
 )
 
 
+# ---------------------------------------------------------------------------
+# Features layer (data/features/{season}/r{NN}/laps.parquet)
+# ---------------------------------------------------------------------------
+
+
+def _model_ready_complete(df: pd.DataFrame) -> pd.Series:
+    """A model-ready lap has everything the degradation model reads."""
+    needed = ["lap_time_s", "stint", "stint_id", "laps_in_stint", "tyre_age", "compound"]
+    complete = df[needed].notna().all(axis=1)
+    return ~df["model_ready"] | (complete & df["is_clean"])
+
+
+def _tyre_age_consistent(df: pd.DataFrame) -> pd.Series:
+    """Tyre age is never below laps run in the stint (a set can't get younger)."""
+    both = df["tyre_age"].notna() & df["laps_in_stint"].notna()
+    return ~both | (df["tyre_age"] >= df["laps_in_stint"])
+
+
+FeatureLapsSchema = pa.DataFrameSchema(
+    {
+        "season": _SEASON,
+        "round": _ROUND,
+        "race_name": pa.Column(str),
+        "driver_number": _DRIVER,
+        # Race lap n: drives the race-progress term (fuel burn + track evolution).
+        "lap_number": pa.Column(int, pa.Check.ge(1)),
+        "lap_time_s": pa.Column(float, pa.Check.gt(0), nullable=True),
+        "stint": pa.Column("Int64", pa.Check.ge(1), nullable=True),
+        # "{driver_number}-{stint}": the block for bootstrap and grouped CV.
+        "stint_id": pa.Column(str, nullable=True),
+        "compound": pa.Column(str, pa.Check.isin(sorted(ALL_COMPOUNDS)), nullable=True),
+        # Pirelli C-number (1 = hardest); null when the race isn't in
+        # configs/compound_nominations.yaml or the tyre isn't a dry compound.
+        "c_number": pa.Column("Int64", pa.Check.in_range(1, 6), nullable=True),
+        # Laps since this stint's first lap (0 = the out-lap / first lap).
+        "laps_in_stint": pa.Column("Int64", pa.Check.ge(0), nullable=True),
+        # Laps on the set: tyre_age_at_start (used sets from qualifying) +
+        # laps_in_stint. The x-axis of every degradation curve.
+        "tyre_age": pa.Column("Int64", pa.Check.ge(0), nullable=True),
+        "is_clean": pa.Column(bool),
+        # Clean, dry, and every model input present.
+        "model_ready": pa.Column(bool),
+    },
+    checks=[
+        pa.Check(_model_ready_complete, name="model_ready_complete"),
+        pa.Check(_tyre_age_consistent, name="tyre_age_consistent"),
+    ],
+    unique=["season", "round", "driver_number", "lap_number"],
+    strict=True,
+    name="FeatureLaps",
+)
+
+
 def validate_raw(table: str, df: pd.DataFrame) -> pd.DataFrame:
     """Validate one raw table. Raises pandera.errors.SchemaErrors listing every problem."""
     return RAW_SCHEMAS[table].validate(df, lazy=True)
@@ -267,3 +320,8 @@ def validate_raw(table: str, df: pd.DataFrame) -> pd.DataFrame:
 def validate_clean_laps(df: pd.DataFrame) -> pd.DataFrame:
     """Validate clean laps. Raises pandera.errors.SchemaErrors listing every problem."""
     return CleanLapsSchema.validate(df, lazy=True)
+
+
+def validate_feature_laps(df: pd.DataFrame) -> pd.DataFrame:
+    """Validate a features table (all errors reported at once)."""
+    return FeatureLapsSchema.validate(df, lazy=True)

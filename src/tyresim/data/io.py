@@ -58,6 +58,14 @@ def cleaning_report_path(data_dir: Path, season: int) -> Path:
     return clean_season_dir(data_dir, season) / "cleaning_report.json"
 
 
+def features_season_dir(data_dir: Path, season: int) -> Path:
+    return data_dir / "features" / str(season)
+
+
+def features_laps_path(data_dir: Path, season: int, round_num: int) -> Path:
+    return features_season_dir(data_dir, season) / round_dirname(round_num) / "laps.parquet"
+
+
 def _replace_atomically(tmp: Path, target: Path) -> None:
     try:
         os.replace(tmp, target)

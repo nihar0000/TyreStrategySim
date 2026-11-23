@@ -48,8 +48,17 @@ _BOOTSTRAP_ENV_VARS = frozenset({CONFIG_FILE_ENV_VAR, LOG_JSON_ENV_VAR})
 # no stint (compound) data, so they cannot be cleaned or modelled.
 MIN_SUPPORTED_SEASON = 2023
 
+# Paths don't change results. The nominations file's *content* does, so its
+# hash is recorded separately in every degradation artifact.
 _HASH_EXCLUDED_FIELDS = frozenset(
-    {"f1tv_username", "f1tv_password", "data_dir", "artifacts_dir", "reports_dir"}
+    {
+        "f1tv_username",
+        "f1tv_password",
+        "data_dir",
+        "artifacts_dir",
+        "reports_dir",
+        "compound_nominations_file",
+    }
 )
 
 
@@ -176,6 +185,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     artifacts_dir: Path = Path("artifacts")
     reports_dir: Path = Path("reports")
+    compound_nominations_file: Path = Path("configs/compound_nominations.yaml")
 
     # ── Data ingestion ──────────────────────────────────────────────────────
     seasons: tuple[int, ...] = (2023, 2024, 2025, 2026)
@@ -200,6 +210,25 @@ class Settings(BaseSettings):
     # γ < 0 is expected (fuel burn + track evolution make the car faster);
     # a value outside this band triggers a sanity flag, not a rejection.
     gamma_plausible_range: tuple[float, float] = (-0.15, 0.0)
+    deg_warmup_laps: int = Field(default=2, ge=0)
+    deg_cv_folds: int = Field(default=5, ge=2)
+    deg_min_cv_gain_s: float = Field(default=0.01, ge=0)
+    deg_min_laps_per_compound: int = Field(default=30, ge=5)
+    deg_min_multi_stint_drivers: int = Field(default=3, ge=1)
+    cliff_age_grid_size: int = Field(default=8, ge=1)
+    cliff_min_laps: int = Field(default=20, ge=1)
+    cliff_min_stints: int = Field(default=3, ge=1)
+    huber_epsilon: float = Field(default=1.35, gt=1)
+    huber_alpha: float = Field(default=1e-4, ge=0)
+    huber_max_iter: int = Field(default=1000, ge=100)
+    pooling_min_races: int = Field(default=3, ge=2)
+    deg_interval_level: float = Field(default=0.8, gt=0, lt=1)
+    validation_anchor_laps: int = Field(default=3, ge=1)
+    validation_min_eval_laps: int = Field(default=3, ge=2)
+    validation_bootstrap: int = Field(default=50, ge=10)
+    gbm_max_iter: int = Field(default=200, ge=10)
+    gbm_learning_rate: float = Field(default=0.05, gt=0, le=1)
+    gbm_min_samples_leaf: int = Field(default=20, ge=1)
 
     # ── Simulator ───────────────────────────────────────────────────────────
     n_sims: int = Field(default=10_000, ge=1)
