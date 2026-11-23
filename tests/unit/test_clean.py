@@ -679,6 +679,24 @@ class TestReport:
         with pytest.raises(TypeError):
             report.removed_counts["flag_traffic"] = 0  # type: ignore[index]
 
+    def test_summary_line_shows_data_quality_warnings(self) -> None:
+        data = build()
+        intervals = data.intervals[data.intervals["driver_number"] != 4]
+        _, report = apply_cleaning_rules(replace(data, intervals=intervals), Settings(), LOG)
+        assert report.data_quality_warnings() == {"laps_without_gap_data": 30}
+        assert report.summary_line().endswith("WARN: laps_without_gap_data=30")
+
+    def test_a_few_laps_without_gap_data_do_not_warn(self) -> None:
+        # 1 of 120 laps (< 1 %) is normal; it is counted but not a warning.
+        _, report = run(RaceSpec(interval_by_lap={(3, 12): None}))
+        assert report.diagnostics["laps_without_gap_data"] == 1
+        assert report.data_quality_warnings() == {}
+
+    def test_clean_report_has_no_warning_suffix(self) -> None:
+        _, report = run()
+        assert report.data_quality_warnings() == {}
+        assert "WARN" not in report.summary_line()
+
     def test_summary_line_is_ascii(self) -> None:
         _, report = run(_sc_spec(5, 5), max_lap_removal_fraction=0.05)
         line = replace(report, race_name="São Paulo Grand Prix").summary_line()

@@ -53,6 +53,7 @@ attributes each removed lap to the *first* rule that removed it, which is the
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -100,6 +101,19 @@ _DELETED_RE = re.compile(r"^CAR (\d+) \([^)]*\) TIME (?:(\d+):)?(\d+(?:\.\d+)?) 
 _LAP_RE = re.compile(r"\bLAP (\d+)\b")
 _YELLOW_FLAGS = frozenset({"YELLOW", "DOUBLE YELLOW"})
 _TRACK_CLEAR_FLAGS = frozenset({"CLEAR", "GREEN"})
+
+
+# Diagnostics that point at a data-quality problem (non-zero = worth a look).
+# Shown on each race's summary line and logged as warnings. The others are
+# informational (window counts, rain samples, skipped short stints).
+DATA_QUALITY_KEYS: tuple[str, ...] = (
+    "pit_record_mismatches",
+    "deleted_messages_unmatched",
+    "laps_without_gap_data",
+    "unclosed_neutralisations",
+    "unclosed_yellows",
+    "orphan_sc_endings",
+)
 
 
 class CleaningError(RuntimeError):
@@ -160,6 +174,9 @@ class CleaningReport:
     disruption_removed: int
     exclusion_threshold: float
     diagnostics: Mapping[str, int] = field(default_factory=dict)
+    # Smallest count of a DATA_QUALITY_KEYS diagnostic that counts as a
+    # warning (default 1). Lets a few expected laps without gap data pass.
+    warn_min_counts: Mapping[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         for name in ("removed_counts", "first_rule_counts"):
@@ -179,7 +196,7 @@ class CleaningReport:
         if sum(self.first_rule_counts.values()) != self.total_removed:
             msg = "first_rule_counts must sum to total_removed"
             raise ValueError(msg)
-        for name in ("removed_counts", "first_rule_counts", "diagnostics"):
+        for name in ("removed_counts", "first_rule_counts", "diagnostics", "warn_min_counts"):
             object.__setattr__(self, name, MappingProxyType(dict(getattr(self, name))))
 
     @property
@@ -222,17 +239,28 @@ class CleaningReport:
             "diagnostics": dict(self.diagnostics),
         }
 
+    def data_quality_warnings(self) -> dict[str, int]:
+        """Non-zero data-quality diagnostics (see DATA_QUALITY_KEYS)."""
+        return {
+            k: self.diagnostics[k]
+            for k in DATA_QUALITY_KEYS
+            if self.diagnostics.get(k, 0) >= self.warn_min_counts.get(k, 1)
+        }
+
     def summary_line(self) -> str:
-        """One ASCII line per race (ASCII so it prints on any Windows console)."""
+        """One ASCII line per race (ASCII so it prints on any Windows console),
+        ending with any data-quality warnings so they can't go unnoticed."""
         status = "EXCLUDED" if self.race_excluded else "ok"
         per_rule = " ".join(
             f"{k.removeprefix('flag_')}={v:.0%}" for k, v in self.first_rule_pcts.items() if v > 0
         )
         name = unicodedata.normalize("NFKD", self.race_name).encode("ascii", "ignore").decode()
+        warnings = " ".join(f"{k}={v}" for k, v in self.data_quality_warnings().items())
         return (
             f"[{self.season} R{self.round_num:02d}] {name[:26]:<26} "
             f"laps={self.total_laps:<5} removed={self.total_removed_pct:6.1%} "
             f"disrupted={self.disruption_pct:6.1%}  {status:<8}  {per_rule}"
+            + (f"  WARN: {warnings}" if warnings else "")
         )
 
 
@@ -773,6 +801,9 @@ def apply_cleaning_rules(
             "rain_samples_during_race": rain_samples,
             **ts_diag,
         },
+        warn_min_counts={
+            "laps_without_gap_data": max(1, math.ceil(cfg.gap_data_warn_fraction * len(laps)))
+        },
     )
     laps["race_excluded"] = report.race_excluded
     laps["is_clean"] = ~removed & ~laps["race_excluded"]
@@ -785,17 +816,8 @@ def apply_cleaning_rules(
             race=race_name,
             disruption_pct=round(report.disruption_pct, 4),
         )
-    for key in (
-        "pit_record_mismatches",
-        "deleted_messages_unmatched",
-        "unclosed_yellows",
-        "unclosed_neutralisations",
-        "orphan_sc_endings",
-    ):
-        if report.diagnostics.get(key):
-            log.warning(
-                "cleaning_data_quality", round=round_num, issue=key, count=report.diagnostics[key]
-            )
+    for key, count in report.data_quality_warnings().items():
+        log.warning("cleaning_data_quality", round=round_num, issue=key, count=count)
     return laps, report
 
 
@@ -806,8 +828,20 @@ def apply_cleaning_rules(
 
 @dataclass(frozen=True)
 class CleanResult:
+    """Outcome of clean_season.
+
+    reports:      one per cleaned round.
+    failed:       rounds that were ingested but could not be cleaned (reason).
+    not_ingested: manifest rounds whose ingest status is not ok (status: reason);
+                  they have no raw data to clean.
+    older_data:   ok rounds whose latest re-ingest failed, so they were cleaned
+                  from the previous files (the recorded error).
+    """
+
     reports: tuple[CleaningReport, ...]
     failed: Mapping[int, str]
+    not_ingested: Mapping[int, str] = field(default_factory=dict)
+    older_data: Mapping[int, str] = field(default_factory=dict)
 
 
 def clean_season(season: int, cfg: Settings, log: structlog.BoundLogger) -> CleanResult:
@@ -877,4 +911,13 @@ def clean_season(season: int, cfg: Settings, log: structlog.BoundLogger) -> Clea
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
         cleaning_report_path(cfg.data_dir, season),
     )
-    return CleanResult(reports=tuple(reports), failed=MappingProxyType(failed))
+    not_ingested = {r.round: f"{r.status}: {r.reason}" for r in manifest.rounds if r.status != "ok"}
+    older_data = {
+        r.round: r.last_error for r in manifest.rounds if r.status == "ok" and r.last_error
+    }
+    return CleanResult(
+        reports=tuple(reports),
+        failed=MappingProxyType(failed),
+        not_ingested=MappingProxyType(not_ingested),
+        older_data=MappingProxyType(older_data),
+    )

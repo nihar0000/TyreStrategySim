@@ -13,7 +13,9 @@ Commands
   report    Generate the HTML/Markdown report for a season.
 
 Exit codes: 0 success, 1 failure (including partial failure), 2 usage error
-(bad arguments, from Typer/Click), 3 not implemented yet.
+(bad arguments, from Typer/Click), 3 not implemented yet. `clean` exits 0 when
+every ingested round cleaned, even if some rounds were never ingested; those
+are listed as NOT INGESTED so they can't be missed.
 Output is ASCII-only so it prints on any console (Windows cp1252 included).
 """
 
@@ -151,10 +153,20 @@ def clean(
         typer.echo(report.summary_line())
     for round_num, reason in result.failed.items():
         typer.echo(f"[{season} R{round_num:02d}] FAILED  {_ascii(reason)}")
+    for round_num, reason in sorted(result.not_ingested.items()):
+        typer.echo(f"[{season} R{round_num:02d}] NOT INGESTED  {_ascii(reason)}")
+    for round_num, error in sorted(result.older_data.items()):
+        typer.echo(
+            f"[{season} R{round_num:02d}] NOTE  cleaned from older files; "
+            f"last ingest attempt: {_ascii(error)}"
+        )
     excluded = sum(r.race_excluded for r in result.reports)
+    flagged = sum(bool(r.data_quality_warnings()) for r in result.reports)
     typer.echo(
-        f"Cleaned {len(result.reports)} round(s) ({excluded} excluded), "
-        f"{len(result.failed)} failed. Report: {cleaning_report_path(cfg.data_dir, season)}"
+        f"Cleaned {len(result.reports)} round(s) ({excluded} excluded, {flagged} with "
+        f"data-quality warnings), {len(result.failed)} failed, "
+        f"{len(result.not_ingested)} not ingested. "
+        f"Report: {cleaning_report_path(cfg.data_dir, season)}"
     )
     if result.failed:
         raise typer.Exit(EXIT_FAILURE)

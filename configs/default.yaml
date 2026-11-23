@@ -64,6 +64,10 @@ deleted_lap_time_tolerance_s: 0.0005
 # single sample can be a sensor blip (2024 Spain: 1 of the 90 samples taken
 # during the race, track at 38.7 C, nobody on intermediates).
 rain_min_samples: 3
+# Warn (on the summary line and in the logs) when more than this fraction of a
+# race's laps have no gap data. A handful of such laps is normal (2024: 1-4 in
+# most races); more points to a gap in the OpenF1 feed (Imola 2024: 33 laps).
+gap_data_warn_fraction: 0.01
 
 # ── Degradation model ─────────────────────────────────────────────────────────
 # Number of block-bootstrap resamples (by driver-stint) for uncertainty.

@@ -67,6 +67,49 @@ class TestClean:
         assert "[2024 R01]" in result.output
         assert "Cleaned 3 round(s)" in result.output
 
+    def test_partial_clean_failure_exits_1_and_lists_the_round(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        shutil.copytree(FIXTURE_DIR / "raw", tmp_path / "raw")
+        (tmp_path / "raw" / "2024" / "r02" / "weather.parquet").write_bytes(b"not parquet")
+        monkeypatch.setenv("TYRESIM_DATA_DIR", str(tmp_path))
+        result = runner.invoke(app, ["clean", "--season", "2024"])
+        assert result.exit_code == 1
+        assert "[2024 R02] FAILED" in result.output
+        assert "[2024 R01]" in result.output
+        assert "[2024 R21]" in result.output
+
+    def test_rounds_not_ingested_and_older_data_are_listed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import json
+
+        shutil.copytree(FIXTURE_DIR / "raw", tmp_path / "raw")
+        path = tmp_path / "raw" / "2024" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["rounds"].append(
+            {
+                **manifest["rounds"][0],
+                "round": 5,
+                "race_name": "GP 5",
+                "status": "failed",
+                "reason": "retries exhausted",
+                "session_key": None,
+            }
+        )
+        manifest["rounds"][0]["last_error"] = "HTTP 503"
+        manifest["rounds"][0]["last_error_at"] = manifest["rounds"][0]["attempted_at"]
+        manifest.pop("content_hash")
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        monkeypatch.setenv("TYRESIM_DATA_DIR", str(tmp_path))
+        result = runner.invoke(app, ["clean", "--season", "2024"])
+        assert result.exit_code == 0, result.output
+        assert "[2024 R05] NOT INGESTED  failed: retries exhausted" in result.output
+        assert "[2024 R01] NOTE  cleaned from older files; last ingest attempt: HTTP 503" in (
+            result.output
+        )
+        assert "1 not ingested" in result.output
+
     def test_clean_without_data_fails(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -156,6 +156,7 @@ class Settings(BaseSettings):
     track_status_restart_link_laps: int = Field(default=6, ge=1)
     deleted_lap_time_tolerance_s: float = Field(default=0.0005, gt=0)
     rain_min_samples: int = Field(default=3, ge=1)
+    gap_data_warn_fraction: float = Field(default=0.01, gt=0, le=1)
 
     # ── Degradation model ───────────────────────────────────────────────────
     n_bootstrap: int = Field(default=200, ge=1)
