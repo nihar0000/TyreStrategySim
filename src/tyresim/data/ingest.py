@@ -47,7 +47,15 @@ import pandera.errors
 import pyarrow as pa
 import pyarrow.parquet as pq
 import requests
-from pydantic import BaseModel, ConfigDict, ValidationError, computed_field
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    computed_field,
+    model_validator,
+)
 
 from tyresim.data.io import (
     manifest_path,
@@ -58,7 +66,7 @@ from tyresim.data.io import (
     write_parquet,
     write_text,
 )
-from tyresim.data.schemas import OPENF1_COMPOUND_MAP, RAW_TABLES, validate_raw
+from tyresim.data.schemas import OPENF1_COMPOUND_MAP, RAW_TABLES, Compound, validate_raw
 from tyresim.logging import git_sha
 
 if TYPE_CHECKING:
@@ -70,7 +78,7 @@ if TYPE_CHECKING:
 
     from tyresim.config import Settings
 
-MANIFEST_SCHEMA_VERSION = 2
+MANIFEST_SCHEMA_VERSION: Literal[2] = 2
 _RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
 # Transport failures worth retrying: no connection, a timeout, or a connection
 # dropped while the (multi-megabyte) body was being read.
@@ -439,7 +447,7 @@ def build_laps_df(records: list[dict[str, Any]], meta: RoundMeta) -> pd.DataFram
     return _with_keys(df, meta).sort_values(["driver_number", "lap_number"], ignore_index=True)
 
 
-def normalise_compound(raw: Any) -> str | None:
+def normalise_compound(raw: Any) -> Compound | None:
     """Map an OpenF1 compound label to tyresim's vocabulary.
 
     Raises IngestError for a label we have never seen, so a new spelling
@@ -451,8 +459,11 @@ def normalise_compound(raw: Any) -> str | None:
     if key not in OPENF1_COMPOUND_MAP:
         msg = f"unrecognised OpenF1 compound label {raw!r}; add it to OPENF1_COMPOUND_MAP"
         raise IngestError(msg)
-    mapped = OPENF1_COMPOUND_MAP[key]
-    return None if mapped is None else str(mapped)
+    return OPENF1_COMPOUND_MAP[key]
+
+
+def _compound_value(compound: Compound | None) -> str | None:
+    return None if compound is None else compound.value
 
 
 def build_stints_df(
@@ -476,7 +487,8 @@ def build_stints_df(
             {
                 "driver_number": driver,
                 "stint": int(r["stint_number"]),
-                "compound": normalise_compound(r.get("compound")),
+                # Store the plain string value (parquet has no enum type).
+                "compound": _compound_value(normalise_compound(r.get("compound"))),
                 "compound_raw": _opt_str(r.get("compound")),
                 "lap_start": lap_start,
                 "lap_end": lap_end,
@@ -606,11 +618,14 @@ def build_round_tables(
 
 
 class FileEntry(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    """One raw parquet file. Loaded from disk, so every field is checked."""
 
-    path: str  # relative to data/raw/{season}, POSIX separators
-    sha256: str
-    rows: int
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # Relative to data/raw/{season}, POSIX separators, e.g. "r03/laps.parquet".
+    path: str = Field(pattern=r"^r\d{2}/[a-z_]+\.parquet$")
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    rows: int = Field(ge=0)
 
 
 class RoundStatus(BaseModel):
@@ -619,18 +634,58 @@ class RoundStatus(BaseModel):
     If a re-ingest of a round that was previously ok fails, nothing new is
     written, so the previous files are still valid: the round stays "ok" and
     the failure is recorded in last_error / last_error_at instead.
+
+
+    Invariants (checked on construction, including when loaded from JSON):
+      - ok: has a session_key and no reason;
+      - failed / skipped: has a reason;
+      - last_error and last_error_at are set together, and only on ok rounds;
+      - timestamps are timezone-aware.
+    attempted_at of an ok round is when its files were last written
+    successfully; later failed attempts only update last_error*.
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
-    round: int
+    round: int = Field(ge=1)
     race_name: str
     status: Literal["ok", "failed", "skipped"]
     reason: str = ""
     session_key: int | None = None
-    attempted_at: datetime
+    attempted_at: AwareDatetime
     last_error: str = ""
-    last_error_at: datetime | None = None
+    last_error_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.status == "ok" and (self.session_key is None or self.reason):
+            msg = "an ok round needs a session_key and no reason"
+            raise ValueError(msg)
+        if self.status != "ok" and not self.reason:
+            msg = f"a {self.status} round needs a reason"
+            raise ValueError(msg)
+        if bool(self.last_error) != (self.last_error_at is not None):
+            msg = "last_error and last_error_at must be set together"
+            raise ValueError(msg)
+        if self.last_error and self.status != "ok":
+            msg = "last_error is only recorded on ok rounds"
+            raise ValueError(msg)
+        return self
+
+    def merged_with(self, previous: RoundStatus | None) -> RoundStatus:
+        """This attempt's status, merged with the round's previous status.
+
+        If the round was ok and this attempt failed or was skipped, nothing
+        new was written, so the previous files are still valid: keep the ok
+        status and record this attempt in last_error. Built through
+        validation, so the invariants hold on this path too.
+        """
+        if previous is None or previous.status != "ok" or self.status == "ok":
+            return self
+        return RoundStatus.model_validate(
+            previous.model_dump()
+            | {"last_error": f"{self.status}: {self.reason}", "last_error_at": self.attempted_at}
+        )
 
 
 class Manifest(BaseModel):
@@ -640,18 +695,30 @@ class Manifest(BaseModel):
     it always describes the real data even after partial re-ingests.
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: int = MANIFEST_SCHEMA_VERSION
+    schema_version: Literal[2] = MANIFEST_SCHEMA_VERSION
     season: int
     tyresim_version: str
     git_sha: str
     config_hash: str
     jolpica_base_url: str
     openf1_base_url: str
-    updated_at: datetime
+    updated_at: AwareDatetime
     rounds: tuple[RoundStatus, ...]
     files: tuple[FileEntry, ...]
+
+    @model_validator(mode="after")
+    def _unique(self) -> Self:
+        rounds = [r.round for r in self.rounds]
+        if len(rounds) != len(set(rounds)):
+            msg = f"duplicate rounds in manifest: {sorted(rounds)}"
+            raise ValueError(msg)
+        paths = [f.path for f in self.files]
+        if len(paths) != len(set(paths)):
+            msg = "duplicate file paths in manifest"
+            raise ValueError(msg)
+        return self
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -680,7 +747,7 @@ class Manifest(BaseModel):
         if not isinstance(raw, dict):
             msg = f"{path} is not a JSON object; re-run `tyresim ingest --season {season}`"
             raise IngestError(msg)
-        raw.pop("content_hash", None)  # derived; recomputed on load
+        stored_hash = raw.pop("content_hash", None)  # derived; recomputed below
         if raw.get("schema_version") != MANIFEST_SCHEMA_VERSION:
             msg = (
                 f"{path} has schema_version {raw.get('schema_version')}, expected "
@@ -688,10 +755,17 @@ class Manifest(BaseModel):
             )
             raise IngestError(msg)
         try:
-            return cls.model_validate(raw)
+            manifest = cls.model_validate(raw)
         except ValidationError as exc:
             msg = f"{path} is incomplete or invalid: {exc.error_count()} error(s)"
             raise IngestError(msg) from exc
+        if stored_hash is not None and stored_hash != manifest.content_hash:
+            msg = (
+                f"{path} content_hash {stored_hash} does not match its file list "
+                f"({manifest.content_hash}); it was edited or corrupted"
+            )
+            raise IngestError(msg)
+        return manifest
 
 
 def _sha256_file(path: Path) -> str:
@@ -785,14 +859,7 @@ def build_manifest(
                     recovered_rounds=sorted(previous),
                 )
     for status in attempted:
-        before = previous.get(status.round)
-        if status.status == "failed" and before is not None and before.status == "ok":
-            # Nothing was written on failure, so the earlier files are still good.
-            previous[status.round] = before.model_copy(
-                update={"last_error": status.reason, "last_error_at": status.attempted_at}
-            )
-        else:
-            previous[status.round] = status
+        previous[status.round] = status.merged_with(previous.get(status.round))
     return Manifest(
         season=season,
         tyresim_version=_package_version(),
@@ -1025,6 +1092,7 @@ def _ingest_rounds(
             continue
 
         log.info("ingesting_round", season=season, round=entry.round, race=entry.race_name)
+        session_key = None
         try:
             session_key = match_session(sessions, entry.race_date, cfg.session_date_tolerance_days)
             if session_key is None:
@@ -1036,7 +1104,7 @@ def _ingest_rounds(
             tables = ingest_round(season, entry, session_key, openf1)
         except IngestError as exc:
             log.error("round_failed", season=season, round=entry.round, reason=str(exc))
-            attempted.append(status("failed", str(exc)))
+            attempted.append(status("failed", str(exc), session_key=session_key))
             continue
 
         if tables["pits"].empty:

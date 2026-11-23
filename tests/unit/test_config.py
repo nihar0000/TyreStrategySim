@@ -46,9 +46,17 @@ class TestFrozen:
         with pytest.raises(ValidationError):
             s.n_sims = -10  # type: ignore[misc]
 
-    def test_model_copy_still_works(self) -> None:
-        s = Settings().model_copy(update={"n_sims": 5})
+    def test_with_overrides_returns_validated_copy(self) -> None:
+        s = Settings().with_overrides(n_sims=5)
         assert s.n_sims == 5
+        assert Settings().n_sims == 10_000
+
+    def test_with_overrides_rejects_invalid_values(self) -> None:
+        # model_copy(update=...) would accept these silently.
+        with pytest.raises(ValidationError):
+            Settings().with_overrides(n_sims=-5)
+        with pytest.raises(ValidationError, match="pit_loss_min_s"):
+            Settings().with_overrides(pit_loss_min_s=99.0)
 
 
 class TestEnvVarOverride:
@@ -172,11 +180,21 @@ class TestValidators:
             ("http_timeout_s", 0.0),
             ("outlier_rolling_window_laps", 2),
             ("track_status_end_pad_s", -1.0),
+            ("outlier_mad_k", float("inf")),
+            ("traffic_gap_threshold_s", float("nan")),
+            ("max_stops", 4),
+            ("http_backoff_base_s", 0.5),
+            ("deleted_lap_time_tolerance_s", 1.0),
+            ("gap_data_warn_fraction", 0.0),
         ],
     )
     def test_out_of_range_values_rejected(self, field: str, value: object) -> None:
         with pytest.raises(ValidationError):
             Settings(**{field: value})
+
+    def test_nan_cannot_slip_past_gamma_ordering(self) -> None:
+        with pytest.raises(ValidationError):
+            Settings(gamma_plausible_range=(float("nan"), 0.0))
 
     def test_pit_loss_min_must_be_below_max(self) -> None:
         with pytest.raises(ValidationError, match="pit_loss_min_s"):

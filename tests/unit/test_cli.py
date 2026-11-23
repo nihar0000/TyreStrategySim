@@ -32,7 +32,8 @@ def _result(*statuses: str) -> IngestResult:
             round=i,
             race_name=f"GP {i}",
             status=s,  # type: ignore[arg-type]
-            reason="boom" if s == "failed" else "",
+            reason={"failed": "boom", "skipped": "race not finished"}.get(s, ""),
+            session_key=1000 + i if s == "ok" else None,
             attempted_at=now,
         )
         for i, s in enumerate(statuses, 1)

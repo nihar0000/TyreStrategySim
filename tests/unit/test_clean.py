@@ -805,6 +805,8 @@ class TestCleanSeason:
         manifest = json.loads(path.read_text("utf-8"))
         for r in manifest["rounds"]:
             r["status"] = "failed"
+            r["reason"] = "retries exhausted"
+            r["session_key"] = None
         path.write_text(json.dumps(manifest), encoding="utf-8")
         with pytest.raises(CleaningError, match="no successfully ingested"):
             clean_season(2024, fixture_data, LOG)

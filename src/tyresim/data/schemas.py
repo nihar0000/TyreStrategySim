@@ -16,11 +16,14 @@ Conventions
 from __future__ import annotations
 
 from enum import StrEnum
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 import pandera.pandas as pa
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     import pandas as pd
 
 
@@ -38,25 +41,27 @@ class Compound(StrEnum):
     WET = "WET"
 
 
-DRY_COMPOUNDS: frozenset[str] = frozenset({Compound.SOFT, Compound.MEDIUM, Compound.HARD})
-WET_COMPOUNDS: frozenset[str] = frozenset({Compound.INTER, Compound.WET})
-ALL_COMPOUNDS: frozenset[str] = DRY_COMPOUNDS | WET_COMPOUNDS
+DRY_COMPOUNDS: frozenset[Compound] = frozenset({Compound.SOFT, Compound.MEDIUM, Compound.HARD})
+WET_COMPOUNDS: frozenset[Compound] = frozenset({Compound.INTER, Compound.WET})
+ALL_COMPOUNDS: frozenset[Compound] = DRY_COMPOUNDS | WET_COMPOUNDS
 
 # OpenF1 label → tyresim label. OpenF1 spells intermediates "INTERMEDIATE"
 # (observed in the 2024 São Paulo GP). Labels mapped to None mean "compound
 # not known"; those laps are flagged flag_missing_data during cleaning.
 # Any label not listed here makes ingest fail, so a new spelling can never
 # silently turn wet laps into dry ones.
-OPENF1_COMPOUND_MAP: dict[str, str | None] = {
-    "SOFT": Compound.SOFT,
-    "MEDIUM": Compound.MEDIUM,
-    "HARD": Compound.HARD,
-    "INTERMEDIATE": Compound.INTER,
-    "INTER": Compound.INTER,
-    "WET": Compound.WET,
-    "UNKNOWN": None,
-    "TEST_UNKNOWN": None,
-}
+OPENF1_COMPOUND_MAP: Mapping[str, Compound | None] = MappingProxyType(
+    {
+        "SOFT": Compound.SOFT,
+        "MEDIUM": Compound.MEDIUM,
+        "HARD": Compound.HARD,
+        "INTERMEDIATE": Compound.INTER,
+        "INTER": Compound.INTER,
+        "WET": Compound.WET,
+        "UNKNOWN": None,
+        "TEST_UNKNOWN": None,
+    }
+)
 
 # Cleaning flags in the order the rules are applied (PROJECT_SPEC §5).
 # The order matters for CleaningReport.first_rule_counts.
@@ -76,6 +81,9 @@ FLAG_COLUMNS: tuple[str, ...] = (
 # unrepresentative). Only these count towards race exclusion: a processional
 # race with lots of traffic still has usable free-air laps (docs/adr/0002).
 DISRUPTION_FLAGS: tuple[str, ...] = ("flag_track_status", "flag_missing_data", "flag_non_dry")
+if not set(DISRUPTION_FLAGS) <= set(FLAG_COLUMNS):  # a typo here would only fail per round
+    _bad = sorted(set(DISRUPTION_FLAGS) - set(FLAG_COLUMNS))
+    raise RuntimeError(f"DISRUPTION_FLAGS not in FLAG_COLUMNS: {_bad}")
 
 # OpenF1 interval / gap text: a number of seconds (Python's str() of a float,
 # so an exponent is possible for tiny values) or "+N LAP(S)". Anything else is
@@ -210,14 +218,16 @@ RawWeatherSchema = pa.DataFrameSchema(
     name="RawWeather",
 )
 
-RAW_SCHEMAS: dict[str, pa.DataFrameSchema] = {
-    "laps": RawLapsSchema,
-    "stints": RawStintsSchema,
-    "pits": RawPitsSchema,
-    "intervals": RawIntervalsSchema,
-    "race_control": RawRaceControlSchema,
-    "weather": RawWeatherSchema,
-}
+RAW_SCHEMAS: Mapping[str, pa.DataFrameSchema] = MappingProxyType(
+    {
+        "laps": RawLapsSchema,
+        "stints": RawStintsSchema,
+        "pits": RawPitsSchema,
+        "intervals": RawIntervalsSchema,
+        "race_control": RawRaceControlSchema,
+        "weather": RawWeatherSchema,
+    }
+)
 RAW_TABLES: tuple[str, ...] = tuple(RAW_SCHEMAS)
 
 # ---------------------------------------------------------------------------

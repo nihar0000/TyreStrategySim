@@ -134,6 +134,8 @@ class Settings(BaseSettings):
         # command. YAML typos are still rejected by _YamlSettingsSource.
         extra="ignore",
         frozen=True,
+        # inf/nan would slip past range checks (nan >= x is always False).
+        allow_inf_nan=False,
     )
 
     # ── Paths ──────────────────────────────────────────────────────────────
@@ -154,7 +156,7 @@ class Settings(BaseSettings):
     track_status_end_pad_s: float = Field(default=0.0, ge=0)
     track_status_laps_after: int = Field(default=1, ge=0)
     track_status_restart_link_laps: int = Field(default=6, ge=1)
-    deleted_lap_time_tolerance_s: float = Field(default=0.0005, gt=0)
+    deleted_lap_time_tolerance_s: float = Field(default=0.0005, gt=0, lt=0.1)
     rain_min_samples: int = Field(default=3, ge=1)
     gap_data_warn_fraction: float = Field(default=0.01, gt=0, le=1)
 
@@ -168,8 +170,9 @@ class Settings(BaseSettings):
     # ── Simulator ───────────────────────────────────────────────────────────
     n_sims: int = Field(default=10_000, ge=1)
     n_top_strategies: int = Field(default=50, ge=1)
-    # The two-compound rule forces at least one stop in a dry race.
-    max_stops: int = Field(default=3, ge=1)
+    # The two-compound rule forces at least one stop in a dry race; the spec's
+    # strategy space is 1-, 2- and 3-stop plans.
+    max_stops: int = Field(default=3, ge=1, le=3)
     random_seed: int = Field(default=42, ge=0)
 
     # ── Pit loss ────────────────────────────────────────────────────────────
@@ -188,7 +191,7 @@ class Settings(BaseSettings):
 
     # ── HTTP (shared by all API clients) ────────────────────────────────────
     http_timeout_s: float = Field(default=30.0, gt=0)
-    http_backoff_base_s: float = Field(default=2.0, gt=0)
+    http_backoff_base_s: float = Field(default=2.0, ge=1)  # < 1 would shrink each retry
     http_max_backoff_s: float = Field(default=60.0, gt=0)
 
     # ── Jolpica F1 API ──────────────────────────────────────────────────────
@@ -273,6 +276,15 @@ class Settings(BaseSettings):
         )
 
     # ── Helpers ─────────────────────────────────────────────────────────────
+
+    def with_overrides(self, **overrides: Any) -> Settings:
+        """A validated copy with some values changed.
+
+        Use this instead of model_copy(update=...), which skips every range
+        check and could produce a frozen but invalid configuration. Env vars
+        and the YAML file are not re-read.
+        """
+        return type(self).model_validate({**self.model_dump(), **overrides})
 
     def config_hash(self) -> str:
         """SHA-256 (first 16 hex chars) of the settings that can change results.

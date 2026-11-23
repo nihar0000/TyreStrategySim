@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -682,13 +683,13 @@ class TestIngestSeason:
             Manifest.load(settings.data_dir, 2024)
 
     def test_content_hash_is_deterministic(self, settings: Settings, tmp_path: Any) -> None:
-        other = settings.model_copy(update={"data_dir": tmp_path / "other"})
+        other = settings.with_overrides(data_dir=tmp_path / "other")
         a = run_ingest(settings, {1: openf1_records()})
         b = run_ingest(other, {1: openf1_records()})
         assert a.manifest.content_hash == b.manifest.content_hash
 
     def test_content_hash_changes_with_data(self, settings: Settings, tmp_path: Any) -> None:
-        other = settings.model_copy(update={"data_dir": tmp_path / "other"})
+        other = settings.with_overrides(data_dir=tmp_path / "other")
         changed = openf1_records()
         changed["laps"][0]["lap_duration"] = 99.999
         a = run_ingest(settings, {1: openf1_records()})
@@ -709,6 +710,22 @@ class TestIngestSeason:
                 jolpica=FakeJolpica([]),  # type: ignore[arg-type]
                 openf1=FakeOpenF1({}),  # type: ignore[arg-type]
             )
+
+    def test_skipped_attempt_does_not_overwrite_good_round(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records()})
+        run_ingest(settings, {1: openf1_records()}, today=date(2024, 3, 1))  # race "not finished"
+        r1 = Manifest.load(settings.data_dir, 2024).rounds[0]
+        assert r1.status == "ok"
+        assert r1.last_error == "skipped: race not finished"
+
+    def test_edited_manifest_is_detected(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records()})
+        path = manifest_path(settings.data_dir, 2024)
+        data = json.loads(path.read_text("utf-8"))
+        data["files"] = data["files"][1:]  # someone deleted an entry by hand
+        path.write_text(json.dumps(data), "utf-8")
+        with pytest.raises(IngestError, match="does not match its file list"):
+            Manifest.load(settings.data_dir, 2024)
 
     def test_manifest_round_trips(self, settings: Settings) -> None:
         result = run_ingest(settings, {1: openf1_records()})

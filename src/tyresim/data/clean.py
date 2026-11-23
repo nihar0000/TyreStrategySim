@@ -125,9 +125,16 @@ class CleaningError(RuntimeError):
 # ---------------------------------------------------------------------------
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class RoundData:
-    """The six raw tables for one race."""
+    """The six raw tables for one race.
+
+    Checked on construction: laps is non-empty and every table describes the
+    same single (season, round). The DataFrames themselves are not copied, so
+    treat them as read-only (apply_cleaning_rules never modifies them).
+    eq=False: comparing DataFrames with == is ambiguous, so RoundData uses
+    identity equality.
+    """
 
     laps: pd.DataFrame
     stints: pd.DataFrame
@@ -135,6 +142,29 @@ class RoundData:
     intervals: pd.DataFrame
     race_control: pd.DataFrame
     weather: pd.DataFrame
+
+    def __post_init__(self) -> None:
+        if self.laps.empty:
+            msg = "laps table is empty"
+            raise CleaningError(msg)
+        keys = set(zip(self.laps["season"], self.laps["round"], strict=True))
+        if len(keys) != 1:
+            msg = f"laps must cover exactly one (season, round), got {sorted(keys)}"
+            raise CleaningError(msg)
+        for name in ("stints", "pits", "intervals", "race_control", "weather"):
+            table = getattr(self, name)
+            other = set(zip(table["season"], table["round"], strict=True))
+            if other - keys:
+                msg = f"{name} has rows for {sorted(other - keys)}, laps are {sorted(keys)}"
+                raise CleaningError(msg)
+
+    @property
+    def season(self) -> int:
+        return int(self.laps["season"].iloc[0])
+
+    @property
+    def round_num(self) -> int:
+        return int(self.laps["round"].iloc[0])
 
     @classmethod
     def load(cls, data_dir: Path, season: int, round_num: int) -> RoundData:
@@ -179,6 +209,12 @@ class CleaningReport:
     warn_min_counts: Mapping[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        if self.total_laps < 1:
+            msg = "total_laps must be >= 1"
+            raise ValueError(msg)
+        if not 0 < self.exclusion_threshold <= 1:
+            msg = f"exclusion_threshold must be in (0, 1], got {self.exclusion_threshold}"
+            raise ValueError(msg)
         for name in ("removed_counts", "first_rule_counts"):
             counts = getattr(self, name)
             if tuple(counts) != FLAG_COLUMNS:
@@ -195,6 +231,13 @@ class CleaningReport:
             raise ValueError(msg)
         if sum(self.first_rule_counts.values()) != self.total_removed:
             msg = "first_rule_counts must sum to total_removed"
+            raise ValueError(msg)
+        over = [k for k in FLAG_COLUMNS if self.first_rule_counts[k] > self.removed_counts[k]]
+        if over:
+            msg = f"first_rule_counts exceeds removed_counts for {over}"
+            raise ValueError(msg)
+        if any(v < 0 for v in self.diagnostics.values()):
+            msg = "diagnostics must be non-negative"
             raise ValueError(msg)
         for name in ("removed_counts", "first_rule_counts", "diagnostics", "warn_min_counts"):
             object.__setattr__(self, name, MappingProxyType(dict(getattr(self, name))))
@@ -730,16 +773,10 @@ def apply_cleaning_rules(
         CleaningError: the raw tables are inconsistent (e.g. overlapping stints)
             or the laps table is empty.
     """
-    if data.laps.empty:
-        msg = "laps table is empty"
-        raise CleaningError(msg)
-    if data.laps["round"].nunique() != 1:
-        msg = "apply_cleaning_rules expects exactly one round"
-        raise CleaningError(msg)
-
+    # RoundData guarantees a non-empty, single-race laps table.
     laps = data.laps.sort_values(["driver_number", "lap_number"], ignore_index=True)
     laps = _attach_stints(laps, data.stints)
-    season, round_num = int(laps["season"].iloc[0]), int(laps["round"].iloc[0])
+    season, round_num = data.season, data.round_num
     race_name = str(laps["race_name"].iloc[0])
 
     inlap, outlap, pit_mismatches = _flag_in_out(laps, data.pits)
