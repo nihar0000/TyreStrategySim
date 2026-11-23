@@ -1,15 +1,23 @@
 """
-Parquet read/write helpers with consistent partition-path conventions.
+Parquet/JSON read-write helpers with one set of path conventions.
 
-All paths follow:
-  raw laps     → data/raw/{season}/r{round:02d}/laps.parquet
-  raw pitstops → data/raw/{season}/r{round:02d}/pitstops.parquet
-  raw compounds→ data/raw/{season}/compounds.parquet
-  clean laps   → data/clean/{season}/r{round:02d}/laps.parquet
+Layout:
+  raw tables    → data/raw/{season}/r{round:02d}/{table}.parquet
+                  (table ∈ laps, stints, pits, intervals, race_control, weather)
+  raw manifest  → data/raw/{season}/manifest.json
+  clean laps    → data/clean/{season}/r{round:02d}/laps.parquet
+  clean report  → data/clean/{season}/cleaning_report.json
+
+Every table is stored per round, so re-ingesting one round can never
+overwrite another round's data.
+
+Writes are atomic (write to a temporary file, then rename over the target),
+so an interrupted run can never leave a truncated file behind.
 """
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 import pandas as pd
@@ -18,25 +26,58 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def raw_laps_path(data_dir: Path, season: int, round_num: int) -> Path:
-    return data_dir / "raw" / str(season) / f"r{round_num:02d}" / "laps.parquet"
+def round_dirname(round_num: int) -> str:
+    return f"r{round_num:02d}"
 
 
-def raw_pitstops_path(data_dir: Path, season: int, round_num: int) -> Path:
-    return data_dir / "raw" / str(season) / f"r{round_num:02d}" / "pitstops.parquet"
+def raw_season_dir(data_dir: Path, season: int) -> Path:
+    return data_dir / "raw" / str(season)
 
 
-def raw_compounds_path(data_dir: Path, season: int) -> Path:
-    return data_dir / "raw" / str(season) / "compounds.parquet"
+def raw_table_path(data_dir: Path, season: int, round_num: int, table: str) -> Path:
+    return raw_season_dir(data_dir, season) / round_dirname(round_num) / f"{table}.parquet"
+
+
+def manifest_path(data_dir: Path, season: int) -> Path:
+    return raw_season_dir(data_dir, season) / "manifest.json"
+
+
+def clean_season_dir(data_dir: Path, season: int) -> Path:
+    return data_dir / "clean" / str(season)
 
 
 def clean_laps_path(data_dir: Path, season: int, round_num: int) -> Path:
-    return data_dir / "clean" / str(season) / f"r{round_num:02d}" / "laps.parquet"
+    return clean_season_dir(data_dir, season) / round_dirname(round_num) / "laps.parquet"
+
+
+def cleaning_report_path(data_dir: Path, season: int) -> Path:
+    return clean_season_dir(data_dir, season) / "cleaning_report.json"
+
+
+def _replace_atomically(tmp: Path, target: Path) -> None:
+    try:
+        os.replace(tmp, target)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def write_parquet(df: pd.DataFrame, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_parquet(path, engine="pyarrow", index=False)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        df.to_parquet(tmp, engine="pyarrow", index=False)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    _replace_atomically(tmp, path)
+
+
+def write_text(text: str, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    _replace_atomically(tmp, path)
 
 
 def read_parquet(path: Path) -> pd.DataFrame:

@@ -1,119 +1,117 @@
-"""Unit tests for src/tyresim/data/schemas.py."""
+"""Unit tests for the pandera data contracts (src/tyresim/data/schemas.py)."""
 
 from __future__ import annotations
 
 import pandas as pd
 import pandera.errors
 import pytest
+import structlog
 
+from tests.synthetic import build
+from tyresim.config import Settings
+from tyresim.data.clean import apply_cleaning_rules
 from tyresim.data.schemas import (
+    ALL_COMPOUNDS,
+    FLAG_COLUMNS,
+    OPENF1_COMPOUND_MAP,
+    WET_COMPOUNDS,
     validate_clean_laps,
-    validate_raw_compounds,
-    validate_raw_laps,
-    validate_raw_pitstops,
+    validate_raw,
 )
 
 
-def _make_raw_laps() -> pd.DataFrame:
-    return pd.DataFrame(
-        {
-            "season": [2024, 2024],
-            "round": [1, 1],
-            "race_name": ["Bahrain Grand Prix", "Bahrain Grand Prix"],
-            "lap_number": [2, 3],
-            "driver_id": ["1", "1"],
-            "lap_time_s": [92.3, 91.8],
-            "position": pd.array([1, 1], dtype=pd.Int64Dtype()),
-        }
+def raw() -> dict[str, pd.DataFrame]:
+    data = build()
+    return {name: getattr(data, name).copy() for name in data.__dataclass_fields__}
+
+
+class TestVocabulary:
+    def test_openf1_intermediate_maps_to_wet_compound(self) -> None:
+        assert OPENF1_COMPOUND_MAP["INTERMEDIATE"] in WET_COMPOUNDS
+
+    def test_every_mapped_label_is_known(self) -> None:
+        assert {v for v in OPENF1_COMPOUND_MAP.values() if v} <= ALL_COMPOUNDS
+
+    def test_flag_order_matches_spec(self) -> None:
+        assert FLAG_COLUMNS[0] == "flag_inlap"
+        assert FLAG_COLUMNS[-1] == "flag_outlier"
+        assert len(set(FLAG_COLUMNS)) == len(FLAG_COLUMNS)
+
+
+class TestRawSchemas:
+    @pytest.mark.parametrize(
+        "table", ["laps", "stints", "pits", "intervals", "race_control", "weather"]
     )
+    def test_valid_tables_pass(self, table: str) -> None:
+        validate_raw(table, raw()[table])
+
+    def test_duplicate_lap_key_fails(self) -> None:
+        laps = raw()["laps"]
+        with pytest.raises(pandera.errors.SchemaErrors):
+            validate_raw("laps", pd.concat([laps, laps.iloc[:1]], ignore_index=True))
+
+    def test_non_positive_lap_time_fails(self) -> None:
+        laps = raw()["laps"]
+        laps.loc[0, "lap_time_s"] = 0.0
+        with pytest.raises(pandera.errors.SchemaErrors):
+            validate_raw("laps", laps)
+
+    def test_null_lap_time_allowed(self) -> None:
+        laps = raw()["laps"]
+        laps.loc[0, "lap_time_s"] = float("nan")
+        validate_raw("laps", laps)
+
+    def test_extra_column_fails_strict_schema(self) -> None:
+        laps = raw()["laps"].assign(surprise=1)
+        with pytest.raises(pandera.errors.SchemaErrors):
+            validate_raw("laps", laps)
+
+    def test_stint_end_before_start_fails(self) -> None:
+        stints = raw()["stints"]
+        stints.loc[3, "lap_end"] = int(stints.loc[3, "lap_start"]) - 2
+        with pytest.raises(pandera.errors.SchemaErrors):
+            validate_raw("stints", stints)
+
+    def test_zero_lap_stint_allowed(self) -> None:
+        # Monaco 2024: tyres changed under the lap-1 red flag -> lap_start=1, lap_end=0.
+        stints = raw()["stints"]
+        extra = stints.iloc[[0]].assign(stint=99, lap_start=1, lap_end=0)
+        validate_raw("stints", pd.concat([stints, extra], ignore_index=True))
+
+    def test_unknown_compound_fails(self) -> None:
+        stints = raw()["stints"]
+        stints.loc[0, "compound"] = "INTERMEDIATE"  # must be normalised to INTER first
+        with pytest.raises(pandera.errors.SchemaErrors):
+            validate_raw("stints", stints)
+
+    def test_long_red_flag_pit_duration_allowed(self) -> None:
+        pits = raw()["pits"]
+        pits.loc[0, "pit_duration_s"] = 1425.7  # observed at 2024 São Paulo (red flag)
+        validate_raw("pits", pits)
+
+    def test_lazy_validation_reports_every_problem(self) -> None:
+        laps = raw()["laps"]
+        laps.loc[0, "lap_number"] = 0
+        laps.loc[1, "driver_number"] = -1
+        with pytest.raises(pandera.errors.SchemaErrors) as info:
+            validate_raw("laps", laps)
+        assert {"lap_number", "driver_number"} <= set(info.value.failure_cases["column"])
 
 
-def _make_raw_pitstops() -> pd.DataFrame:
-    return pd.DataFrame(
-        {
-            "season": [2024],
-            "round": [1],
-            "driver_id": ["1"],
-            "stop": [1],
-            "lap": [15],
-            "duration_s": [25.3],
-        }
-    )
+class TestCleanSchema:
+    def _clean(self) -> pd.DataFrame:
+        laps, _ = apply_cleaning_rules(build(), Settings(), structlog.get_logger("test"))
+        return laps
 
+    def test_cleaned_laps_pass(self) -> None:
+        validate_clean_laps(self._clean())
 
-def _make_raw_compounds() -> pd.DataFrame:
-    return pd.DataFrame(
-        {
-            "season": [2024, 2024],
-            "round": [1, 1],
-            "driver_id": ["1", "1"],
-            "stint": [1, 2],
-            "compound": ["SOFT", "MEDIUM"],
-        }
-    )
-
-
-def _make_clean_laps() -> pd.DataFrame:
-    base = _make_raw_laps()
-    for col in [
-        "flag_inlap",
-        "flag_outlap",
-        "flag_lap1",
-        "flag_sc_heuristic",
-        "flag_deleted",
-        "flag_traffic",
-        "flag_non_dry",
-        "flag_outlier",
-        "is_clean",
-    ]:
-        base[col] = False
-    return base
-
-
-class TestRawLapsSchema:
-    def test_valid_data_passes(self) -> None:
-        validate_raw_laps(_make_raw_laps())
-
-    def test_negative_lap_time_fails(self) -> None:
-        df = _make_raw_laps()
-        df.loc[0, "lap_time_s"] = -1.0
-        with pytest.raises(pandera.errors.SchemaError):
-            validate_raw_laps(df)
-
-    def test_lap_number_zero_fails(self) -> None:
-        df = _make_raw_laps()
-        df.loc[0, "lap_number"] = 0
-        with pytest.raises(pandera.errors.SchemaError):
-            validate_raw_laps(df)
-
-
-class TestRawPitStopsSchema:
-    def test_valid_data_passes(self) -> None:
-        validate_raw_pitstops(_make_raw_pitstops())
-
-    def test_zero_duration_fails(self) -> None:
-        df = _make_raw_pitstops()
-        df.loc[0, "duration_s"] = 0.0
-        with pytest.raises(pandera.errors.SchemaError):
-            validate_raw_pitstops(df)
-
-
-class TestRawCompoundsSchema:
-    def test_valid_data_passes(self) -> None:
-        validate_raw_compounds(_make_raw_compounds())
-
-    def test_invalid_compound_fails(self) -> None:
-        df = _make_raw_compounds()
-        df.loc[0, "compound"] = "SUPERSOFT"  # not in VALID_COMPOUNDS
-        with pytest.raises(pandera.errors.SchemaError):
-            validate_raw_compounds(df)
-
-
-class TestCleanLapsSchema:
-    def test_valid_clean_laps_pass(self) -> None:
-        validate_clean_laps(_make_clean_laps())
+    def test_inconsistent_is_clean_fails(self) -> None:
+        laps = self._clean()
+        laps.loc[laps["flag_inlap"], "is_clean"] = True
+        with pytest.raises(pandera.errors.SchemaErrors):
+            validate_clean_laps(laps)
 
     def test_missing_flag_column_fails(self) -> None:
-        df = _make_clean_laps().drop(columns=["is_clean"])
-        with pytest.raises(pandera.errors.SchemaError):
-            validate_clean_laps(df)
+        with pytest.raises(pandera.errors.SchemaErrors):
+            validate_clean_laps(self._clean().drop(columns=["flag_traffic"]))

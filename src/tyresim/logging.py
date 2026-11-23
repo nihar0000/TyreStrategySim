@@ -5,9 +5,12 @@ Uses structlog for machine-readable JSON output in production and
 colour-coded pretty output during local development.
 
 Why structlog?
-  Every CLI run emits a "run started" event that includes the config hash,
-  random seed and git SHA. This makes any output file fully traceable to the
-  exact code and parameters that produced it — a requirement for reproducibility.
+  It logs key-value events ("cleaning_round", round=3, removed_pct=0.21) that
+  render as readable text locally and as one JSON object per line in CI or
+  when piped, so logs can be searched and parsed without regexes.
+
+Every CLI run emits a "run_started" event with the config hash, random seed
+and git SHA, so any output is traceable to the exact code and parameters.
 """
 
 from __future__ import annotations
@@ -19,8 +22,8 @@ import sys
 import structlog
 
 
-def _git_sha() -> str:
-    """Return the current git commit SHA (first 8 chars), or 'unknown'."""
+def git_sha() -> str:
+    """Return the current git commit SHA (first 8 chars), or 'unknown' outside a git repo."""
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--short=8", "HEAD"],
@@ -33,12 +36,26 @@ def _git_sha() -> str:
         return "unknown"
 
 
+class _StderrWriter:
+    """Writes to whatever sys.stderr is *now*.
+
+    Binding sys.stderr once at configure time breaks when it is later swapped
+    (test runners, CliRunner) and the original stream is closed.
+    """
+
+    def write(self, text: str) -> int:
+        return sys.stderr.write(text)
+
+    def flush(self) -> None:
+        sys.stderr.flush()
+
+
 def configure_logging(*, dev: bool | None = None) -> None:
     """Configure structlog once at process startup.
 
     Args:
-        dev: Force pretty (True) or JSON (False) output.
-             Defaults to True when stdout is a TTY, False otherwise.
+        dev: Force pretty (True) or JSON (False) output. By default output is
+             pretty when stdout is a TTY, unless TYRESIM_LOG_JSON is 1/true/yes.
     """
     if dev is None:
         dev = sys.stdout.isatty() and os.environ.get("TYRESIM_LOG_JSON", "").lower() not in (
@@ -48,8 +65,10 @@ def configure_logging(*, dev: bool | None = None) -> None:
         )
 
     shared_processors: list[structlog.types.Processor] = [
-        structlog.stdlib.add_log_level,
-        structlog.stdlib.add_logger_name,
+        # processors.add_log_level works with any logger; the stdlib variants
+        # (and stdlib.add_logger_name) require stdlib loggers and crash with
+        # the PrintLogger used here.
+        structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.processors.StackInfoRenderer(),
     ]
@@ -67,14 +86,15 @@ def configure_logging(*, dev: bool | None = None) -> None:
         ],
         wrapper_class=structlog.BoundLogger,
         context_class=dict,
-        logger_factory=structlog.PrintLoggerFactory(),
+        # Logs go to stderr so command output on stdout stays clean to pipe.
+        logger_factory=structlog.PrintLoggerFactory(file=_StderrWriter()),  # type: ignore[arg-type]
         cache_logger_on_first_use=True,
     )
 
 
 def get_logger(name: str) -> structlog.BoundLogger:
-    """Return a logger bound to *name*."""
-    return structlog.get_logger(name)  # type: ignore[no-any-return]
+    """Return a logger whose events carry logger=<name>."""
+    return structlog.get_logger().bind(logger=name)  # type: ignore[no-any-return]
 
 
 def log_run_start(logger: structlog.BoundLogger, config_hash: str, seed: int) -> None:
@@ -87,5 +107,5 @@ def log_run_start(logger: structlog.BoundLogger, config_hash: str, seed: int) ->
         "run_started",
         config_hash=config_hash,
         random_seed=seed,
-        git_sha=_git_sha(),
+        git_sha=git_sha(),
     )
