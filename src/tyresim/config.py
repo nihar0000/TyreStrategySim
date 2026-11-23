@@ -1,64 +1,116 @@
 """
 Typed configuration for the entire pipeline.
 
-All thresholds and magic numbers live here — never in model or sim code.
-Loaded once from configs/default.yaml, then overridable via TYRESIM_* env vars.
+All thresholds and tunable numbers live here (and in configs/default.yaml),
+never in model or sim code.
 
-Why a single config object?
+Load order, highest priority first:
+  1. kwargs passed to Settings() directly (tests)
+  2. Environment variables with the TYRESIM_ prefix
+  3. .env file
+  4. The YAML file named by TYRESIM_CONFIG_FILE (default: configs/default.yaml,
+     relative to the current working directory)
+  5. Field defaults below
+
+Why a single, frozen config object?
   Reproducibility: every run logs its config hash, so any output can be traced
-  back to the exact parameter set that produced it. If a threshold ever changes
-  the hash changes too — a silent diff would be caught.
+  back to the exact parameter set that produced it. The object is immutable,
+  so the logged hash can never drift away from the values actually used.
+
+Why fail on unknown YAML keys and a missing YAML file?
+  A typo such as `outlier_mad_K: 2.0` would otherwise be ignored silently and
+  the run would use the default, with nothing in the logs to show it.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import yaml
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+
+CONFIG_FILE_ENV_VAR = "TYRESIM_CONFIG_FILE"
+DEFAULT_CONFIG_FILE = Path("configs/default.yaml")
+
+# OpenF1 historical coverage starts with the 2023 season; earlier seasons have
+# no stint (compound) data, so they cannot be cleaned or modelled.
+MIN_SUPPORTED_SEASON = 2023
+
+_HASH_EXCLUDED_FIELDS = frozenset(
+    {"f1tv_username", "f1tv_password", "data_dir", "artifacts_dir", "reports_dir"}
+)
+
+
+class ConfigFileError(RuntimeError):
+    """Raised when the YAML config file is missing, malformed or has unknown keys."""
+
+
+def resolve_config_file() -> Path:
+    """Return the YAML config path: $TYRESIM_CONFIG_FILE or configs/default.yaml."""
+    return Path(os.environ.get(CONFIG_FILE_ENV_VAR) or DEFAULT_CONFIG_FILE)
+
 
 # ---------------------------------------------------------------------------
 # Custom YAML settings source
 # ---------------------------------------------------------------------------
 
 
+def _check_dotenv_keys(settings_cls: type[BaseSettings], env_file: Path) -> None:
+    """Reject TYRESIM_* keys in .env that don't name a setting (likely typos).
+
+    Other keys are allowed, so a .env shared with other tools still works.
+    """
+    if not env_file.is_file():
+        return
+    from dotenv import dotenv_values
+
+    known = {f"TYRESIM_{name}".upper() for name in settings_cls.model_fields}
+    known.add(CONFIG_FILE_ENV_VAR)
+    unknown = sorted(
+        key
+        for key in dotenv_values(env_file)
+        if key.upper().startswith("TYRESIM_") and key.upper() not in known
+    )
+    if unknown:
+        msg = f"Unknown TYRESIM_ key(s) in {env_file}: {unknown}. Check for typos."
+        raise ConfigFileError(msg)
+
+
 class _YamlSettingsSource(PydanticBaseSettingsSource):
-    """Load settings from a YAML file (lowest priority, below env vars)."""
+    """Load settings from the YAML config file (below env vars in priority)."""
 
-    def __init__(
-        self,
-        settings_cls: type[BaseSettings],
-        yaml_file: str | Path = "configs/default.yaml",
-    ) -> None:
+    def __init__(self, settings_cls: type[BaseSettings], yaml_file: Path) -> None:
         super().__init__(settings_cls)
-        path = Path(yaml_file)
-        self._data: dict[str, Any] = {}
-        if path.exists():
-            with path.open() as fh:
-                loaded = yaml.safe_load(fh)
-                if isinstance(loaded, dict):
-                    self._data = loaded
+        if not yaml_file.is_file():
+            msg = (
+                f"Config file not found: {yaml_file.resolve()}. Run tyresim from the "
+                f"project root or set {CONFIG_FILE_ENV_VAR} to the YAML file's path."
+            )
+            raise ConfigFileError(msg)
+        with yaml_file.open(encoding="utf-8") as fh:
+            loaded = yaml.safe_load(fh)
+        if loaded is None:
+            loaded = {}
+        if not isinstance(loaded, dict):
+            msg = f"Config file {yaml_file} must contain a YAML mapping at the top level."
+            raise ConfigFileError(msg)
+        unknown = sorted(set(loaded) - set(settings_cls.model_fields))
+        if unknown:
+            msg = f"Unknown key(s) in {yaml_file}: {unknown}. Check for typos."
+            raise ConfigFileError(msg)
+        self._data: dict[str, Any] = loaded
 
-    def get_field_value(
-        self,
-        field: Any,  # pydantic FieldInfo
-        field_name: str,
-    ) -> tuple[Any, str, bool]:
-        value = self._data.get(field_name)
-        return value, field_name, self.field_is_complex(field)
+    def get_field_value(self, field: Any, field_name: str) -> tuple[Any, str, bool]:
+        return self._data.get(field_name), field_name, self.field_is_complex(field)
 
     def __call__(self) -> dict[str, Any]:
-        result: dict[str, Any] = {}
-        for field_name, field_info in self.settings_cls.model_fields.items():
-            value, key, _ = self.get_field_value(field_info, field_name)
-            if value is not None:
-                result[key] = value
-        return result
+        return {k: v for k, v in self._data.items() if v is not None}
 
 
 # ---------------------------------------------------------------------------
@@ -67,23 +119,21 @@ class _YamlSettingsSource(PydanticBaseSettingsSource):
 
 
 class Settings(BaseSettings):
-    """
-    One typed object for every configurable value in the pipeline.
+    """One typed, immutable object for every configurable value in the pipeline.
 
-    Priority (highest → lowest):
-      1. kwargs passed to Settings() directly (tests)
-      2. Environment variables with TYRESIM_ prefix
-      3. .env file
-      4. configs/default.yaml
-      5. Field defaults below
+    Every numeric field carries its valid range, so an impossible value
+    (a negative MAD multiplier, a removal fraction of 7) fails at load time
+    instead of producing silently wrong results later.
     """
 
     model_config = SettingsConfigDict(
         env_prefix="TYRESIM_",
         env_file=".env",
         env_file_encoding="utf-8",
-        # Forbid unknown keys so a typo in YAML surfaces immediately
-        extra="forbid",
+        # "ignore" so unrelated keys in a shared .env file don't break every
+        # command. YAML typos are still rejected by _YamlSettingsSource.
+        extra="ignore",
+        frozen=True,
     )
 
     # ── Paths ──────────────────────────────────────────────────────────────
@@ -92,78 +142,114 @@ class Settings(BaseSettings):
     reports_dir: Path = Path("reports")
 
     # ── Data ingestion ──────────────────────────────────────────────────────
-    seasons: list[int] = Field(default=[2023, 2024, 2025, 2026])
+    seasons: tuple[int, ...] = (2023, 2024, 2025, 2026)
 
-    # ── Lap-cleaning thresholds ─────────────────────────────────────────────
-    traffic_gap_threshold_s: float = 1.5
-    outlier_mad_k: float = 3.5
-    max_lap_removal_fraction: float = 0.50
+    # ── Lap cleaning (PROJECT_SPEC §5) ──────────────────────────────────────
+    traffic_gap_threshold_s: float = Field(default=1.5, gt=0)
+    outlier_mad_k: float = Field(default=3.5, gt=0)
+    outlier_rolling_window_laps: int = Field(default=5, ge=3)
+    outlier_min_laps: int = Field(default=5, ge=3)
+    max_lap_removal_fraction: float = Field(default=0.50, gt=0, le=1)
+    track_status_include_yellow: bool = True
+    track_status_end_pad_s: float = Field(default=0.0, ge=0)
+    track_status_laps_after: int = Field(default=1, ge=0)
+    track_status_restart_link_laps: int = Field(default=6, ge=1)
+    deleted_lap_time_tolerance_s: float = Field(default=0.0005, gt=0)
+    rain_min_samples: int = Field(default=3, ge=1)
 
     # ── Degradation model ───────────────────────────────────────────────────
-    n_bootstrap: int = 200
-    # [min, max] plausible range for the race-progress slope γ.
-    # γ < 0 means the car gets faster as fuel burns off — physically required.
-    gamma_plausible_range: list[float] = Field(default=[-0.15, 0.0])
+    n_bootstrap: int = Field(default=200, ge=1)
+    # [min, max] plausible range for the race-progress slope γ (s per lap).
+    # γ < 0 is expected (fuel burn + track evolution make the car faster);
+    # a value outside this band triggers a sanity flag, not a rejection.
+    gamma_plausible_range: tuple[float, float] = (-0.15, 0.0)
 
     # ── Simulator ───────────────────────────────────────────────────────────
-    n_sims: int = 10_000
-    n_top_strategies: int = 50
-    max_stops: int = 3
-    random_seed: int = 42
+    n_sims: int = Field(default=10_000, ge=1)
+    n_top_strategies: int = Field(default=50, ge=1)
+    # The two-compound rule forces at least one stop in a dry race.
+    max_stops: int = Field(default=3, ge=1)
+    random_seed: int = Field(default=42, ge=0)
 
     # ── Pit loss ────────────────────────────────────────────────────────────
-    pit_loss_min_s: float = 10.0
-    pit_loss_max_s: float = 40.0
-    p_slow_stop: float = 0.05
-    slow_stop_extra_s_mean: float = 4.0
+    pit_loss_min_s: float = Field(default=10.0, gt=0)
+    pit_loss_max_s: float = Field(default=40.0, gt=0)
+    p_slow_stop: float = Field(default=0.05, ge=0, le=1)
+    slow_stop_extra_s_mean: float = Field(default=4.0, gt=0)
 
     # ── Safety Car / VSC ────────────────────────────────────────────────────
-    sc_pit_loss_multiplier: float = 0.4
-    sc_prior_alpha: float = 1.0
-    sc_prior_beta: float = 4.0
+    sc_pit_loss_multiplier: float = Field(default=0.4, gt=0, le=1)
+    sc_prior_alpha: float = Field(default=1.0, gt=0)
+    sc_prior_beta: float = Field(default=4.0, gt=0)
 
     # ── Residual noise ──────────────────────────────────────────────────────
-    residual_sigma_warn_s: float = 1.0
+    residual_sigma_warn_s: float = Field(default=1.0, gt=0)
 
-    # ── Jolpica F1 API ──────────────────────────────────────────────────────────
+    # ── HTTP (shared by all API clients) ────────────────────────────────────
+    http_timeout_s: float = Field(default=30.0, gt=0)
+    http_backoff_base_s: float = Field(default=2.0, gt=0)
+    http_max_backoff_s: float = Field(default=60.0, gt=0)
+
+    # ── Jolpica F1 API ──────────────────────────────────────────────────────
     jolpica_base_url: str = "https://api.jolpi.ca/ergast/f1"
-    jolpica_request_delay_s: float = 0.3
-    jolpica_max_retries: int = 3
+    jolpica_request_delay_s: float = Field(default=0.3, ge=0)
+    jolpica_max_retries: int = Field(default=3, ge=1)
+    jolpica_page_size: int = Field(default=100, ge=1)
 
-    # ── OpenF1 API ──────────────────────────────────────────────────────────────
+    # ── OpenF1 API ──────────────────────────────────────────────────────────
     openf1_base_url: str = "https://api.openf1.org/v1"
-    openf1_request_delay_s: float = 0.1
-    openf1_max_retries: int = 3
+    openf1_request_delay_s: float = Field(default=2.0, ge=0)
+    openf1_max_retries: int = Field(default=4, ge=1)
+    session_date_tolerance_days: int = Field(default=1, ge=0)
 
-    # ── Safety Car heuristic ────────────────────────────────────────────────────
-    sc_lap_time_pct_threshold: float = 0.20
-
-    # ── FastF1 credentials (optional; needed only for the fastf1 extra) ─────
-    # These are SecretStr so they never appear in logs or repr output.
-    # Leave blank if using the Kaggle/Jolpica data path.
-    f1tv_username: str = ""
-    f1tv_password: str = ""
+    # ── FastF1 credentials (optional; only for the unimplemented fastf1 extra) ─
+    # SecretStr keeps them out of repr(), logs and tracebacks. The default
+    # OpenF1 + Jolpica pipeline needs no credentials at all.
+    f1tv_username: SecretStr = SecretStr("")
+    f1tv_password: SecretStr = SecretStr("")
 
     # ── Validators ──────────────────────────────────────────────────────────
 
+    @field_validator("seasons")
+    @classmethod
+    def _seasons_supported(cls, v: tuple[int, ...]) -> tuple[int, ...]:
+        if not v:
+            msg = "seasons must not be empty"
+            raise ValueError(msg)
+        if len(set(v)) != len(v):
+            msg = f"seasons must be unique, got {v}"
+            raise ValueError(msg)
+        too_early = [s for s in v if s < MIN_SUPPORTED_SEASON]
+        if too_early:
+            msg = f"seasons before {MIN_SUPPORTED_SEASON} have no OpenF1 data: {too_early}"
+            raise ValueError(msg)
+        return v
+
+    @field_validator("outlier_rolling_window_laps")
+    @classmethod
+    def _window_is_odd(cls, v: int) -> int:
+        if v % 2 == 0:
+            msg = "outlier_rolling_window_laps must be odd (laps on each side + the lap itself)"
+            raise ValueError(msg)
+        return v
+
     @field_validator("gamma_plausible_range")
     @classmethod
-    def _gamma_range_length(cls, v: list[float]) -> list[float]:
-        if len(v) != 2:  # noqa: PLR2004
-            msg = "gamma_plausible_range must have exactly 2 elements [min, max]"
-            raise ValueError(msg)
+    def _gamma_range_ordered(cls, v: tuple[float, float]) -> tuple[float, float]:
         if v[0] >= v[1]:
             msg = "gamma_plausible_range[0] must be < gamma_plausible_range[1]"
             raise ValueError(msg)
         return v
 
-    @field_validator("n_sims", "n_bootstrap", "n_top_strategies")
-    @classmethod
-    def _positive_int(cls, v: int) -> int:
-        if v < 1:
-            msg = "must be >= 1"
+    @model_validator(mode="after")
+    def _cross_field_checks(self) -> Self:
+        if self.pit_loss_min_s >= self.pit_loss_max_s:
+            msg = "pit_loss_min_s must be < pit_loss_max_s"
             raise ValueError(msg)
-        return v
+        if self.outlier_min_laps < self.outlier_rolling_window_laps:
+            msg = "outlier_min_laps must be >= outlier_rolling_window_laps"
+            raise ValueError(msg)
+        return self
 
     # ── Customise settings sources ──────────────────────────────────────────
 
@@ -176,23 +262,27 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
+        _check_dotenv_keys(settings_cls, Path(".env"))
         return (
             init_settings,
             env_settings,
             dotenv_settings,
-            _YamlSettingsSource(settings_cls),
+            _YamlSettingsSource(settings_cls, resolve_config_file()),
             file_secret_settings,
         )
 
     # ── Helpers ─────────────────────────────────────────────────────────────
 
     def config_hash(self) -> str:
-        """SHA-256 of the serialised settings (excludes credentials).
+        """SHA-256 (first 16 hex chars) of the settings that can change results.
 
-        Logged at the start of every CLI run so any output can be traced back
-        to the exact parameter set that produced it.
+        Logged at the start of every CLI run and stored in every manifest, so
+        any output can be traced back to the exact parameter set that produced it.
+        Credentials and filesystem paths are excluded: they never change a
+        result, and including paths would give the same configuration a
+        different hash on every machine.
         """
-        safe = self.model_dump(exclude={"f1tv_username", "f1tv_password"})
+        safe = self.model_dump(mode="json", exclude=set(_HASH_EXCLUDED_FIELDS))
         blob = json.dumps(safe, sort_keys=True, default=str)
         return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
