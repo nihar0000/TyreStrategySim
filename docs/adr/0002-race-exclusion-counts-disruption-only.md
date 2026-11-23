@@ -12,14 +12,21 @@ The spec says: exclude a race from fitting if cleaning removes more than about 5
 Running the corrected cleaning (real gaps from OpenF1 `/intervals`, official race-control
 windows) on the full 2024 season showed two problems.
 
-1. **Traffic alone pushed dry races over 50 %.** With the spec's 1.5 s traffic threshold, 7 dry
-   races were excluded: Saudi Arabia, China, Miami, Monaco, Spa, Las Vegas and Qatar (52–62 %
-   removed). The main cause was traffic (30–48 % of laps). These races still had 360–550 clean
-   free-air laps each. Because degradation is modelled per circuit, excluding them would have left
-   those circuits with no 2024 model at all.
+1. **Traffic alone pushed dry races over 50 %.** Under the spec's rule (any flagged lap counts)
+   and its 1.5 s traffic threshold, dry races with plenty of usable laps were excluded:
+   - When the decision was made, an earlier, uncommitted version of the cleaning (before the race
+     leader's 0.0 gap was handled and before the outlier rule became leave-one-out and slow-only)
+     excluded more dry races, including Monaco, Spa and Las Vegas. Those counts are not quoted
+     here because no committed code reproduces them.
+   - *Measured with the final code*: 4 dry races cross 50 %: Saudi Arabia 52.5 %,
+     China 55.4 %, Miami 58.2 % and Qatar 57.4 %, mainly from traffic, each with 400–465 clean
+     free-air laps.
+
+   Because degradation is modelled per circuit, excluding them leaves those circuits with no 2024
+   model at all.
 2. **One weather blip excluded a dry race.** The 2024 Spanish GP had a single `rainfall = 1`
-   sample (1 of 154 minutes, track at 38.7 °C) and nobody fitted intermediates. Under "any rain
-   means not dry" it was excluded.
+   sample (1 of the 90 weather samples taken during the race, track at 38.7 °C) and nobody fitted
+   intermediates. Under "any rain means not dry" it was excluded.
 
 ## Decision
 
@@ -44,7 +51,8 @@ windows) on the full 2024 season showed two problems.
 
 ## Consequences
 
-- 2024 full season: 21 of 24 races kept (previously 13); the 3 excluded are exactly the wet races.
+- 2024 full season (final code): 21 of 24 races kept; the 3 excluded are exactly the wet races.
+  The old rules would keep 16 (Saudi Arabia, China, Miami, Qatar and Spain also excluded).
 - Some kept races have a high share of removed laps (up to 58 % at Miami). Phase 2 should check
   per-circuit clean-lap counts and data coverage per compound, and report thin coverage instead of
   relying on this rule.

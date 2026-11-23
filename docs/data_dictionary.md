@@ -1,7 +1,7 @@
 # Data dictionary
 
 Every column name, dtype and value set below was checked against real API responses
-(2024 Bahrain, Saudi Arabia and São Paulo races, fetched 2024-11-22) and against the pandera
+(2024 Bahrain, Saudi Arabia and São Paulo races, fetched 2026-11-22) and against the pandera
 schemas in `src/tyresim/data/schemas.py`. To re-check a race yourself:
 
 ```bash
@@ -76,7 +76,9 @@ Unique key: (season, round, driver_number, lap_number).
 Not stored: the per-mini-sector `segments_sector_*` lists and the `i1_speed`/`i2_speed` traps.
 
 ### `stints.parquet`
-Unique key: (season, round, driver_number, stint). Check: `lap_end ≥ lap_start`.
+Unique key: (season, round, driver_number, stint). Check: `lap_end ≥ lap_start − 1`, so a
+zero-lap stint (`lap_start=1, lap_end=0`) is allowed: at Monaco 2024, 16 drivers changed tyres
+under the lap-1 red flag before completing a lap.
 
 | Column | dtype | Null? | From OpenF1 | Notes |
 |---|---|---|---|---|
@@ -152,7 +154,7 @@ Provenance for one season, rewritten after every ingest:
 | `season`, `tyresim_version`, `git_sha`, `config_hash` | What produced the data |
 | `jolpica_base_url`, `openf1_base_url` | Sources |
 | `updated_at` | Last ingest (UTC) |
-| `rounds[]` | Per round: `status` (`ok` / `failed` / `skipped`), `reason`, `session_key`, `attempted_at`. Merged across runs, so a partial ingest keeps other rounds. |
+| `rounds[]` | Per round: `round`, `race_name`, `status` (`ok` / `failed` / `skipped`), `reason`, `session_key`, `attempted_at`, and `last_error` / `last_error_at`. Merged across runs, so a partial ingest keeps other rounds. If re-ingesting an `ok` round fails, nothing new is written, so the round stays `ok` and the failure is recorded in `last_error`. |
 | `files[]` | Every raw parquet file **currently on disk**: `path`, `sha256`, `rows` |
 | `content_hash` | First 16 hex chars of SHA-256 over all files' paths and hashes |
 
@@ -176,7 +178,8 @@ All raw `laps` columns, unchanged, plus:
 | `race_excluded` | bool | More than `max_lap_removal_fraction` (50 %) of the race's laps carry a **disruption** flag (`flag_track_status`, `flag_missing_data`, `flag_non_dry`). See ADR 0002 |
 | `is_clean` | bool | No flag set and race not excluded. Use `laps[laps.is_clean]` for fitting. |
 
-Each flag says whether its own rule applies, independently of the others. The schema checks that
+Each flag says whether its own rule applies, independently of the others, with one exception:
+`flag_outlier` is only evaluated on laps that no other rule flagged. The schema checks that
 `is_clean` always equals "no flag and not excluded".
 
 ### `cleaning_report.json` (`data/clean/{season}/cleaning_report.json`)

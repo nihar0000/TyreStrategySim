@@ -61,7 +61,8 @@ track_status_restart_link_laps: 6
 deleted_lap_time_tolerance_s: 0.0005
 # A race counts as wet if anyone used INTER/WET tyres, or rainfall appears in
 # at least this many weather samples (one per minute) during the race. A
-# single sample can be a sensor blip (2024 Spain: 1 of 154, track at 38.7 C).
+# single sample can be a sensor blip (2024 Spain: 1 of the 90 samples taken
+# during the race, track at 38.7 C, nobody on intermediates).
 rain_min_samples: 3
 
 # ── Degradation model ─────────────────────────────────────────────────────────
@@ -124,7 +125,8 @@ http_max_backoff_s: 60.0
 jolpica_base_url: "https://api.jolpi.ca/ergast/f1"
 # Delay between consecutive requests to stay comfortably under its ~4 req/s limit.
 jolpica_request_delay_s: 0.3
-# Attempts per request; retried on 429 / 5xx / connection errors.
+# Attempts per request; retried on 429, 500, 502, 503, 504, timeouts and
+# connection errors.
 jolpica_max_retries: 3
 # Rows per page; responses are paginated with offset until MRData.total is reached.
 jolpica_page_size: 100
@@ -134,10 +136,11 @@ jolpica_page_size: 100
 # (compound), pit stops, intervals (gap to car ahead), race control (SC/VSC,
 # flags, deleted laps) and weather (rainfall). Keyed by driver_number.
 openf1_base_url: "https://api.openf1.org/v1"
-# No published rate limit. 2 s between requests was verified on 2024-11-22 to
+# No published rate limit. 2 s between requests was verified on 2026-11-22 to
 # fetch 18 large responses with no 429s. A season (~145 requests) takes ~5 min.
 openf1_request_delay_s: 2.0
-# Attempts per request; retried on 429 / 5xx / connection errors.
+# Attempts per request; retried on 429, 500, 502, 503, 504, timeouts and
+# connection errors.
 openf1_max_retries: 4
 # OpenF1 session dates are UTC; Jolpica race dates are local. Night races
 # (e.g. Las Vegas) differ by a day, so match within this many days.

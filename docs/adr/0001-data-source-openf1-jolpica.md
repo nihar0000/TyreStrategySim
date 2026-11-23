@@ -41,7 +41,8 @@ FastF1 stays an optional extra (`uv sync --extra fastf1`) in case F1TV access be
   - `race_control` contains explicit `SAFETY CAR DEPLOYED` / `TRACK CLEAR` messages, so the
     guessed Safety Car rule (which missed any SC of 3 or more laps) could be replaced.
   - `intervals` gives the real gap to the car ahead, so the old traffic rule, which compared lap
-    times and flagged 90 % of laps, could be replaced.
+    times and flagged 90 % of laps on its own (95.9 % of laps were removed overall on 2024
+    Bahrain), could be replaced.
 
 ## Consequences
 

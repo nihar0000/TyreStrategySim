@@ -53,8 +53,10 @@ outlier     ⇔ residual_i − median(residual) > 3.5 · σ̂      (slower laps 
   follows the trend.
 - **Why leave lap i out of its own reference?** If it is included, a lap is often its own median,
   so many residuals are exactly zero and the spread σ̂ is underestimated. On synthetic data with
-  pure Gaussian noise, including it flagged about 11 % of laps; excluding it (and flagging only
-  slow laps) flags 0.3 % (measured over 30 synthetic races, 14,100 laps).
+  pure Gaussian noise, an earlier version (lap included in its own median, slow and fast laps
+  flagged) flagged about 11 % of laps. The current rule, which makes both changes, flags 0.3 %
+  (44 of the 14,100 laps left after the other rules: 30 synthetic races of 10 drivers × 50
+  laps, one stop on lap 25, noise σ 0.1 s, seeds 0–29).
 - **Why 1.4826?** For normally distributed noise, 1.4826 × MAD estimates the standard deviation,
   so the threshold reads as "3.5 standard deviations". MAD (median absolute deviation) is used
   instead of the standard deviation because a single huge outlier barely moves it.

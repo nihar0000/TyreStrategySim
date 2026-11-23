@@ -37,6 +37,10 @@ Updated at the end of every session. Format: ✅ done | 🔄 in progress | ⏳ b
 
 ## Phase 1: Data Pipeline (days 3–6)
 
+> **Superseded by Phase 1.5 below.** The entries in this section describe the first version of
+> the pipeline (heuristic SC and traffic rules, Jolpica pit stops, season-wide compounds file,
+> string driver IDs). They are kept as history; none of those designs remain in the code.
+
 ### Done ✅
 - ✅ **Config**: Added 7 new fields — Jolpica URL/delay/retries, OpenF1 URL/delay/retries, `sc_lap_time_pct_threshold`
 - ✅ **`src/tyresim/data/io.py`**: Parquet read/write helpers with consistent partition-path conventions
@@ -85,7 +89,7 @@ swallowed, HTTP retries returned empty data, and a partial ingest overwrote othe
   `cleaning_report.json` (byte-identical on re-run)
 - ✅ CLI: exit codes (1 failure, 2 usage, 3 not implemented), ASCII output, `inspect` rewritten for
   OpenF1, logging crash fixed (stdlib processors with PrintLogger)
-- ✅ Tests: 236 passing, coverage 97 %, sockets blocked in tests, real fixtures for 3 races
+- ✅ Tests: all passing, coverage 97 %, sockets blocked in tests, real fixtures for 3 races
   (Bahrain dry, Saudi SC, São Paulo wet, 1.5 MB)
 - ✅ Docs: ADR 0001 (OpenF1 + Jolpica), ADR 0002 (exclusion counts disruption; rain needs 3+ min),
   `docs/methodology.md` lap-cleaning section
@@ -105,11 +109,12 @@ swallowed, HTTP retries returned empty data, and a partial ingest overwrote othe
 - 📝 **OpenF1 for all race data** (ADR 0001); Jolpica only for the schedule. `/pit` stop counts
   matched Jolpica on all checked races (43, 19, 35).
 - 📝 **Race exclusion counts disruption only** (owner decision, ADR 0002): traffic laps are removed
-  but don't push a race over the 50 % line. 2024: 21 races kept instead of 13.
+  but don't push a race over the 50 % line. 2024 with the final code: 21 races kept, versus 16
+  under the old rules.
 - 📝 **Wet race = wet tyres or ≥ 3 rain samples** (owner decision, ADR 0002): one sensor blip no
   longer excludes a dry race (2024 Spain).
 - 📝 **Outlier rule is slow-only and leave-one-out**: false-positive rate on pure noise 0.3 %
-  (was ~11 % with the lap inside its own median).
+  (an earlier two-sided version with the lap inside its own median flagged ~11 %).
 - 📝 **Restart lap after SC/VSC/red is flagged** (`track_status_laps_after: 1`).
 
 ---
