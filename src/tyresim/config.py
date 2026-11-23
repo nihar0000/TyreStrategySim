@@ -36,7 +36,13 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 CONFIG_FILE_ENV_VAR = "TYRESIM_CONFIG_FILE"
+LOG_JSON_ENV_VAR = "TYRESIM_LOG_JSON"
 DEFAULT_CONFIG_FILE = Path("configs/default.yaml")
+DOTENV_FILE = Path(".env")
+
+# TYRESIM_ keys that are read before Settings exists (or outside it), so they
+# are not Settings fields but are still valid in .env.
+_BOOTSTRAP_ENV_VARS = frozenset({CONFIG_FILE_ENV_VAR, LOG_JSON_ENV_VAR})
 
 # OpenF1 historical coverage starts with the 2023 season; earlier seasons have
 # no stint (compound) data, so they cannot be cleaned or modelled.
@@ -51,9 +57,36 @@ class ConfigFileError(RuntimeError):
     """Raised when the YAML config file is missing, malformed or has unknown keys."""
 
 
+def bootstrap_env(key: str) -> str | None:
+    """Read a key from the process environment, falling back to .env.
+
+    Why: TYRESIM_CONFIG_FILE and TYRESIM_LOG_JSON are needed before Settings
+    is built, so pydantic-settings' own .env loading can't supply them. Without
+    this, putting them in .env (as .env.example suggests) was silently ignored.
+    """
+    if key in os.environ:
+        # Set, even if empty, beats .env (same rule pydantic-settings uses for
+        # ordinary settings), so `export TYRESIM_LOG_JSON=` can cancel .env.
+        return os.environ[key] or None
+    if DOTENV_FILE.is_file():
+        from dotenv import dotenv_values
+
+        return dotenv_values(DOTENV_FILE).get(key) or None
+    return None
+
+
+def _config_file_origin() -> str:
+    """Where the YAML path came from, for error messages."""
+    if CONFIG_FILE_ENV_VAR in os.environ:
+        return f"environment variable {CONFIG_FILE_ENV_VAR}"
+    if bootstrap_env(CONFIG_FILE_ENV_VAR):
+        return f"{CONFIG_FILE_ENV_VAR} in {DOTENV_FILE}"
+    return "the default path"
+
+
 def resolve_config_file() -> Path:
-    """Return the YAML config path: $TYRESIM_CONFIG_FILE or configs/default.yaml."""
-    return Path(os.environ.get(CONFIG_FILE_ENV_VAR) or DEFAULT_CONFIG_FILE)
+    """Return the YAML config path: $TYRESIM_CONFIG_FILE (env or .env) or configs/default.yaml."""
+    return Path(bootstrap_env(CONFIG_FILE_ENV_VAR) or DEFAULT_CONFIG_FILE)
 
 
 # ---------------------------------------------------------------------------
@@ -71,7 +104,7 @@ def _check_dotenv_keys(settings_cls: type[BaseSettings], env_file: Path) -> None
     from dotenv import dotenv_values
 
     known = {f"TYRESIM_{name}".upper() for name in settings_cls.model_fields}
-    known.add(CONFIG_FILE_ENV_VAR)
+    known |= _BOOTSTRAP_ENV_VARS
     unknown = sorted(
         key
         for key in dotenv_values(env_file)
@@ -89,7 +122,8 @@ class _YamlSettingsSource(PydanticBaseSettingsSource):
         super().__init__(settings_cls)
         if not yaml_file.is_file():
             msg = (
-                f"Config file not found: {yaml_file.resolve()}. Run tyresim from the "
+                f"Config file not found: {yaml_file.resolve()} (from "
+                f"{_config_file_origin()}). Run tyresim from the "
                 f"project root or set {CONFIG_FILE_ENV_VAR} to the YAML file's path."
             )
             raise ConfigFileError(msg)
@@ -128,7 +162,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="TYRESIM_",
-        env_file=".env",
+        env_file=DOTENV_FILE,
         env_file_encoding="utf-8",
         # "ignore" so unrelated keys in a shared .env file don't break every
         # command. YAML typos are still rejected by _YamlSettingsSource.
@@ -266,7 +300,7 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        _check_dotenv_keys(settings_cls, Path(".env"))
+        _check_dotenv_keys(settings_cls, DOTENV_FILE)
         return (
             init_settings,
             env_settings,

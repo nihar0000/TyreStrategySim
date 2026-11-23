@@ -15,11 +15,12 @@ and git SHA, so any output is traceable to the exact code and parameters.
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 
 import structlog
+
+from tyresim.config import LOG_JSON_ENV_VAR, bootstrap_env
 
 
 def git_sha() -> str:
@@ -55,10 +56,11 @@ def configure_logging(*, dev: bool | None = None) -> None:
 
     Args:
         dev: Force pretty (True) or JSON (False) output. By default output is
-             pretty when stdout is a TTY, unless TYRESIM_LOG_JSON is 1/true/yes.
+             pretty when stdout is a TTY, unless TYRESIM_LOG_JSON (env or
+             .env) is 1/true/yes.
     """
     if dev is None:
-        dev = sys.stdout.isatty() and os.environ.get("TYRESIM_LOG_JSON", "").lower() not in (
+        dev = sys.stdout.isatty() and (bootstrap_env(LOG_JSON_ENV_VAR) or "").lower() not in (
             "1",
             "true",
             "yes",

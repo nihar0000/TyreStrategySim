@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from tyresim.config import CONFIG_FILE_ENV_VAR, ConfigFileError, Settings
+from tyresim.config import CONFIG_FILE_ENV_VAR, ConfigFileError, Settings, bootstrap_env
 
 
 class TestSettingsDefaults:
@@ -97,6 +97,70 @@ class TestDotEnv:
         monkeypatch.chdir(tmp_path)
         with pytest.raises(ConfigFileError, match="TYRESIM_OUTLER_MAD_K"):
             Settings()
+
+    def test_config_file_can_come_from_dotenv(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        cfg = tmp_path / "c.yaml"
+        cfg.write_text("outlier_mad_k: 4.25\n", encoding="utf-8")
+        (tmp_path / ".env").write_text(f"{CONFIG_FILE_ENV_VAR}={cfg}\n", encoding="utf-8")
+        monkeypatch.delenv(CONFIG_FILE_ENV_VAR)
+        monkeypatch.chdir(tmp_path)
+        assert Settings().outlier_mad_k == 4.25
+
+    def test_real_env_var_beats_dotenv_for_config_file(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        (tmp_path / ".env").write_text(f"{CONFIG_FILE_ENV_VAR}=missing.yaml\n", encoding="utf-8")
+        monkeypatch.chdir(tmp_path)  # env var (autouse fixture) points at default.yaml
+        Settings()  # would raise ConfigFileError if missing.yaml were used
+
+    def test_log_json_is_accepted_in_dotenv(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        (tmp_path / ".env").write_text("TYRESIM_LOG_JSON=1\n", encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        Settings()  # must not raise as an unknown key
+        assert bootstrap_env("TYRESIM_LOG_JSON") == "1"
+
+    def test_bootstrap_env_without_dotenv_returns_none(self) -> None:
+        assert bootstrap_env("TYRESIM_LOG_JSON") is None
+
+    def test_bootstrap_env_empty_dotenv_value_is_none(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.delenv(CONFIG_FILE_ENV_VAR)
+        (tmp_path / ".env").write_text("TYRESIM_LOG_JSON=\nTYRESIM_CONFIG_FILE\n", encoding="utf-8")
+        assert bootstrap_env("TYRESIM_LOG_JSON") is None
+        assert bootstrap_env("TYRESIM_CONFIG_FILE") is None  # key without '='
+
+    def test_bootstrap_env_ignores_env_directory(self, tmp_path: Path) -> None:
+        (tmp_path / ".env").mkdir()
+        assert bootstrap_env("TYRESIM_LOG_JSON") is None
+
+    def test_relative_config_file_in_dotenv_resolves_from_cwd(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # The documented use: a relative path in .env, run from the project root.
+        (tmp_path / "configs").mkdir()
+        (tmp_path / "configs" / "alt.yaml").write_text("outlier_mad_k: 4.5\n", encoding="utf-8")
+        (tmp_path / ".env").write_text(
+            f"{CONFIG_FILE_ENV_VAR}=configs/alt.yaml\n", encoding="utf-8"
+        )
+        monkeypatch.delenv(CONFIG_FILE_ENV_VAR)
+        assert Settings().outlier_mad_k == 4.5
+
+    def test_missing_config_file_named_in_dotenv_raises(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        (tmp_path / ".env").write_text(f"{CONFIG_FILE_ENV_VAR}=nope.yaml\n", encoding="utf-8")
+        monkeypatch.delenv(CONFIG_FILE_ENV_VAR)
+        with pytest.raises(ConfigFileError, match="nope.yaml"):
+            Settings()
+
+    def test_developer_dotenv_in_repo_is_not_read_by_tests(self) -> None:
+        # The autouse fixture runs every test in an empty directory.
+        assert not Path(".env").exists()
 
 
 class TestYamlSource:

@@ -16,12 +16,15 @@ FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures"
 
 
 @pytest.fixture(autouse=True)
-def _hermetic_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def _hermetic_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Make every test independent of the caller's shell and working directory.
 
     - Points the config loader at the repo's configs/default.yaml by absolute
       path, so tests pass no matter which directory pytest is run from.
     - Removes any TYRESIM_* overrides the developer has exported.
+    - Runs each test in an empty temp directory, so a developer's .env (read
+      from the working directory) can't change settings, and relative default
+      paths such as data/ never touch the real repo.
     - Clears the cached get_settings() so env changes don't leak between tests.
     """
     import os
@@ -30,6 +33,7 @@ def _hermetic_env(monkeypatch: pytest.MonkeyPatch) -> None:
         if key.startswith("TYRESIM_"):
             monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv(CONFIG_FILE_ENV_VAR, str(DEFAULT_CONFIG))
+    monkeypatch.chdir(tmp_path)
     get_settings.cache_clear()
     # CLI tests call configure_logging(); start every test from structlog's defaults.
     structlog.reset_defaults()
