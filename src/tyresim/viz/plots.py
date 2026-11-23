@@ -52,15 +52,18 @@ def deg_curve_figure(fit: DegFit, df: pd.DataFrame, level: float = 0.8) -> go.Fi
         sub = data[rows]
         cn = fit.c_numbers.get(compound)
         label = f"{compound.title()} (C{cn})" if cn is not None else compound.title()
+        # Compact encodings (int16 ages and car numbers, float32 seconds) keep a
+        # season's page a few hundred KB: float64 plus a "car N" string per
+        # point doubled it, with no visible difference at plotting precision.
         fig.add_trace(
             go.Scatter(
-                x=sub["tyre_age"],
-                y=effect[rows],
+                x=sub["tyre_age"].to_numpy(dtype=np.int16),
+                y=effect[rows].astype(np.float32),
                 mode="markers",
                 marker={"size": 5, "opacity": 0.35, "color": colour},
                 name=f"{label} laps",
-                text=[f"car {d}" for d in sub["driver_number"]],
-                hovertemplate="age %{x}: %{y:.2f} s (%{text})<extra></extra>",
+                customdata=sub["driver_number"].to_numpy(dtype=np.int16),
+                hovertemplate="age %{x}: %{y:.2f} s (car %{customdata})<extra></extra>",
             )
         )
         ages = np.arange(1, int(sub["tyre_age"].max()) + 1, dtype=np.float64)
@@ -68,8 +71,8 @@ def deg_curve_figure(fit: DegFit, df: pd.DataFrame, level: float = 0.8) -> go.Fi
         lo, hi = np.quantile(curves, [tail, 1 - tail], axis=0)
         fig.add_trace(
             go.Scatter(
-                x=np.concatenate([ages, ages[::-1]]),
-                y=np.concatenate([hi, lo[::-1]]),
+                x=np.concatenate([ages, ages[::-1]]).astype(np.float32),
+                y=np.concatenate([hi, lo[::-1]]).astype(np.float32),
                 fill="toself",
                 fillcolor=colour,
                 opacity=0.2,
@@ -80,8 +83,8 @@ def deg_curve_figure(fit: DegFit, df: pd.DataFrame, level: float = 0.8) -> go.Fi
         )
         fig.add_trace(
             go.Scatter(
-                x=ages,
-                y=deg_curve(fit.spec, fit.params, compound, ages),
+                x=ages.astype(np.float32),
+                y=deg_curve(fit.spec, fit.params, compound, ages).astype(np.float32),
                 mode="lines",
                 line={"color": colour, "width": 3},
                 name=f"{label}: {fit.spec.forms[compound].name}, {fit.beta(compound):.3f} s/lap",
