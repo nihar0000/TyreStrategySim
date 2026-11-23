@@ -205,10 +205,30 @@ laps, with each lap counted under the first rule that removed it:
 On the full 2024 season (24 races) this keeps 21 races and excludes exactly the three wet ones
 (Canada, Britain, São Paulo). Traffic is the largest rule on dry races (15–42 %).
 
+## 5a. Features layer: `data/features/{season}/r{NN}/laps.parquet`
+
+Written by `tyresim fit` from the clean layer plus raw `stints` and
+`configs/compound_nominations.yaml`. One row per clean-layer lap (nothing dropped); validated by
+`FeatureLapsSchema`.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| `season`, `round`, `race_name`, `driver_number`, `lap_number` | | no | keys; `lap_number` is the race lap n (drives the fuel/track term) |
+| `lap_time_s` | float | yes | as in the clean layer |
+| `stint` | Int64 | yes | from `stints`; null when no stint covers the lap |
+| `stint_id` | str | yes | `"{driver_number}-{stint}"`: the bootstrap/CV block |
+| `compound` | str | yes | SOFT/MEDIUM/HARD/INTER/WET |
+| `c_number` | Int64 | yes | Pirelli C-number (1 = hardest); null if the race isn't in the nominations file or the tyre isn't dry |
+| `laps_in_stint` | Int64 | yes | `lap_number - lap_start` (0 = the stint's first lap) |
+| `tyre_age` | Int64 | yes | `tyre_age_at_start + laps_in_stint`: laps on the set (used qualifying sets start > 0) |
+| `is_clean` | bool | no | from the clean layer |
+| `model_ready` | bool | no | clean, dry, and every model input present: the laps the degradation model fits |
+
 ## 6. Known gaps
 
 - `segments_sector_*`, `i1_speed`, `i2_speed` are not stored.
 - OpenF1 `position`, `car_data` (telemetry) and `team_radio` are not used.
-- No per-event Pirelli C-number for each compound yet (Phase 2).
+- Pirelli C-numbers are not in any API used; they come from the hand-curated, sourced
+  `configs/compound_nominations.yaml` (ADR 0005).
 - `laps.date_start` is approximate, so lap time windows can be off by a fraction of a second.
   `track_status_end_pad_s` can widen windows if needed.

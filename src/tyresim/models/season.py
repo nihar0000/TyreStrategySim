@@ -1,0 +1,277 @@
+"""
+Fit the degradation model for every race of a season and save the artifacts.
+
+Steps per season: build features from the clean layer, fit each race that
+isn't excluded (form selection, bootstrap), run the physics flags, pool
+slopes across races by C-number, save one artifact per race plus a season
+summary. Validation (eval/deg_validation.py) runs afterwards on the same
+fits.
+
+Reproducibility: each race's random stream is seeded from (seed, season,
+round), so a race gets the same bootstrap draws whether it is fitted alone
+(--circuit) or with the whole season.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import unicodedata
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from tyresim.data.ingest import IngestError, Manifest
+from tyresim.data.io import (
+    clean_laps_path,
+    clean_season_dir,
+    features_laps_path,
+    raw_table_path,
+    read_parquet,
+    write_parquet,
+)
+from tyresim.data.nominations import load_nominations
+from tyresim.features.stints import build_features, model_frame
+from tyresim.logging import git_sha
+from tyresim.models.degradation import (
+    DRY_ORDER,
+    DegFit,
+    DegFitError,
+    PhysicsFlag,
+    fit_race,
+    physics_flags,
+)
+from tyresim.models.pooling import PooledCompound, pool_season
+from tyresim.models.registry import ArtifactMeta, save_artifact
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
+
+    import pandas as pd
+    import structlog
+
+    from tyresim.config import Settings
+
+KIND_RACE = "deg_race"
+KIND_SEASON = "deg_season"
+
+
+class SeasonFitError(RuntimeError):
+    """The season can't be fitted at all (no clean data, no manifest)."""
+
+
+@dataclass(frozen=True)
+class SeasonDeg:
+    """Season-level degradation summary (the shrinkage targets)."""
+
+    season: int
+    rounds: tuple[int, ...]
+    gamma_mean: float
+    pooled: dict[int, PooledCompound]
+
+
+@dataclass
+class RaceOutcome:
+    round: int
+    race_name: str
+    frame: pd.DataFrame
+    fit: DegFit | None = None
+    flags: tuple[PhysicsFlag, ...] = ()
+    skipped: str = ""  # why the race wasn't fitted (excluded, not identifiable)
+
+
+@dataclass
+class SeasonFitResult:
+    season: int
+    races: list[RaceOutcome] = field(default_factory=list)
+    season_deg: SeasonDeg | None = None
+
+    @property
+    def fitted(self) -> list[DegFit]:
+        return [r.fit for r in self.races if r.fit is not None]
+
+
+def deg_artifact_dir(artifacts_dir: Path, season: int) -> Path:
+    return artifacts_dir / "deg" / str(season)
+
+
+def race_artifact_path(artifacts_dir: Path, season: int, round_num: int) -> Path:
+    return deg_artifact_dir(artifacts_dir, season) / f"r{round_num:02d}.joblib"
+
+
+def season_artifact_path(artifacts_dir: Path, season: int) -> Path:
+    return deg_artifact_dir(artifacts_dir, season) / "season_pooled.joblib"
+
+
+def race_seed(cfg: Settings, season: int, round_num: int) -> np.random.Generator:
+    return np.random.default_rng([cfg.random_seed, season, round_num])
+
+
+def matches_circuit(race_name: str, round_num: int, query: str) -> bool:
+    """`--circuit` matches a round number or part of the race name ("sao paulo")."""
+    if query.strip().isdigit():
+        return int(query) == round_num
+
+    def fold(text: str) -> str:
+        return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+
+    return fold(query).strip() in fold(race_name)
+
+
+def file_hash(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def fit_season(
+    season: int, cfg: Settings, log: structlog.BoundLogger, circuit: str | None = None
+) -> SeasonFitResult:
+    """Fit every cleanable race (or the one matching `circuit`); save artifacts.
+
+    Raises SeasonFitError if there is no clean data or raw manifest, or if
+    `circuit` matches no race. NominationsError propagates if the
+    nominations file is broken or disagrees with the data.
+    """
+    clean_files = sorted(clean_season_dir(cfg.data_dir, season).glob("r??/laps.parquet"))
+    if not clean_files:
+        msg = f"no clean data for {season}; run `tyresim clean --season {season}` first"
+        raise SeasonFitError(msg)
+    try:
+        manifest = Manifest.load(cfg.data_dir, season)
+    except IngestError as exc:
+        raise SeasonFitError(str(exc)) from exc
+    nominations = load_nominations(cfg.compound_nominations_file)
+    nominations_hash = file_hash(cfg.compound_nominations_file)
+
+    result = SeasonFitResult(season)
+    for path in clean_files:
+        round_num = int(path.parent.name[1:])
+        clean = read_parquet(clean_laps_path(cfg.data_dir, season, round_num))
+        race_name = str(clean["race_name"].iloc[0])
+        if circuit is not None and not matches_circuit(race_name, round_num, circuit):
+            continue
+        stints = read_parquet(raw_table_path(cfg.data_dir, season, round_num, "stints"))
+        features = build_features(clean, stints, nominations)
+        write_parquet(features, features_laps_path(cfg.data_dir, season, round_num))
+        frame = model_frame(features)
+        outcome = RaceOutcome(round_num, race_name, frame)
+        result.races.append(outcome)
+
+        if bool(clean["race_excluded"].any()):
+            outcome.skipped = "race excluded by cleaning (wet or disrupted)"
+            continue
+        nomination = nominations.for_race(season, round_num, race_name)
+        c_numbers: Mapping[str, int | None] = {
+            c: (nomination.c_number(c) if nomination is not None else None) for c in DRY_ORDER
+        }
+        log.info("fitting_race", season=season, round=round_num, laps=len(frame))
+        try:
+            fit = fit_race(
+                frame,
+                season=season,
+                round_num=round_num,
+                race_name=race_name,
+                c_numbers=c_numbers,
+                cfg=cfg,
+                rng=race_seed(cfg, season, round_num),
+            )
+        except DegFitError as exc:
+            outcome.skipped = str(exc)
+            log.warning("race_not_fitted", season=season, round=round_num, reason=str(exc))
+            continue
+        outcome.fit = fit
+        outcome.flags = physics_flags(fit, cfg)
+        for flag in outcome.flags:
+            log.warning("physics_flag", season=season, round=round_num, code=flag.code)
+        if nomination is None:
+            outcome.flags = (
+                *outcome.flags,
+                PhysicsFlag("c_number_unknown", "race missing from compound nominations"),
+            )
+        save_artifact(
+            fit,
+            _meta(
+                KIND_RACE,
+                cfg,
+                season,
+                (round_num,),
+                manifest.content_hash,
+                nominations_hash,
+                round_num=round_num,
+                race_name=race_name,
+                fit=fit,
+                flags=outcome.flags,
+            ),
+            race_artifact_path(cfg.artifacts_dir, season, round_num),
+        )
+
+    if circuit is not None and not result.races:
+        msg = f"no {season} race matches --circuit {circuit!r}"
+        raise SeasonFitError(msg)
+
+    fits = result.fitted
+    if circuit is None and fits:
+        pooled = pool_season(fits, cfg.pooling_min_races)
+        result.season_deg = SeasonDeg(
+            season=season,
+            rounds=tuple(f.round for f in fits),
+            gamma_mean=float(np.mean([f.gamma for f in fits])),
+            pooled=dict(pooled),
+        )
+        save_artifact(
+            result.season_deg,
+            _meta(
+                KIND_SEASON,
+                cfg,
+                season,
+                result.season_deg.rounds,
+                manifest.content_hash,
+                nominations_hash,
+                metrics={"gamma_mean": result.season_deg.gamma_mean},
+            ),
+            season_artifact_path(cfg.artifacts_dir, season),
+        )
+    return result
+
+
+def _meta(
+    kind: str,
+    cfg: Settings,
+    season: int,
+    rounds: tuple[int, ...],
+    data_hash: str,
+    nominations_hash: str,
+    *,
+    round_num: int | None = None,
+    race_name: str | None = None,
+    fit: DegFit | None = None,
+    flags: tuple[PhysicsFlag, ...] = (),
+    metrics: dict[str, float] | None = None,
+) -> ArtifactMeta:
+    values: dict[str, float] = dict(metrics or {})
+    if fit is not None:
+        values.update(
+            {
+                "gamma": fit.gamma,
+                "cv_mae": fit.cv_mae,
+                "cv_mae_linear": fit.cv_mae_linear,
+                "sigma_pooled": fit.sigma_pooled,
+                **{f"beta:{c}": fit.beta(c) for c in fit.spec.compounds},
+            }
+        )
+    return ArtifactMeta(
+        kind=kind,
+        model_version=fit.model_version if fit is not None else "deg-1",
+        season=season,
+        round=round_num,
+        race_name=race_name,
+        training_rounds=rounds,
+        data_hash=data_hash,
+        nominations_hash=nominations_hash,
+        git_sha=git_sha(),
+        config_hash=cfg.config_hash(),
+        seed=cfg.random_seed,
+        metrics={k: round(v, 6) for k, v in values.items() if math.isfinite(v)},
+        flags=tuple(f.code for f in flags),
+    )

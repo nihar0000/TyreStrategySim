@@ -1,0 +1,135 @@
+"""End to end on committed fixtures: clean -> fit (features, artifacts, report).
+
+Fixtures are 2024 Bahrain (dry), Saudi Arabia (dry, Safety Car) and São
+Paulo (wet, excluded by cleaning). No network, no credentials.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from tests.conftest import FIXTURE_DIR, REPO_ROOT
+from tyresim.cli import app
+from tyresim.models.degradation import DegFit
+from tyresim.models.registry import load_artifact, sidecar_path
+from tyresim.models.season import race_artifact_path
+
+pytestmark = pytest.mark.integration
+runner = CliRunner()
+
+
+@pytest.fixture(scope="module")
+def workdir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    root = tmp_path_factory.mktemp("fit")
+    shutil.copytree(FIXTURE_DIR / "raw", root / "data" / "raw")
+    return root
+
+
+def _env(root: Path) -> dict[str, str]:
+    return {
+        "TYRESIM_DATA_DIR": str(root / "data"),
+        "TYRESIM_ARTIFACTS_DIR": str(root / "artifacts"),
+        "TYRESIM_REPORTS_DIR": str(root / "reports"),
+        "TYRESIM_COMPOUND_NOMINATIONS_FILE": str(
+            REPO_ROOT / "configs" / "compound_nominations.yaml"
+        ),
+        # Smaller resampling keeps the test quick; the code path is identical.
+        "TYRESIM_N_BOOTSTRAP": "30",
+        "TYRESIM_VALIDATION_BOOTSTRAP": "10",
+    }
+
+
+@pytest.fixture(scope="module")
+def fitted(workdir: Path) -> str:
+    env = _env(workdir)
+    clean = runner.invoke(app, ["clean", "--season", "2024"], env=env)
+    assert clean.exit_code == 0, clean.output
+    result = runner.invoke(app, ["fit", "--season", "2024"], env=env)
+    assert result.exit_code == 0, result.output
+    return result.output
+
+
+def test_dry_races_fitted_wet_race_skipped(fitted: str) -> None:
+    assert "R01] Bahrain Grand Prix" in fitted
+    assert "R02] Saudi Arabian Grand Prix" in fitted
+    sp = next(line for line in fitted.splitlines() if "R21] Sao Paulo Grand Prix" in line)
+    assert "SKIPPED  race excluded" in sp
+    assert "Fitted 2 race(s), 1 skipped" in fitted
+
+
+def test_artifacts_load_with_provenance(fitted: str, workdir: Path) -> None:
+    path = race_artifact_path(workdir / "artifacts", 2024, 1)
+    fit, meta = load_artifact(path, "deg_race", DegFit)
+    assert fit.race_name == "Bahrain Grand Prix"
+    assert dict(fit.c_numbers) == {"HARD": 1, "SOFT": 3}
+    assert fit.gamma < 0  # the car gets faster as fuel burns off
+    assert all(fit.beta(c) > 0 for c in fit.spec.compounds)  # tyres get slower
+    assert meta.training_rounds == (1,)
+    assert len(meta.data_hash) == 16
+    assert len(meta.nominations_hash) == 16
+    assert (workdir / "artifacts" / "deg" / "2024" / "season_pooled.joblib").exists()
+
+
+def test_features_written(fitted: str, workdir: Path) -> None:
+    assert (workdir / "data" / "features" / "2024" / "r01" / "laps.parquet").exists()
+    assert (workdir / "data" / "features" / "2024" / "r21" / "laps.parquet").exists()
+
+
+def test_report_files(fitted: str, workdir: Path) -> None:
+    out = workdir / "reports" / "deg" / "2024"
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "## Held-out validation" in report
+    assert "Bahrain Grand Prix" in report
+    fits = json.loads((out / "fits.json").read_text(encoding="utf-8"))
+    assert [r["round"] for r in fits["races"]] == [1, 2, 21]
+    validation = json.loads((out / "validation.json").read_text(encoding="utf-8"))
+    assert validation["summary"]["races_scored"] == 2
+    assert "plotly" in (out / "curves.html").read_text(encoding="utf-8").lower()
+
+
+def test_rerun_is_byte_identical(fitted: str, workdir: Path) -> None:
+    out = workdir / "reports" / "deg" / "2024"
+    art = race_artifact_path(workdir / "artifacts", 2024, 2)
+    before = {
+        p: p.read_bytes()
+        for p in (
+            out / "fits.json",
+            out / "validation.json",
+            out / "report.md",
+            art,
+            sidecar_path(art),
+        )
+    }
+    again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
+    assert again.exit_code == 0, again.output
+    for path, data in before.items():
+        assert path.read_bytes() == data, path.name
+
+
+def test_single_circuit(fitted: str, workdir: Path) -> None:
+    result = runner.invoke(
+        app, ["fit", "--season", "2024", "--circuit", "saudi"], env=_env(workdir)
+    )
+    assert result.exit_code == 0, result.output
+    assert "Fitted 1 race(s)" in result.output
+    assert "Bahrain" not in result.output
+
+
+def test_unknown_circuit_fails(fitted: str, workdir: Path) -> None:
+    result = runner.invoke(
+        app, ["fit", "--season", "2024", "--circuit", "monaco"], env=_env(workdir)
+    )
+    assert result.exit_code == 1
+    assert "matches --circuit" in result.output
+
+
+def test_no_clean_data_fails(tmp_path: Path) -> None:
+    env = {**_env(tmp_path)}
+    result = runner.invoke(app, ["fit", "--season", "2024"], env=env)
+    assert result.exit_code == 1
+    assert "tyresim clean" in result.output

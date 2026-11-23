@@ -88,3 +88,131 @@ From the committed fixtures (2024 data, default settings; full table in `docs/da
 - **Real teams optimise for position, not lap time.** Cleaning removes traffic laps because the
   degradation model needs the car's free-air pace; the race simulation must add traffic back in
   (a v2 feature).
+
+## 2. Tyre degradation: how much slower does each tyre get?
+
+### 2.1 What we want to know
+
+A strategist asks: "if I leave the car out on these tyres for ten more laps, how much time do I
+lose?" The answer is the **degradation slope**: seconds lost per lap of tyre age, for each
+compound, at this circuit. Everything in Phase 3 (pit windows, one stop versus two) is built on it.
+
+### 2.2 The model
+
+For each race, every clean lap is described as
+
+    lap_time = μ + b_driver + o_compound + γ · race_lap + f_compound(tyre_age) + noise
+
+| Term | Plain meaning | Typical size |
+|---|---|---|
+| μ | base pace of the event | about 90 s |
+| b_driver | how fast this car/driver is (ADR 0004) | ± 1 s |
+| o_compound | how much faster this compound is on a fresh set | soft ~0.5–1 s quicker than hard |
+| γ | race progress: the car gets lighter (fuel) and the track grippier (rubber) | negative, a few hundredths of a second per lap |
+| f_compound | tyre degradation: seconds lost versus a fresh set | a few hundredths to a tenth per lap of age |
+
+The tyre curve f takes one of three shapes (chosen by data, ADR 0003):
+
+- **linear**: `β · age`. Steady wear.
+- **warm-up + linear**: `w · [first k laps after a stop] + β · age`. A new set is slow for a lap
+  or two until it reaches temperature.
+- **linear + cliff**: `β · age + δ · max(0, age − a*)²`. Past age a* the tyre "falls off a cliff"
+  and gets slower faster.
+
+Tyre age counts laps on the set, not laps since the stop. A set used in qualifying starts the
+race a few laps old.
+
+### 2.3 The confound, and why it is solvable
+
+Inside one stint, tyre age and race lap go up together, one lap at a time. Two stories explain
+that stint's lap times equally well:
+
+- "the tyres got 0.08 s slower per lap", or
+- "the tyres got 0.13 s slower per lap, but the car got 0.05 s faster per lap from burning fuel".
+
+From one stint alone they cannot be told apart. **At a pit stop, though, tyre age drops back to
+nearly zero while race lap keeps counting.** A driver who pits on lap 20 is on a fresh set on
+lap 21, still late in the race and still light on fuel. Different drivers pit on different laps.
+Fitting all stints of all drivers together therefore separates the two effects.
+
+If you ignore the fuel effect, the tyre slope absorbs it and **degradation is underestimated**:
+the car seems to wear its tyres less than it does, because the fuel gain hides the wear. A unit
+test (`test_ignoring_fuel_underestimates_deg`) demonstrates this on synthetic data, and the
+validation report measures what it costs on real races (the "no fuel correction" column).
+
+The model refuses to fit a race where too few drivers have two or more clean stints, because
+the two effects can't be separated there.
+
+The most important test in the repo, `TestSyntheticRecovery`, builds races with known γ and β,
+mixed exactly as in a real race (with outlier laps). It checks the fit recovers them within 5 %.
+
+### 2.4 How sure are we? (block bootstrap)
+
+We refit the model on 200 resampled versions of the race. Each version is built by drawing
+**whole stints** with replacement. Laps within a stint are not independent (same driver, same
+day, same set of tyres), so resampling single laps would make us look far more certain than we
+are. Stints are resampled within each compound, so every compound appears in every version.
+
+The spread of the 200 estimates gives the intervals in the report. The 200 draws are saved and
+the simulator samples from them, so a strategy is tested against "the tyres might wear a bit
+faster than we think" as well as lap-to-lap noise.
+
+### 2.5 Borrowing strength across races (partial pooling)
+
+Some races give a compound only a handful of clean stints. On its own, such a slope is noisy.
+Each race's slope is pulled towards the season average **for the same Pirelli C-number** (the
+actual rubber, ADR 0005):
+
+    β_pooled = w · β_race + (1 − w) · β_season,     w = τ² / (τ² + se²)
+
+- `se` is how uncertain this race's estimate is (from its bootstrap).
+- `τ²` is how much races genuinely differ for this rubber: the spread of the race estimates
+  minus the part their noise already explains.
+
+A precise race keeps its own value (w close to 1). A noisy race borrows from the season (w close
+to 0). When races genuinely differ a lot (circuit severity dominates), little pooling happens.
+The uncertainty after pooling includes the uncertainty in the season average itself, so it never
+drops to zero. Seasons are never pooled together (the 2026 regulation reset).
+
+### 2.6 Does it actually predict? (validation)
+
+Every number in the validation report is a prediction for laps the model did not see.
+
+- **Anchored stints.** No model can know a held-out stint's absolute pace in advance (that
+  depends on the driver's day and the track temperature). So every model gets the same
+  information: the stint's first three clean laps set its level, and the model predicts the
+  rest. That measures the *shape* of the stint, which is what strategy depends on.
+- **Within a race:** whole driver-stints are held out (grouped K-fold). The comparison is
+  against three baselines:
+  - constant pace;
+  - linear degradation without the fuel/track term;
+  - the previous race's model, matched on C-number.
+- **Across races:** season-average slopes from the other races (leave-one-race-out), and from
+  earlier races only (forward chaining: never use the future to predict the past).
+- **A challenger:** gradient boosting fitted to the structured model's leftovers. If it wins
+  everywhere, the structured model is missing something. If it doesn't, the interpretable model
+  is the better tool. Both outcomes are reported honestly.
+- **Calibration:** do the 80 % intervals contain about 80 % of held-out stint slopes? The report
+  gives two numbers:
+  - **parameter interval**: uncertainty in the average slope only. It is expected to cover far
+    less than 80 % of individual stints.
+  - **predictive interval**: adds the stint's own lap noise.
+
+  Where even the predictive interval falls short, individual stints vary in slope more than lap
+  noise explains (tyre management, set-to-set variation, track temperature). That is a finding
+  for the Phase 3 simulator, not something to hide.
+
+### 2.7 Physics checks
+
+After every fit the code flags results a race engineer would question:
+
+- γ positive, or outside a plausible band;
+- a tyre that gets faster with age;
+- a softer C-number wearing slower than a harder one;
+- residual noise above about 1 s;
+- compounds with too little data.
+
+Flags never change the fit. They appear in the CLI output, the artifact sidecar and the report.
+Some are real track behaviour: at low-wear circuits the hard and medium are often
+indistinguishable, and a graining-prone compound can look odd. They are listed so a human can
+decide.

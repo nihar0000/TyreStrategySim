@@ -1,0 +1,470 @@
+"""
+Held-out validation of the degradation model against naive baselines
+(PROJECT_SPEC §9). Every number here is a prediction for laps the model
+did not see.
+
+Scoring uses the anchored-stint protocol (eval/metrics.py): the first few
+clean laps of a held-out stint set its level, then each model predicts the
+rest of the stint from its within-stint shape.
+
+What is compared, per race:
+  structured    the selected model, refitted with that stint's whole
+                driver-stint held out (grouped K-fold within the race)
+  constant      baseline (a): pace stays at the anchor level
+  no_progress   baseline (b): linear deg with no fuel/track term, so the
+                tyre slope soaks up the fuel gain (the confound ignored)
+  prev_race     baseline (c): the previous round's fitted model, matched
+                on the same Pirelli C-number
+  gbm           challenger: gradient boosting on the structured model's
+                residuals (structured + GBM vs structured alone)
+  loro / fwd    cross-race transfer: season-average slopes from the other
+                races (leave-one-race-out) or from earlier races only
+                (forward chaining: never the future to predict the past)
+
+Calibration: the share of held-out stints whose observed slope falls inside
+the bootstrap interval. The parameter interval only reflects uncertainty in
+the model's average slope, so it is expected to under-cover individual
+stints; the predictive interval adds the stint's own slope noise.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import asdict, dataclass, field
+from typing import TYPE_CHECKING
+
+import numpy as np
+import numpy.typing as npt
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.model_selection import GroupKFold
+
+from tyresim.eval.metrics import anchored_prediction, coverage, mae, ols_slope, rmse
+from tyresim.models.degradation import (
+    CompoundForm,
+    DegFit,
+    DegSpec,
+    bootstrap_params,
+    design_matrix,
+    fit_params,
+    predict,
+    shape_columns,
+    within_stint_shape,
+)
+from tyresim.models.pooling import pool_season
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+    import pandas as pd
+
+    from tyresim.config import Settings
+
+FloatArray = npt.NDArray[np.float64]
+
+MODELS = ("structured", "constant", "no_progress", "gbm")
+
+
+@dataclass(frozen=True)
+class RaceInput:
+    """One race for validation: its model-ready laps and its full-data fit."""
+
+    round: int
+    race_name: str
+    frame: pd.DataFrame
+    fit: DegFit | None
+
+
+@dataclass
+class RaceValidation:
+    """Held-out scores for one race (NaN where a comparison isn't possible)."""
+
+    round: int
+    race_name: str
+    n_stints: int = 0
+    n_laps: int = 0
+    mae: dict[str, float] = field(default_factory=dict)
+    rmse_structured: float = math.nan
+    slope_error: dict[str, float] = field(default_factory=dict)
+    n_stints_prev: int = 0
+    mae_prev: float = math.nan
+    mae_structured_on_prev: float = math.nan
+    n_stints_transfer: int = 0
+    mae_loro: float = math.nan
+    mae_fwd: float = math.nan
+    mae_constant_on_transfer: float = math.nan
+    coverage_param: float = math.nan
+    coverage_predictive: float = math.nan
+    n_coverage: int = 0
+    note: str = ""
+
+
+@dataclass
+class SeasonValidation:
+    season: int
+    races: list[RaceValidation]
+    summary: dict[str, float | int]
+
+    def to_json(self) -> str:
+        return json.dumps(_finite(asdict(self)), indent=2, sort_keys=True) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def scored_stints(df: pd.DataFrame, cfg: Settings) -> list[npt.NDArray[np.intp]]:
+    """Row indices (in lap order) of stints long enough to anchor and score."""
+    need = cfg.validation_anchor_laps + cfg.validation_min_eval_laps
+    laps = df["lap_number"].to_numpy()
+    out: list[npt.NDArray[np.intp]] = []
+    for _, group in sorted(df.groupby("stint_id").indices.items()):
+        rows = np.asarray(group, dtype=np.intp)
+        ordered = rows[np.argsort(laps[rows])]
+        if ordered.size >= need:
+            out.append(ordered)
+    return out
+
+
+@dataclass
+class _Scores:
+    errors: list[FloatArray] = field(default_factory=list)
+    slope_err: list[float] = field(default_factory=list)
+
+    def add(self, actual: FloatArray, shape: FloatArray, x: FloatArray, k: int) -> None:
+        pred = anchored_prediction(actual, shape, k)
+        self.errors.append(actual[k:] - pred)
+        err = abs(ols_slope(x[k:], pred) - ols_slope(x[k:], actual[k:]))
+        if not math.isnan(err):
+            self.slope_err.append(err)
+
+    @property
+    def mae(self) -> float:
+        return mae(np.concatenate(self.errors)) if self.errors else math.nan
+
+    @property
+    def rmse(self) -> float:
+        return rmse(np.concatenate(self.errors)) if self.errors else math.nan
+
+    @property
+    def slope_error(self) -> float:
+        return float(np.mean(self.slope_err)) if self.slope_err else math.nan
+
+
+def _gbm_features(df: pd.DataFrame, drivers: Sequence[int], compounds: Sequence[str]) -> FloatArray:
+    return np.column_stack(
+        [
+            df["lap_number"].to_numpy(dtype=np.float64),
+            df["tyre_age"].to_numpy(dtype=np.float64),
+            df["laps_in_stint"].to_numpy(dtype=np.float64),
+            df["compound"].map({c: i for i, c in enumerate(compounds)}).to_numpy(dtype=np.float64),
+            df["driver_number"]
+            .map({d: i for i, d in enumerate(drivers)})
+            .to_numpy(dtype=np.float64),
+        ]
+    ).astype(np.float64)
+
+
+def _curve_shape(
+    gamma: float,
+    beta: float,
+    df: pd.DataFrame,
+    form: CompoundForm | None = None,
+    params: dict[str, float] | None = None,
+    warmup_laps: int = 0,
+) -> FloatArray:
+    """gamma*lap + beta*age (+ warm-up and cliff when a full form is given)."""
+    age = df["tyre_age"].to_numpy(dtype=np.float64)
+    out = gamma * df["lap_number"].to_numpy(dtype=np.float64) + beta * age
+    if form is not None and params is not None:
+        if form.warmup:
+            lis = df["laps_in_stint"].to_numpy(dtype=np.float64)
+            after_stop = df["stint"].to_numpy() > 1  # same rule as the model
+            out = out + params["warmup"] * ((lis <= warmup_laps) & after_stop)
+        if form.cliff_age is not None:
+            out = out + params["cliff"] * np.maximum(0.0, age - form.cliff_age) ** 2
+    result: FloatArray = np.asarray(out, dtype=np.float64)
+    return result
+
+
+def _matching_compound(source: DegFit, target: DegFit, compound: str) -> str | None:
+    """The compound in `source` that is the same rubber as `compound` in `target`."""
+    c = target.c_numbers.get(compound)
+    for other in source.spec.compounds:
+        oc = source.c_numbers.get(other)
+        if c is not None and oc == c:
+            return other
+        if c is None and oc is None and other == compound:
+            return other
+    return None
+
+
+def _prev_race_shape(prev: DegFit, fit: DegFit, df: pd.DataFrame) -> FloatArray:
+    """Shape from the previous race's full model; NaN where no matching rubber."""
+    out = np.full(len(df), np.nan)
+    for compound in fit.spec.compounds:
+        src = _matching_compound(prev, fit, compound)
+        if src is None:
+            continue
+        rows = (df["compound"] == compound).to_numpy()
+        form = prev.spec.forms[src]
+        extra = {
+            "warmup": prev.get(f"warmup:{src}") or 0.0,
+            "cliff": prev.get(f"cliff:{src}") or 0.0,
+        }
+        out[rows] = _curve_shape(
+            prev.gamma, prev.beta(src), df[rows], form, extra, prev.spec.warmup_laps
+        )
+    return out
+
+
+def _transfer_shape(
+    train: Sequence[DegFit], fit: DegFit, df: pd.DataFrame, cfg: Settings
+) -> FloatArray:
+    """Season-average gamma and pooled C-number slopes from other races."""
+    out = np.full(len(df), np.nan)
+    if not train:
+        return out
+    gamma = float(np.mean([f.gamma for f in train]))
+    pooled = pool_season(train, cfg.pooling_min_races)
+    for compound in fit.spec.compounds:
+        c = fit.c_numbers.get(compound)
+        if c is None or c not in pooled:
+            continue
+        rows = (df["compound"] == compound).to_numpy()
+        out[rows] = _curve_shape(gamma, pooled[c].season_mean, df[rows])
+    return out
+
+
+def _score_subset(
+    df: pd.DataFrame, stints: Sequence[npt.NDArray[np.intp]], shapes: dict[str, FloatArray], k: int
+) -> tuple[dict[str, _Scores], int]:
+    """Score several shapes on the stints where every one of them is defined."""
+    scores = {name: _Scores() for name in shapes}
+    y = df["lap_time_s"].to_numpy(dtype=np.float64)
+    x = df["laps_in_stint"].to_numpy(dtype=np.float64)
+    used = 0
+    for rows in stints:
+        if any(np.isnan(s[rows]).any() for s in shapes.values()):
+            continue
+        used += 1
+        for name, s in shapes.items():
+            scores[name].add(y[rows], s[rows], x[rows], k)
+    return scores, used
+
+
+# ---------------------------------------------------------------------------
+# Per-race validation
+# ---------------------------------------------------------------------------
+
+
+def validate_race(
+    race: RaceInput,
+    prev: DegFit | None,
+    loro_train: Sequence[DegFit],
+    fwd_train: Sequence[DegFit],
+    cfg: Settings,
+    rng: np.random.Generator,
+) -> RaceValidation:
+    """Score one race. See the module docstring for what each column means."""
+    out = RaceValidation(round=race.round, race_name=race.race_name)
+    fit = race.fit
+    if fit is None:
+        out.note = "not fitted"
+        return out
+    df = race.frame[race.frame["compound"].isin(fit.spec.compounds)].reset_index(drop=True)
+    stints = scored_stints(df, cfg)
+    k = cfg.validation_anchor_laps
+    if not stints:
+        out.note = "no stint long enough to score"
+        return out
+
+    spec = fit.spec
+    no_progress = DegSpec(
+        spec.compounds,
+        spec.drivers,
+        {c: CompoundForm() for c in spec.compounds},
+        spec.warmup_laps,
+        progress=False,
+    )
+    n = len(df)
+    shapes = {name: np.zeros(n) for name in MODELS}
+    y = df["lap_time_s"].to_numpy(dtype=np.float64)
+    x = df["laps_in_stint"].to_numpy(dtype=np.float64)
+    gbm_x = _gbm_features(df, spec.drivers, spec.compounds)
+    slopes_actual: list[float] = []
+    lower_p: list[float] = []
+    upper_p: list[float] = []
+    lower_q: list[float] = []
+    upper_q: list[float] = []
+    tail = (1.0 - cfg.deg_interval_level) / 2.0
+
+    groups = df["stint_id"].to_numpy()
+    n_splits = min(cfg.deg_cv_folds, len(np.unique(groups)))
+    keep = shape_columns(spec)
+    for train_idx, test_idx in GroupKFold(n_splits=n_splits).split(df, groups=groups):
+        train, test = df.iloc[train_idx], df.iloc[test_idx]
+        params = fit_params(spec, train, cfg).params
+        shapes["structured"][test_idx] = within_stint_shape(spec, params, test)
+        np_params = fit_params(no_progress, train, cfg).params
+        shapes["no_progress"][test_idx] = within_stint_shape(no_progress, np_params, test)
+
+        gbm = HistGradientBoostingRegressor(
+            max_iter=cfg.gbm_max_iter,
+            learning_rate=cfg.gbm_learning_rate,
+            min_samples_leaf=cfg.gbm_min_samples_leaf,
+            categorical_features=[3, 4],
+            early_stopping=False,
+            random_state=cfg.random_seed,
+        )
+        gbm.fit(gbm_x[train_idx], y[train_idx] - predict(spec, params, train))
+        shapes["gbm"][test_idx] = shapes["structured"][test_idx] + np.asarray(
+            gbm.predict(gbm_x[test_idx]), dtype=np.float64
+        )
+
+        # Calibration of the stint-slope interval, from a bootstrap on the
+        # training fold only (the held-out stints never inform it).
+        draws, _ = bootstrap_params(spec, train, cfg, rng, cfg.validation_bootstrap)
+        draw_shapes = design_matrix(spec, test)[:, keep] @ draws[:, 1:][:, keep].T
+        local = {int(r): i for i, r in enumerate(test_idx)}
+        for rows in stints:
+            if int(rows[0]) not in local:  # stint not in this fold's test set
+                continue
+            idx = np.array([local[int(r)] for r in rows[k:]])
+            xs = x[rows[k:]]
+            dx = xs - xs.mean()
+            sxx = float(dx @ dx)
+            if sxx == 0.0:
+                continue
+            s = draw_shapes[idx]
+            draw_slopes = dx @ (s - s.mean(axis=0)) / sxx
+            se_noise = fit.sigma_pooled / math.sqrt(sxx)
+            predictive = draw_slopes + rng.normal(0.0, se_noise, size=draw_slopes.size)
+            slopes_actual.append(ols_slope(xs, y[rows[k:]]))
+            lo, hi = np.quantile(draw_slopes, [tail, 1 - tail])
+            lower_p.append(float(lo))
+            upper_p.append(float(hi))
+            lo, hi = np.quantile(predictive, [tail, 1 - tail])
+            lower_q.append(float(lo))
+            upper_q.append(float(hi))
+
+    scores, used = _score_subset(df, stints, shapes, k)
+    out.n_stints = used
+    out.n_laps = int(sum(len(r) - k for r in stints))
+    out.mae = {name: s.mae for name, s in scores.items()}
+    out.slope_error = {name: s.slope_error for name, s in scores.items()}
+    out.rmse_structured = scores["structured"].rmse
+
+    actual = np.array(slopes_actual)
+    out.coverage_param = coverage(actual, np.array(lower_p), np.array(upper_p))
+    out.coverage_predictive = coverage(actual, np.array(lower_q), np.array(upper_q))
+    out.n_coverage = int(actual.size)
+
+    if prev is not None:
+        prev_scores, n_prev = _score_subset(
+            df,
+            stints,
+            {"prev": _prev_race_shape(prev, fit, df), "structured": shapes["structured"]},
+            k,
+        )
+        out.n_stints_prev = n_prev
+        out.mae_prev = prev_scores["prev"].mae
+        out.mae_structured_on_prev = prev_scores["structured"].mae
+
+    transfer, n_transfer = _score_subset(
+        df,
+        stints,
+        {
+            "loro": _transfer_shape(loro_train, fit, df, cfg),
+            "constant": shapes["constant"],
+        },
+        k,
+    )
+    out.n_stints_transfer = n_transfer
+    out.mae_loro = transfer["loro"].mae
+    out.mae_constant_on_transfer = transfer["constant"].mae
+    if fwd_train:
+        fwd, _ = _score_subset(df, stints, {"fwd": _transfer_shape(fwd_train, fit, df, cfg)}, k)
+        out.mae_fwd = fwd["fwd"].mae
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Season
+# ---------------------------------------------------------------------------
+
+
+def validate_season(
+    season: int,
+    races: Sequence[RaceInput],
+    cfg: Settings,
+    rng: np.random.Generator,
+    progress: Callable[[RaceValidation], None] | None = None,
+) -> SeasonValidation:
+    """Validate every race of a season, in round order."""
+    ordered = sorted(races, key=lambda r: r.round)
+    fitted = [r.fit for r in ordered if r.fit is not None]
+    results: list[RaceValidation] = []
+    for race in ordered:
+        earlier = [f for f in fitted if f.round < race.round]
+        others = [f for f in fitted if f.round != race.round]
+        prev = earlier[-1] if earlier else None
+        result = validate_race(race, prev, others, earlier, cfg, rng)
+        results.append(result)
+        if progress is not None:
+            progress(result)
+    summary = summarise(results)
+    summary["interval_level"] = cfg.deg_interval_level
+    return SeasonValidation(season, results, summary)
+
+
+def _wins(
+    results: Sequence[RaceValidation],
+    ours: Callable[[RaceValidation], float],
+    theirs: Callable[[RaceValidation], float],
+) -> tuple[int, int]:
+    pairs = [(ours(r), theirs(r)) for r in results]
+    valid = [(a, b) for a, b in pairs if not (math.isnan(a) or math.isnan(b))]
+    return sum(a < b for a, b in valid), len(valid)
+
+
+def summarise(results: Sequence[RaceValidation]) -> dict[str, float | int]:
+    """Headline numbers: in how many races the model beats each baseline."""
+    scored = [r for r in results if r.n_stints > 0]
+    summary: dict[str, float | int] = {"races_scored": len(scored)}
+
+    def m(name: str) -> Callable[[RaceValidation], float]:
+        return lambda r: r.mae.get(name, math.nan)
+
+    for name in ("constant", "no_progress"):
+        won, of = _wins(scored, m("structured"), m(name))
+        summary[f"beats_{name}"] = won
+        summary[f"compared_{name}"] = of
+    won, of = _wins(scored, lambda r: r.mae_structured_on_prev, lambda r: r.mae_prev)
+    summary["beats_prev_race"], summary["compared_prev_race"] = won, of
+    won, of = _wins(scored, m("gbm"), m("structured"))
+    summary["gbm_beats_structured"], summary["compared_gbm"] = won, of
+    won, of = _wins(scored, lambda r: r.mae_loro, lambda r: r.mae_constant_on_transfer)
+    summary["loro_beats_constant"], summary["compared_loro"] = won, of
+
+    for name in MODELS:
+        vals = [r.mae[name] for r in scored if not math.isnan(r.mae.get(name, math.nan))]
+        summary[f"median_mae_{name}"] = float(np.median(vals)) if vals else math.nan
+    n_cov = sum(r.n_coverage for r in scored)
+    summary["n_coverage"] = n_cov
+    for kind in ("param", "predictive"):
+        num = sum(getattr(r, f"coverage_{kind}") * r.n_coverage for r in scored if r.n_coverage)
+        summary[f"coverage_{kind}"] = num / n_cov if n_cov else math.nan
+    return summary
+
+
+def _finite(obj: object) -> object:
+    """Replace NaN/inf with None so the JSON is standard and diff-able."""
+    if isinstance(obj, float):
+        return None if not math.isfinite(obj) else round(obj, 6)
+    if isinstance(obj, dict):
+        return {k: _finite(v) for k, v in obj.items()}
+    if isinstance(obj, list | tuple):
+        return [_finite(v) for v in obj]
+    return obj
