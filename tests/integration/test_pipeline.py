@@ -27,6 +27,15 @@ LOG = structlog.get_logger("test")
 pytestmark = pytest.mark.integration
 
 
+def test_committed_manifest_matches_fixture_files() -> None:
+    # Guards against re-writing a fixture (e.g. recompressing it) without
+    # regenerating the manifest's sha256s / content_hash.
+    from tyresim.data.ingest import Manifest, scan_raw_files
+
+    manifest = Manifest.load(FIXTURE_DIR, 2024)
+    assert manifest.files == scan_raw_files(FIXTURE_DIR, 2024)
+
+
 @pytest.fixture(scope="module")
 def cleaned(
     tmp_path_factory: pytest.TempPathFactory,
@@ -151,3 +160,27 @@ class TestSaoPaulo:
         assert report.diagnostics["wet_compound_used"] == 1
         assert report.diagnostics["rain_samples_during_race"] >= 3
         assert set(laps["compound"].dropna()) == {"INTER", "WET"}
+
+    def test_vsc_sc_red_flag_sequence(self) -> None:
+        # Race control, 2024 São Paulo: VSC on lap 28, SC from lap 30 turning
+        # into a red flag on lap 32, restart on lap 33, second SC laps 39-42.
+        # Each neutralisation also flags the restart lap after it (34 and 43).
+        data = RoundData.load(FIXTURE_DIR, 2024, 21)
+        laps, report = apply_cleaning_rules(data, Settings(track_status_include_yellow=False), LOG)
+        assert report.diagnostics["track_status_windows"] == 3
+        assert report.diagnostics["unclosed_neutralisations"] == 0
+        assert report.diagnostics["orphan_sc_endings"] == 0
+        neutralised = laps["lap_number"].isin([*range(28, 35), *range(39, 44)])
+        timed = neutralised & ~laps["flag_missing_data"]
+        assert laps.loc[timed, "flag_track_status"].all()
+        # Three laps have no lap time (Colapinto's crash on lap 31, which
+        # brought out the red flag, Hulkenberg's lap 31, and Sainz's crash on
+        # lap 39, which caused the second SC), so they can't be placed in a
+        # window; flag_missing_data removes them instead.
+        assert (
+            laps.loc[neutralised, "flag_track_status"] | laps.loc[neutralised, "flag_missing_data"]
+        ).all()
+        missed = laps.loc[neutralised & ~laps["flag_track_status"], ["driver_number", "lap_number"]]
+        assert sorted(map(tuple, missed.to_numpy().tolist())) == [(27, 31), (43, 31), (55, 39)]
+        for lap in (*range(2, 27), *range(35, 39), *range(44, 70)):
+            assert _cars_flagged_on(laps, lap, "flag_track_status") == 0, f"lap {lap}"
