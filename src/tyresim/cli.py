@@ -19,6 +19,7 @@ Output is ASCII-only so it prints on any console (Windows cp1252 included).
 
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path  # noqa: TC003  (Typer resolves annotations at runtime)
 from typing import TYPE_CHECKING, Annotated, NoReturn
 
@@ -43,8 +44,13 @@ EXIT_FAILURE = 1
 EXIT_NOT_IMPLEMENTED = 3
 
 
+def _ascii(text: str) -> str:
+    """Drop accents and other non-ASCII characters ("São" -> "Sao") for console output."""
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+
+
 def _fail(message: str, code: int = EXIT_FAILURE) -> NoReturn:
-    typer.echo(f"ERROR: {message}", err=True)
+    typer.echo(f"ERROR: {_ascii(message)}", err=True)
     raise typer.Exit(code)
 
 
@@ -111,8 +117,9 @@ def ingest(
         _fail(str(exc))
 
     for status in result.attempted:
-        line = f"[{season} R{status.round:02d}] {status.race_name[:26]:<26} {status.status.upper()}"
-        typer.echo(f"{line}  {status.reason}" if status.reason else line)
+        name = _ascii(status.race_name)
+        line = f"[{season} R{status.round:02d}] {name[:26]:<26} {status.status.upper()}"
+        typer.echo(f"{line}  {_ascii(status.reason)}" if status.reason else line)
     typer.echo(
         f"Ingested {result.n_ok} round(s), {result.n_failed} failed. "
         f"Manifest content_hash={result.manifest.content_hash}"
@@ -143,7 +150,7 @@ def clean(
     for report in result.reports:
         typer.echo(report.summary_line())
     for round_num, reason in result.failed.items():
-        typer.echo(f"[{season} R{round_num:02d}] FAILED  {reason}")
+        typer.echo(f"[{season} R{round_num:02d}] FAILED  {_ascii(reason)}")
     excluded = sum(r.race_excluded for r in result.reports)
     typer.echo(
         f"Cleaned {len(result.reports)} round(s) ({excluded} excluded), "

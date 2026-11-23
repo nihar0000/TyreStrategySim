@@ -42,9 +42,11 @@ Rules, in the spec's order (plain-language "why" for each):
      lap by lap but do not count towards exclusion (docs/adr/0002).
 
 Each flag records whether *that rule* applies to a lap, independently of the
-others. `is_clean` is True only when no flag is set and the race is not
-excluded. The report also attributes each removed lap to the *first* rule
-that removed it, which is the "share removed per rule" the spec asks for.
+others, except flag_outlier, which is only evaluated on laps no other rule
+flagged (so a pit lap can't distort the outlier statistics). `is_clean` is
+True only when no flag is set and the race is not excluded. The report also
+attributes each removed lap to the *first* rule that removed it, which is the
+"share removed per rule" the spec asks for.
 """
 
 from __future__ import annotations
@@ -318,7 +320,8 @@ def _track_status_windows(
 
     Returns (windows, neutralisation_end_times, diagnostics).
 
-    Observed OpenF1 message patterns (2024 Bahrain, Saudi Arabia, São Paulo):
+    OpenF1 message patterns (observed in 2024 Bahrain, Saudi Arabia, São Paulo,
+    except where marked defensive):
       - Neutralisation starts: category SafetyCar with "...SAFETY CAR DEPLOYED"
         (SC and VSC), or flag RED.
       - Neutralisation ends: the next track-wide clear (scope Track, flag
@@ -327,15 +330,18 @@ def _track_status_windows(
       - Red flags: OpenF1 sends "TRACK CLEAR" while the cars are still stopped
         (São Paulo 2024: 17:01:15, restart 17:02:00). After a RED, track
         clears are ignored and the window closes at the next "SESSION STARTED".
-      - A "SAFETY CAR IN THIS LAP" / "...ENDING" with no open window (an SC
-        leading a restart without its own DEPLOYED message) opens a window
+      - Defensive (0 occurrences in the 2024 season): a "SAFETY CAR IN THIS
+        LAP" / "...ENDING" with no open window (an SC leading a restart
+        without its own DEPLOYED message) opens a window
         from the restart if the restart was within `restart_link`
         (track_status_restart_link_laps median laps), otherwise from the
         message itself, and is counted.
       - Local yellows: scope Sector, flag YELLOW or DOUBLE YELLOW, closed by
         "CLEAR IN TRACK SECTOR n" for the same sector or a track-wide clear.
-    A window still open at the end of the data is closed at session_end and
-    counted in the diagnostics, so it is visible rather than silent.
+    A window still open at the end of the data is closed at session_end. It is
+    counted as unclosed in the diagnostics only if no CHEQUERED flag was shown:
+    a race can legitimately finish under a VSC (2024 Australia, Azerbaijan),
+    with the TRACK CLEAR sent after the chequered flag.
     """
     windows: list[tuple[pd.Timestamp, pd.Timestamp]] = []
     neutral_ends: list[pd.Timestamp] = []
@@ -344,6 +350,7 @@ def _track_status_windows(
     restart_at: pd.Timestamp | None = None
     orphan_endings = 0
     yellow_since: dict[int, pd.Timestamp] = {}
+    chequered = False
 
     rc = race_control.sort_values("date", kind="stable")
     for when, category, raw_flag, raw_scope, raw_sector, raw_message in zip(
@@ -361,6 +368,7 @@ def _track_status_windows(
         message = str(raw_message).upper()
         track_clear = scope == "Track" and flag in _TRACK_CLEAR_FLAGS
         sc_message = category == "SafetyCar"
+        chequered = chequered or flag == "CHEQUERED"
 
         if (sc_message and "DEPLOYED" in message) or flag == "RED":
             if neutral_since is None:
@@ -398,8 +406,8 @@ def _track_status_windows(
 
     diagnostics = {
         "track_status_windows": len(windows),
-        "unclosed_neutralisations": int(neutral_since is not None),
-        "unclosed_yellows": len(yellow_since),
+        "unclosed_neutralisations": int(neutral_since is not None and not chequered),
+        "unclosed_yellows": 0 if chequered else len(yellow_since),
         "orphan_sc_endings": orphan_endings,
     }
     if neutral_since is not None:
@@ -422,13 +430,21 @@ def _flag_track_status(
 
     Why the lap after? It is a restart: tyres have cooled behind the Safety
     Car and the field is bunched, so it is slower than a normal lap even
-    though the track is green (2024 Saudi Arabia: the leader's restart lap
-    was about 1.4 s off his pace).
+    though the track is green (2024 Saudi Arabia: the leader's restart lap,
+    95.0 s, was 1.4-1.9 s slower than each of his next three laps).
     """
     t0, t1 = _lap_times_window(laps)
     session_end = t1.max() if t1.notna().any() else race_control["date"].max()
-    race_start = t0.min() if t0.notna().any() else race_control["date"].min()
-    # Only messages during the race matter: pre-start and post-chequered flags
+    # Race start: the earlier of the first "SESSION STARTED" and the first lap
+    # start, so a lap-1 Safety Car survives even if lap-1 start times are null.
+    started = race_control.loc[
+        (race_control["category"] == "SessionStatus")
+        & race_control["message"].astype(str).str.upper().str.contains("STARTED"),
+        "date",
+    ]
+    candidates = [ts.min() for ts in (t0, started) if ts.notna().any()]
+    race_start = min(candidates) if candidates else race_control["date"].min()
+    # Only messages during the race matter: pre-start and post-finish flags
     # can't affect a racing lap and would only add noise to the diagnostics.
     during = race_control[
         (race_control["date"] >= race_start) & (race_control["date"] <= session_end)
@@ -556,7 +572,8 @@ def _flag_non_dry(
     least `rain_min_samples` weather samples (one per minute) during the race.
 
     Why a minimum? The weather feed has isolated blips: 2024 Spain had a
-    single rainfall sample (1 of 154 minutes, track at 38.7 C) and nobody
+    single rainfall sample (1 of the 90 taken during the race, track at
+    38.7 C) and nobody
     fitted intermediates. Real wet races (Canada, Britain, São Paulo 2024)
     had wet tyres in use, so they are caught either way.
 

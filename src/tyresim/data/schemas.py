@@ -231,8 +231,8 @@ CleanLapsSchema = pa.DataFrameSchema(
         "stint": pa.Column("Int64", pa.Check.ge(1), nullable=True),
         "compound": pa.Column(str, pa.Check.isin(sorted(ALL_COMPOUNDS)), nullable=True),
         **{flag: pa.Column(bool) for flag in FLAG_COLUMNS},
-        # True for every lap of a race that lost more than
-        # max_lap_removal_fraction of its laps; such laps are never clean.
+        # True for every lap of a race where more than max_lap_removal_fraction
+        # of laps carry a DISRUPTION_FLAGS flag (ADR 0002); never clean.
         "race_excluded": pa.Column(bool),
         "is_clean": pa.Column(bool),
     },
