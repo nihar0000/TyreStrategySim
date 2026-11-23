@@ -148,5 +148,70 @@ Second `/pr-review-toolkit:review-pr` items 1–4 fixed first, then 5–15:
 
 ---
 
-## Phases 2–6
+## Phase 2: Degradation model (2026-11-23, branch `feat/phase2-degradation`)
+
+Plan approved 2026-11-23 (owner decisions: curated C-number file; build on 2024, then add
+2025 + 2026).
+
+### Done ✅
+- ✅ `configs/compound_nominations.yaml`: Pirelli C-number per race from Pirelli press releases
+  (URL per entry): 2024 (24), 2025 (24), 2026 (23 announced). The loader validates
+  C1–C6, HARD < MEDIUM < SOFT, duplicate keys, and race names against the manifests.
+- ✅ Features layer (`features/stints.py`, `FeatureLapsSchema`): tyre age incl. used sets,
+  stint ids, C-number, model_ready.
+- ✅ `models/degradation.py`: joint per-race fit (γ shared, compound offsets, fixed driver
+  effects), Huber regression, form selection by grouped CV (warm-up and cliff, with sign and
+  evidence rules), compound-stratified block bootstrap, physics flags; refuses
+  unidentifiable races.
+- ✅ `models/pooling.py` (empirical Bayes by C-number, never across seasons) and
+  `models/registry.py` (joblib + sidecar, payload hash, no timestamps).
+- ✅ `eval/deg_validation.py`: anchored-stint protocol; within-race grouped CV vs constant /
+  no-fuel-correction / previous race; GBM challenger; LORO and forward chaining; calibrated
+  predictive interval (checked on synthetic data).
+- ✅ `tyresim fit --season S [--circuit X] [--skip-validation]`: artifacts under
+  `artifacts/deg/S/`, reports under `reports/deg/S/` (report.md, fits.json,
+  validation.json, curves.html).
+- ✅ Tests: synthetic recovery (γ and β within 5 %, unbiased), form selection, bootstrap,
+  pooling, registry, validation (no look-ahead, calibration), property tests, end-to-end on
+  fixtures (byte-identical re-run). Coverage: models/ 94–100 % per file.
+- ✅ Docs: ADR 0003 (model form), 0004 (fixed driver effects), 0005 (season separation,
+  C-numbers, artifact granularity); methodology §2; features table in the data dictionary.
+- ✅ QA: three qa-engineer rounds. Round 1 FAIL (2 MAJOR: bootstrap could drop a thin compound,
+  and pooling collapsed to zero spread when τ² = 0) → fixed. Round 2 PASS WITH ISSUES (1 MAJOR:
+  biased calibration metric) → fixed in 58eb2f1, along with the minors.
+- ✅ Ingested and cleaned 2025 (23/24 rounds; R01 Australia failed ingest) and 2026 (20 rounds
+  so far; R01 Australia failed ingest; Qatar and Abu Dhabi not yet raced).
+
+### In progress
+- 🔄 Final fit of 2024, 2025 and 2026 with the code at 58eb2f1. The run was stopped by the
+  system for low memory before 2024 finished. **The artifacts and reports currently on disk are
+  from an earlier 2024 run (code before 7804af1/58eb2f1) and must be regenerated before any
+  number is quoted.** Re-run: `uv run tyresim fit --season 2024` (then 2025, 2026), one season
+  at a time.
+- Then a final QA pass on 58eb2f1, then `/pr-review-toolkit:review-pr`, then check the §12
+  Phase 2 acceptance criteria against the regenerated reports.
+
+### Blocked / needs owner decision
+- ⏳ Both Australian GPs fail ingest on bad OpenF1 records:
+  - 2025: a stint for car 30 running from lap 3 to lap 1. The race was wet anyway.
+  - 2026: a pre-race "Other" race-control message logged at lap 0.
+
+  Fix options: relax the raw schema (accept race-control lap 0; drop or repair the impossible
+  stint and record it as a data-quality warning), or leave both rounds out.
+- ⏳ Should `artifacts/` and `reports/deg/` be committed or gitignored? (Phase 5 needs the
+  artifacts the app uses.)
+
+### Observations from the earlier 2024 run (to be re-checked after the re-run)
+- γ negative at every fitted race. The structured model beat constant pace and the
+  no-fuel-correction baseline on most races, and GBM was no better overall.
+- Several "softer degrades slower" flags, mostly hard vs medium at low-wear circuits.
+- Thin soft-tyre data at most races.
+
+### Decisions
+- 📝 One artifact per season × race holds all compounds (joint γ, correlated draws) (ADR 0005).
+- 📝 Warm-up only after a pit stop; cliff and warm-up must have the physical sign.
+- 📝 `deg_min_cv_gain_s` = 0.005 (the gain is averaged over all laps; warm-up touches ~4 %).
+- 📝 `write_text` writes LF on every OS; `git_sha` records `-dirty`.
+
+## Phases 3–6
 (not started)
