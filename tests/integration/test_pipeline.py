@@ -1,69 +1,119 @@
 """
-Integration test: run the full clean pipeline on committed fixture parquets.
+Integration test: clean the committed real-data fixtures end to end.
 
-Marked 'integration' — not 'network'; runs in CI using committed files.
+Fixtures (tests/fixtures/raw/2024, from OpenF1 via `tyresim ingest`):
+  r01 Bahrain 2024       dry, no Safety Car (local yellows only)
+  r02 Saudi Arabia 2024  dry, Safety Car laps 7-9 (Stroll stopped at turn 23)
+  r21 São Paulo 2024     wet (intermediates + rain), VSC, SC and a red flag
+
+Runs in CI: committed files only, no network.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
+import shutil
 
 import pandas as pd
 import pytest
+import structlog
 
-FIXTURE_DIR = Path(__file__).parent.parent / "fixtures"
+from tests.conftest import FIXTURE_DIR
+from tyresim.config import Settings
+from tyresim.data.clean import CleaningReport, RoundData, apply_cleaning_rules, clean_season
+from tyresim.data.io import clean_laps_path, read_parquet
+from tyresim.data.schemas import validate_clean_laps
+
+LOG = structlog.get_logger("test")
+pytestmark = pytest.mark.integration
 
 
-@pytest.mark.integration
-def test_clean_pipeline_on_fixtures() -> None:
-    """Apply cleaning rules to committed 2024 R1 fixture and assert schema."""
-    import structlog
+@pytest.fixture(scope="module")
+def cleaned(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> dict[int, tuple[pd.DataFrame, CleaningReport]]:
+    raw = FIXTURE_DIR / "raw" / "2024"
+    assert (raw / "manifest.json").exists(), "committed fixtures are missing"
+    data_dir = tmp_path_factory.mktemp("data")
+    shutil.copytree(FIXTURE_DIR / "raw", data_dir / "raw")
+    cfg = Settings(data_dir=data_dir)
+    result = clean_season(2024, cfg, LOG)
+    assert not result.failed
+    return {
+        r.round_num: (read_parquet(clean_laps_path(data_dir, 2024, r.round_num)), r)
+        for r in result.reports
+    }
 
-    from tyresim.config import Settings
-    from tyresim.data.clean import apply_cleaning_rules
-    from tyresim.data.io import read_parquet
-    from tyresim.data.schemas import CleanLapsSchema
 
-    laps_path = FIXTURE_DIR / "raw" / "2024" / "r01" / "laps.parquet"
-    pits_path = FIXTURE_DIR / "raw" / "2024" / "r01" / "pitstops.parquet"
-    comp_path = FIXTURE_DIR / "raw" / "2024" / "compounds.parquet"
+def _cars_flagged_on(laps: pd.DataFrame, lap: int, flag: str) -> int:
+    return int(laps.loc[laps["lap_number"] == lap, flag].sum())
 
-    if not laps_path.exists():
-        pytest.skip("Fixture files not found — run fixture generator first")
 
-    laps = read_parquet(laps_path)
-    pitstops = read_parquet(pits_path) if pits_path.exists() else pd.DataFrame()
-    compounds = read_parquet(comp_path) if comp_path.exists() else pd.DataFrame()
+def test_all_rounds_clean_without_dropping_rows(cleaned: dict) -> None:
+    raw_counts = {1: 1129, 2: 902, 21: 1137}
+    for rnd, (laps, report) in cleaned.items():
+        assert len(laps) == raw_counts[rnd] == report.total_laps
+        validate_clean_laps(laps)
 
-    cfg = Settings(data_dir=FIXTURE_DIR)
-    log = structlog.get_logger("test")
 
-    result, report = apply_cleaning_rules(laps, pitstops, compounds, cfg, log)
+class TestBahrain:
+    def test_dry_green_race_is_kept(self, cleaned: dict) -> None:
+        laps, report = cleaned[1]
+        assert not report.race_excluded
+        assert report.total_removed_pct < 0.5
+        assert laps["is_clean"].sum() > 500
 
-    # Schema: all required columns present
-    assert "is_clean" in result.columns
-    for flag in [
-        "flag_inlap",
-        "flag_outlap",
-        "flag_lap1",
-        "flag_sc_heuristic",
-        "flag_deleted",
-        "flag_traffic",
-        "flag_non_dry",
-        "flag_outlier",
-    ]:
-        assert flag in result.columns, f"Missing flag column: {flag}"
+    def test_leader_is_not_in_traffic(self, cleaned: dict) -> None:
+        # Regression: OpenF1 reports the leader's interval as 0.0. Verstappen led
+        # all race; his laps must not be flagged as traffic.
+        laps, _ = cleaned[1]
+        assert laps.loc[laps["driver_number"] == 1, "flag_traffic"].sum() < 5
 
-    # Data integrity
-    assert len(result) == len(laps), "No rows should be dropped"
-    assert result["is_clean"].sum() > 0, "At least some laps should be clean"
-    assert result["flag_lap1"].sum() >= 1, "At least one lap-1 should be flagged"
+    def test_every_pit_stop_flagged_both_ways(self, cleaned: dict) -> None:
+        laps, report = cleaned[1]
+        assert laps["flag_inlap"].sum() == 43
+        assert laps["flag_outlap"].sum() == 43
+        assert report.diagnostics["pit_record_mismatches"] == 0
 
-    # Report sanity
-    assert report.total_laps == len(laps)
-    assert 0.0 <= report.total_removed_pct <= 1.0
-    assert report.removed_counts["flag_lap1"] >= 1
+    def test_no_neutralisation(self) -> None:
+        data = RoundData.load(FIXTURE_DIR, 2024, 1)
+        laps, _ = apply_cleaning_rules(data, Settings(track_status_include_yellow=False), LOG)
+        assert not laps["flag_track_status"].any()
 
-    # Pandera validation on the result (clean laps have driver_id as str, not int)
-    # Only validate the columns that CleanLapsSchema requires
-    CleanLapsSchema.validate(result)
+    def test_dry_and_every_lap_has_a_compound(self, cleaned: dict) -> None:
+        laps, report = cleaned[1]
+        assert not laps["flag_non_dry"].any()
+        assert set(laps["compound"].dropna()) == {"SOFT", "HARD"}
+        assert report.diagnostics["deleted_messages_unmatched"] == 0
+        assert laps["flag_deleted"].sum() > 0  # track-limit deletions are real now
+
+
+class TestSaudiArabia:
+    def test_safety_car_laps_flagged_for_the_field(self) -> None:
+        data = RoundData.load(FIXTURE_DIR, 2024, 2)
+        laps, _ = apply_cleaning_rules(data, Settings(track_status_include_yellow=False), LOG)
+        for lap in (7, 8, 9):
+            assert _cars_flagged_on(laps, lap, "flag_track_status") >= 15, f"lap {lap}"
+        assert _cars_flagged_on(laps, 20, "flag_track_status") == 0
+
+    def test_dry(self, cleaned: dict) -> None:
+        laps, _ = cleaned[2]
+        assert not laps["flag_non_dry"].any()
+
+    def test_kept_despite_heavy_traffic(self, cleaned: dict) -> None:
+        # Jeddah DRS trains remove many laps, but only disruption (ADR 0002)
+        # counts towards exclusion, so the race keeps its free-air laps.
+        laps, report = cleaned[2]
+        assert report.disruption_pct < 0.5
+        assert not report.race_excluded
+        assert laps["is_clean"].sum() > 300
+
+
+class TestSaoPaulo:
+    def test_wet_race_fully_flagged_and_excluded(self, cleaned: dict) -> None:
+        laps, report = cleaned[21]
+        assert laps["flag_non_dry"].all()
+        assert report.race_excluded
+        assert not laps["is_clean"].any()
+        assert report.diagnostics["wet_compound_used"] == 1
+        assert report.diagnostics["rain_samples_during_race"] >= 3
+        assert set(laps["compound"].dropna()) == {"INTER", "WET"}

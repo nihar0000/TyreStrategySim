@@ -15,7 +15,7 @@ dependencies = [
     "scikit-learn>=1.4,<2",
     "statsmodels>=0.14,<1",
     # data validation
-    "pandera>=0.19,<1",
+    "pandera>=0.36,<1",  # pandera.pandas API used in schemas.py
     # config
     "pydantic-settings>=2.3,<3",
     "pyyaml>=6.0,<7",
@@ -29,14 +29,14 @@ dependencies = [
     "streamlit>=1.40,<2",
     # logging
     "structlog>=24.1,<26",
-    # HTTP (Jolpica F1 API, unauthenticated)
+    # HTTP (OpenF1 + Jolpica F1 APIs, unauthenticated)
     "requests>=2.31,<3",
 ]
 
 [project.optional-dependencies]
-# Requires a paid F1TV Access account (https://f1tv.formula1.com/).
-# Since October 2026 all F1 timing APIs require authentication.
-# When credentials are available: uv sync --extra fastf1
+# Not used by the default pipeline (OpenF1 + Jolpica, see docs/adr/0001).
+# FastF1 reads F1's official timing feed, which since October 2026 needs a paid
+# F1TV Access account. Install only if that becomes available: uv sync --extra fastf1
 fastf1 = ["fastf1>=3.9,<4"]
 
 [project.scripts]
@@ -115,4 +115,3 @@ markers = [
 
 [tool.coverage.run]
 source = ["src/tyresim"]
-omit = ["*/cli.py"]

@@ -2854,7 +2854,7 @@ requires-dist = [
     { name = "joblib", specifier = ">=1.4,<2" },
     { name = "numpy", specifier = ">=1.26,<3" },
     { name = "pandas", specifier = ">=2.2,<3" },
-    { name = "pandera", specifier = ">=0.19,<1" },
+    { name = "pandera", specifier = ">=0.36,<1" },
     { name = "plotly", specifier = ">=5.20,<7" },
     { name = "pyarrow", specifier = ">=15,<20" },
     { name = "pydantic-settings", specifier = ">=2.3,<3" },

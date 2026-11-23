@@ -2,14 +2,52 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import socket
+from pathlib import Path
 
 import pytest
+import structlog
 
-from tyresim.config import Settings
+from tyresim.config import CONFIG_FILE_ENV_VAR, Settings, get_settings
 
-if TYPE_CHECKING:
-    from pathlib import Path
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CONFIG = REPO_ROOT / "configs" / "default.yaml"
+FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures"
+
+
+@pytest.fixture(autouse=True)
+def _hermetic_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every test independent of the caller's shell and working directory.
+
+    - Points the config loader at the repo's configs/default.yaml by absolute
+      path, so tests pass no matter which directory pytest is run from.
+    - Removes any TYRESIM_* overrides the developer has exported.
+    - Clears the cached get_settings() so env changes don't leak between tests.
+    """
+    import os
+
+    for key in list(os.environ):
+        if key.startswith("TYRESIM_"):
+            monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv(CONFIG_FILE_ENV_VAR, str(DEFAULT_CONFIG))
+    get_settings.cache_clear()
+    # CLI tests call configure_logging(); start every test from structlog's defaults.
+    structlog.reset_defaults()
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail loudly if any test tries to open a network connection.
+
+    CI and the test suite must never call the F1 / OpenF1 / Jolpica APIs
+    (CLAUDE.md hard rule 4). HTTP-client tests mock the session instead.
+    """
+
+    def _blocked(*_args: object, **_kwargs: object) -> None:
+        msg = "Network access is disabled in tests; mock the HTTP session instead."
+        raise RuntimeError(msg)
+
+    monkeypatch.setattr(socket.socket, "connect", _blocked)
 
 
 @pytest.fixture()
