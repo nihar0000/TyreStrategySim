@@ -1,0 +1,28 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [
+    "thin_data:SOFT"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.115617,
+    "beta:MEDIUM": 0.1485,
+    "cv_mae": 0.739695,
+    "cv_mae_linear": 0.739695,
+    "gamma": -0.082811,
+    "sigma_pooled": 0.301872
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "a0aa8e646e904c05040ed8634ab12aa621302c9b897aefad440f77b40ffde976",
+  "race_name": "Chinese Grand Prix",
+  "round": 5,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    5
+  ]
+}

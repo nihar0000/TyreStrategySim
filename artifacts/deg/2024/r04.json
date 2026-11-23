@@ -1,0 +1,29 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [
+    "softer_degrades_slower:SOFT<MEDIUM"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.112577,
+    "beta:MEDIUM": 0.123927,
+    "beta:SOFT": 0.12201,
+    "cv_mae": 0.451948,
+    "cv_mae_linear": 0.451948,
+    "gamma": -0.094903,
+    "sigma_pooled": 0.355654
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "389cb70f762f40850ec7707ad87fb1ba8c07ad5d8c4aa035627aa6abc9c7916c",
+  "race_name": "Japanese Grand Prix",
+  "round": 4,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    4
+  ]
+}

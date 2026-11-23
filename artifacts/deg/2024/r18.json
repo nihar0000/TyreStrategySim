@@ -1,0 +1,30 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [
+    "negative_deg:SOFT",
+    "softer_degrades_slower:SOFT<MEDIUM"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.044907,
+    "beta:MEDIUM": 0.047105,
+    "beta:SOFT": -0.004428,
+    "cv_mae": 0.676511,
+    "cv_mae_linear": 0.713389,
+    "gamma": -0.047322,
+    "sigma_pooled": 0.385826
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "3bf91fc2bed6e43164db1aa658c7d9af60cee87308481891f5ed7bde830c5c34",
+  "race_name": "Singapore Grand Prix",
+  "round": 18,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    18
+  ]
+}

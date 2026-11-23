@@ -1,0 +1,26 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5e387d9219ac51",
+  "flags": [],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.046901,
+    "beta:MEDIUM": 0.100407,
+    "cv_mae": 0.593258,
+    "cv_mae_linear": 0.593258,
+    "gamma": -0.056954,
+    "sigma_pooled": 0.340107
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "5bd58ee215623e3e0657a9c7d8fae7eae88cba22dcdab2d6708b0458cbf5ab65",
+  "race_name": "Abu Dhabi Grand Prix",
+  "round": 24,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    24
+  ]
+}

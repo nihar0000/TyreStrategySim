@@ -1,0 +1,29 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5e387d9219ac51",
+  "flags": [
+    "softer_degrades_slower:MEDIUM<HARD",
+    "thin_data:SOFT"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.033881,
+    "beta:MEDIUM": 0.027827,
+    "cv_mae": 1.384194,
+    "cv_mae_linear": 1.384194,
+    "gamma": -0.018915,
+    "sigma_pooled": 0.924815
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "26c182250b58e44c5ce3cfef6e030696a3a94aaddff4a08825daa8d9489a2b9c",
+  "race_name": "Monaco Grand Prix",
+  "round": 8,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    8
+  ]
+}

@@ -1,0 +1,890 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "gamma_mean": -0.048864,
+  "interval_level": 0.8,
+  "races": [
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.038518,
+          "beta_hi": 0.054752,
+          "beta_lo": 0.032754,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 336,
+          "pooled_beta": 0.041379,
+          "stints": 22
+        },
+        "MEDIUM": {
+          "beta": 0.019936,
+          "beta_hi": 0.038678,
+          "beta_lo": 0.003141,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 109,
+          "pooled_beta": 0.051545,
+          "stints": 15
+        },
+        "SOFT": {
+          "beta": 0.066901,
+          "beta_hi": 0.085938,
+          "beta_lo": 0.049455,
+          "c_number": 5,
+          "form": "linear",
+          "laps": 64,
+          "pooled_beta": 0.044597,
+          "stints": 9
+        }
+      },
+      "cv_mae": 0.588489,
+      "cv_mae_linear": 0.588489,
+      "flags": [
+        {
+          "code": "softer_degrades_slower:MEDIUM<HARD",
+          "message": "MEDIUM beta = 0.020 below HARD beta = 0.039 s/lap (bootstrap P = 0.94)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.036394,
+        "hi": -0.029542,
+        "lo": -0.048476
+      },
+      "model_ready_laps": 509,
+      "multi_stint_drivers": 17,
+      "race_name": "Australian Grand Prix",
+      "round": 1,
+      "sigma_pooled": 0.332351,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.037455,
+          "beta_hi": 0.040446,
+          "beta_lo": -0.019528,
+          "c_number": 2,
+          "form": "linear",
+          "laps": 361,
+          "pooled_beta": 0.070688,
+          "stints": 19
+        },
+        "MEDIUM": {
+          "beta": 0.130355,
+          "beta_hi": 0.148682,
+          "beta_lo": 0.073976,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 85,
+          "pooled_beta": 0.076644,
+          "stints": 10
+        }
+      },
+      "cv_mae": 0.5588,
+      "cv_mae_linear": 0.5588,
+      "flags": [
+        {
+          "code": "thin_data:SOFT",
+          "message": "SOFT: only 7 clean laps from 1 stint(s) (need 30 laps, 3 stints), not fitted"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.065727,
+        "hi": -0.010012,
+        "lo": -0.070314
+      },
+      "model_ready_laps": 453,
+      "multi_stint_drivers": 11,
+      "race_name": "Chinese Grand Prix",
+      "round": 2,
+      "sigma_pooled": 0.248508,
+      "skipped": null,
+      "thin_compounds": [
+        "SOFT"
+      ]
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.059324,
+          "beta_hi": 0.070076,
+          "beta_lo": 0.014832,
+          "c_number": 1,
+          "form": "linear",
+          "laps": 242,
+          "pooled_beta": 0.059324,
+          "stints": 18
+        },
+        "MEDIUM": {
+          "beta": 0.059735,
+          "beta_hi": 0.068594,
+          "beta_lo": 0.008317,
+          "c_number": 2,
+          "form": "linear",
+          "laps": 210,
+          "pooled_beta": 0.070688,
+          "stints": 22
+        }
+      },
+      "cv_mae": 1.004099,
+      "cv_mae_linear": 1.004099,
+      "flags": [],
+      "gamma": {
+        "estimate": -0.078355,
+        "hi": -0.032976,
+        "lo": -0.08485
+      },
+      "model_ready_laps": 452,
+      "multi_stint_drivers": 17,
+      "race_name": "Japanese Grand Prix",
+      "round": 3,
+      "sigma_pooled": 0.219394,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.022201,
+          "beta_hi": 0.04698,
+          "beta_lo": 0.004972,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 320,
+          "pooled_beta": 0.034607,
+          "stints": 15
+        },
+        "MEDIUM": {
+          "beta": 0.026768,
+          "beta_hi": 0.050627,
+          "beta_lo": 0.014918,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 179,
+          "pooled_beta": 0.051545,
+          "stints": 21
+        },
+        "SOFT": {
+          "beta": -0.005143,
+          "beta_hi": 0.019619,
+          "beta_lo": -0.024161,
+          "c_number": 5,
+          "form": "linear",
+          "laps": 37,
+          "pooled_beta": 0.044597,
+          "stints": 4
+        }
+      },
+      "cv_mae": 0.684755,
+      "cv_mae_linear": 0.684755,
+      "flags": [
+        {
+          "code": "negative_deg:SOFT",
+          "message": "SOFT gets faster with age (beta = -0.005 s/lap)"
+        },
+        {
+          "code": "softer_degrades_slower:SOFT<MEDIUM",
+          "message": "SOFT beta = -0.005 below MEDIUM beta = 0.027 s/lap (bootstrap P = 0.97)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.012214,
+        "hi": 0.002908,
+        "lo": -0.038127
+      },
+      "model_ready_laps": 536,
+      "multi_stint_drivers": 18,
+      "race_name": "Miami Grand Prix",
+      "round": 4,
+      "sigma_pooled": 0.297378,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "flags": [],
+      "model_ready_laps": 0,
+      "race_name": "Canadian Grand Prix",
+      "round": 5,
+      "skipped": "race excluded by cleaning (wet or disrupted)"
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.024525,
+          "beta_hi": 0.053295,
+          "beta_lo": 0.00345,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 204,
+          "pooled_beta": 0.03792,
+          "stints": 12
+        },
+        "MEDIUM": {
+          "beta": 0.028536,
+          "beta_hi": 0.056995,
+          "beta_lo": 0.009505,
+          "c_number": 4,
+          "form": "linear + cliff@13",
+          "laps": 424,
+          "pooled_beta": 0.051545,
+          "stints": 19
+        },
+        "SOFT": {
+          "beta": 0.023496,
+          "beta_hi": 0.043339,
+          "beta_lo": -0.097851,
+          "c_number": 5,
+          "form": "linear",
+          "laps": 175,
+          "pooled_beta": 0.044597,
+          "stints": 21
+        }
+      },
+      "cv_mae": 1.644448,
+      "cv_mae_linear": 1.661801,
+      "flags": [
+        {
+          "code": "softer_degrades_slower:SOFT<MEDIUM",
+          "message": "SOFT beta = 0.023 below MEDIUM beta = 0.029 s/lap (bootstrap P = 0.70)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.024299,
+        "hi": -0.00515,
+        "lo": -0.050326
+      },
+      "model_ready_laps": 803,
+      "multi_stint_drivers": 18,
+      "race_name": "Monaco Grand Prix",
+      "round": 6,
+      "sigma_pooled": 0.48187,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.13322,
+          "beta_hi": 0.145451,
+          "beta_lo": 0.124072,
+          "c_number": 2,
+          "form": "linear",
+          "laps": 489,
+          "pooled_beta": 0.070688,
+          "stints": 36
+        },
+        "MEDIUM": {
+          "beta": 0.172897,
+          "beta_hi": 0.187344,
+          "beta_lo": 0.158595,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 156,
+          "pooled_beta": 0.157028,
+          "stints": 18
+        },
+        "SOFT": {
+          "beta": 0.076708,
+          "beta_hi": 0.247044,
+          "beta_lo": 0.062914,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 64,
+          "pooled_beta": 0.051545,
+          "stints": 13
+        }
+      },
+      "cv_mae": 0.548163,
+      "cv_mae_linear": 0.548163,
+      "flags": [
+        {
+          "code": "softer_degrades_slower:SOFT<MEDIUM",
+          "message": "SOFT beta = 0.077 below MEDIUM beta = 0.173 s/lap (bootstrap P = 0.58)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.061073,
+        "hi": -0.05737,
+        "lo": -0.064068
+      },
+      "model_ready_laps": 709,
+      "multi_stint_drivers": 20,
+      "race_name": "Barcelona Grand Prix",
+      "round": 7,
+      "sigma_pooled": 0.385725,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.074188,
+          "beta_hi": 0.08015,
+          "beta_lo": 0.070078,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 420,
+          "pooled_beta": 0.074102,
+          "stints": 24
+        },
+        "MEDIUM": {
+          "beta": 0.081139,
+          "beta_hi": 0.094759,
+          "beta_lo": 0.074465,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 304,
+          "pooled_beta": 0.051545,
+          "stints": 28
+        },
+        "SOFT": {
+          "beta": 0.061535,
+          "beta_hi": 0.092795,
+          "beta_lo": 0.03648,
+          "c_number": 5,
+          "form": "linear",
+          "laps": 81,
+          "pooled_beta": 0.044597,
+          "stints": 7
+        }
+      },
+      "cv_mae": 0.419293,
+      "cv_mae_linear": 0.419293,
+      "flags": [
+        {
+          "code": "softer_degrades_slower:SOFT<MEDIUM",
+          "message": "SOFT beta = 0.062 below MEDIUM beta = 0.081 s/lap (bootstrap P = 0.80)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.035185,
+        "hi": -0.033144,
+        "lo": -0.03835
+      },
+      "model_ready_laps": 805,
+      "multi_stint_drivers": 19,
+      "race_name": "Austrian Grand Prix",
+      "round": 8,
+      "sigma_pooled": 0.345624,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.060939,
+          "beta_hi": 0.070367,
+          "beta_lo": 0.052145,
+          "c_number": 1,
+          "form": "linear",
+          "laps": 268,
+          "pooled_beta": 0.060939,
+          "stints": 22
+        },
+        "MEDIUM": {
+          "beta": 0.04748,
+          "beta_hi": 0.056858,
+          "beta_lo": 0.038818,
+          "c_number": 2,
+          "form": "linear",
+          "laps": 298,
+          "pooled_beta": 0.070688,
+          "stints": 27
+        }
+      },
+      "cv_mae": 0.57398,
+      "cv_mae_linear": 0.57398,
+      "flags": [
+        {
+          "code": "softer_degrades_slower:MEDIUM<HARD",
+          "message": "MEDIUM beta = 0.047 below HARD beta = 0.061 s/lap (bootstrap P = 0.92)"
+        },
+        {
+          "code": "thin_data:SOFT",
+          "message": "SOFT: only 13 clean laps from 4 stint(s) (need 30 laps, 3 stints), not fitted"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.06377,
+        "hi": -0.057155,
+        "lo": -0.070834
+      },
+      "model_ready_laps": 579,
+      "multi_stint_drivers": 22,
+      "race_name": "British Grand Prix",
+      "round": 9,
+      "sigma_pooled": 0.331778,
+      "skipped": null,
+      "thin_compounds": [
+        "SOFT"
+      ]
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.051701,
+          "beta_hi": 0.081336,
+          "beta_lo": -0.011042,
+          "c_number": 2,
+          "form": "linear",
+          "laps": 310,
+          "pooled_beta": 0.070688,
+          "stints": 23
+        },
+        "MEDIUM": {
+          "beta": 0.070139,
+          "beta_hi": 0.106988,
+          "beta_lo": 0.003722,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 59,
+          "pooled_beta": 0.069412,
+          "stints": 11
+        }
+      },
+      "cv_mae": 1.258581,
+      "cv_mae_linear": 1.258581,
+      "flags": [
+        {
+          "code": "thin_data:SOFT",
+          "message": "SOFT: only 25 clean laps from 5 stint(s) (need 30 laps, 3 stints), not fitted"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.057827,
+        "hi": 0.004732,
+        "lo": -0.088293
+      },
+      "model_ready_laps": 394,
+      "multi_stint_drivers": 14,
+      "race_name": "Belgian Grand Prix",
+      "round": 10,
+      "sigma_pooled": 0.279164,
+      "skipped": null,
+      "thin_compounds": [
+        "SOFT"
+      ]
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.084156,
+          "beta_hi": 0.095916,
+          "beta_lo": 0.075389,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 450,
+          "pooled_beta": 0.083161,
+          "stints": 28
+        },
+        "MEDIUM": {
+          "beta": 0.056887,
+          "beta_hi": 0.08587,
+          "beta_lo": 0.037301,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 245,
+          "pooled_beta": 0.051545,
+          "stints": 19
+        },
+        "SOFT": {
+          "beta": 0.058891,
+          "beta_hi": 0.079601,
+          "beta_lo": 0.048569,
+          "c_number": 5,
+          "form": "linear",
+          "laps": 174,
+          "pooled_beta": 0.044597,
+          "stints": 16
+        }
+      },
+      "cv_mae": 0.605151,
+      "cv_mae_linear": 0.605151,
+      "flags": [
+        {
+          "code": "softer_degrades_slower:MEDIUM<HARD",
+          "message": "MEDIUM beta = 0.057 below HARD beta = 0.084 s/lap (bootstrap P = 0.87)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.0529,
+        "hi": -0.04871,
+        "lo": -0.056004
+      },
+      "model_ready_laps": 869,
+      "multi_stint_drivers": 20,
+      "race_name": "Hungarian Grand Prix",
+      "round": 11,
+      "sigma_pooled": 0.394911,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "flags": [],
+      "model_ready_laps": 0,
+      "race_name": "Dutch Grand Prix",
+      "round": 12,
+      "skipped": "race excluded by cleaning (wet or disrupted)"
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.026814,
+          "beta_hi": 0.041399,
+          "beta_lo": -0.075647,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 238,
+          "pooled_beta": 0.055402,
+          "stints": 14
+        },
+        "MEDIUM": {
+          "beta": 0.023721,
+          "beta_hi": 0.038432,
+          "beta_lo": -0.076113,
+          "c_number": 4,
+          "form": "warm-up + linear + cliff@28",
+          "laps": 241,
+          "pooled_beta": 0.051545,
+          "stints": 12
+        },
+        "SOFT": {
+          "beta": 0.032569,
+          "beta_hi": 0.084058,
+          "beta_lo": -0.032768,
+          "c_number": 5,
+          "form": "linear",
+          "laps": 42,
+          "pooled_beta": 0.044597,
+          "stints": 4
+        }
+      },
+      "cv_mae": 1.530584,
+      "cv_mae_linear": 1.566868,
+      "flags": [
+        {
+          "code": "softer_degrades_slower:MEDIUM<HARD",
+          "message": "MEDIUM beta = 0.024 below HARD beta = 0.027 s/lap (bootstrap P = 0.68)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.043463,
+        "hi": 0.055904,
+        "lo": -0.054249
+      },
+      "model_ready_laps": 521,
+      "multi_stint_drivers": 9,
+      "race_name": "Italian Grand Prix",
+      "round": 13,
+      "sigma_pooled": 0.234983,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.009714,
+          "beta_hi": 0.021394,
+          "beta_lo": -0.001605,
+          "c_number": 2,
+          "form": "linear + cliff@38",
+          "laps": 525,
+          "pooled_beta": 0.070688,
+          "stints": 25
+        },
+        "MEDIUM": {
+          "beta": 0.045274,
+          "beta_hi": 0.093234,
+          "beta_lo": 0.03307,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 104,
+          "pooled_beta": 0.055109,
+          "stints": 12
+        },
+        "SOFT": {
+          "beta": -0.009715,
+          "beta_hi": 0.251469,
+          "beta_lo": -0.006532,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 48,
+          "pooled_beta": 0.051545,
+          "stints": 6
+        }
+      },
+      "cv_mae": 1.25247,
+      "cv_mae_linear": 1.260023,
+      "flags": [
+        {
+          "code": "negative_deg:SOFT",
+          "message": "SOFT gets faster with age (beta = -0.010 s/lap)"
+        },
+        {
+          "code": "softer_degrades_slower:SOFT<MEDIUM",
+          "message": "SOFT beta = -0.010 below MEDIUM beta = 0.045 s/lap (bootstrap P = 0.75)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.071659,
+        "hi": -0.061388,
+        "lo": -0.084954
+      },
+      "model_ready_laps": 677,
+      "multi_stint_drivers": 17,
+      "race_name": "Spanish Grand Prix",
+      "round": 14,
+      "sigma_pooled": 0.467901,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "compounds": {
+        "MEDIUM": {
+          "beta": 0.031351,
+          "beta_hi": 0.043549,
+          "beta_lo": 0.020669,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 215,
+          "pooled_beta": 0.051545,
+          "stints": 16
+        },
+        "SOFT": {
+          "beta": 0.016772,
+          "beta_hi": 0.022594,
+          "beta_lo": 0.005246,
+          "c_number": 5,
+          "form": "linear",
+          "laps": 154,
+          "pooled_beta": 0.044597,
+          "stints": 14
+        }
+      },
+      "cv_mae": 0.677778,
+      "cv_mae_linear": 0.677778,
+      "flags": [
+        {
+          "code": "softer_degrades_slower:SOFT<MEDIUM",
+          "message": "SOFT beta = 0.017 below MEDIUM beta = 0.031 s/lap (bootstrap P = 1.00)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.067746,
+        "hi": -0.057,
+        "lo": -0.071691
+      },
+      "model_ready_laps": 369,
+      "multi_stint_drivers": 9,
+      "race_name": "Azerbaijan Grand Prix",
+      "round": 15,
+      "sigma_pooled": 0.224308,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "flags": [],
+      "model_ready_laps": 0,
+      "race_name": "Bahrain Grand Prix in Malaysia",
+      "round": 16,
+      "skipped": "race excluded by cleaning (wet or disrupted)"
+    },
+    {
+      "compounds": {
+        "MEDIUM": {
+          "beta": 0.047818,
+          "beta_hi": 0.063279,
+          "beta_lo": 0.034296,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 334,
+          "pooled_beta": 0.051545,
+          "stints": 20
+        },
+        "SOFT": {
+          "beta": 0.063494,
+          "beta_hi": 0.074756,
+          "beta_lo": 0.04935,
+          "c_number": 5,
+          "form": "linear",
+          "laps": 374,
+          "pooled_beta": 0.044597,
+          "stints": 23
+        }
+      },
+      "cv_mae": 0.649047,
+      "cv_mae_linear": 0.649047,
+      "flags": [],
+      "gamma": {
+        "estimate": -0.046863,
+        "hi": -0.042684,
+        "lo": -0.051553
+      },
+      "model_ready_laps": 708,
+      "multi_stint_drivers": 17,
+      "race_name": "Singapore Grand Prix",
+      "round": 17,
+      "sigma_pooled": 0.357756,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "compounds": {
+        "HARD": {
+          "beta": 0.054598,
+          "beta_hi": 0.064918,
+          "beta_lo": 0.042593,
+          "c_number": 2,
+          "form": "linear",
+          "laps": 330,
+          "pooled_beta": 0.070688,
+          "stints": 18
+        },
+        "MEDIUM": {
+          "beta": 0.076615,
+          "beta_hi": 0.089679,
+          "beta_lo": 0.066739,
+          "c_number": 3,
+          "form": "linear",
+          "laps": 117,
+          "pooled_beta": 0.076063,
+          "stints": 9
+        },
+        "SOFT": {
+          "beta": 0.05506,
+          "beta_hi": 0.081538,
+          "beta_lo": 0.045632,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 254,
+          "pooled_beta": 0.051545,
+          "stints": 25
+        }
+      },
+      "cv_mae": 0.541227,
+      "cv_mae_linear": 0.541227,
+      "flags": [
+        {
+          "code": "softer_degrades_slower:SOFT<MEDIUM",
+          "message": "SOFT beta = 0.055 below MEDIUM beta = 0.077 s/lap (bootstrap P = 0.90)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.062959,
+        "hi": -0.055006,
+        "lo": -0.07107
+      },
+      "model_ready_laps": 701,
+      "multi_stint_drivers": 22,
+      "race_name": "United States Grand Prix",
+      "round": 18,
+      "sigma_pooled": 0.313908,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "compounds": {
+        "MEDIUM": {
+          "beta": 0.041679,
+          "beta_hi": 0.055444,
+          "beta_lo": 0.035241,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 195,
+          "pooled_beta": 0.051545,
+          "stints": 16
+        },
+        "SOFT": {
+          "beta": 0.035428,
+          "beta_hi": 0.045615,
+          "beta_lo": 0.029778,
+          "c_number": 5,
+          "form": "linear",
+          "laps": 371,
+          "pooled_beta": 0.044597,
+          "stints": 32
+        }
+      },
+      "cv_mae": 0.475129,
+      "cv_mae_linear": 0.475129,
+      "flags": [
+        {
+          "code": "softer_degrades_slower:SOFT<MEDIUM",
+          "message": "SOFT beta = 0.035 below MEDIUM beta = 0.042 s/lap (bootstrap P = 0.78)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.023233,
+        "hi": -0.017515,
+        "lo": -0.028139
+      },
+      "model_ready_laps": 566,
+      "multi_stint_drivers": 18,
+      "race_name": "Mexico City Grand Prix",
+      "round": 19,
+      "sigma_pooled": 0.261506,
+      "skipped": null,
+      "thin_compounds": []
+    },
+    {
+      "flags": [],
+      "model_ready_laps": 0,
+      "race_name": "Brazilian Grand Prix",
+      "round": 20,
+      "skipped": "race excluded by cleaning (wet or disrupted)"
+    },
+    {
+      "compounds": {
+        "MEDIUM": {
+          "beta": -0.009507,
+          "beta_hi": 0.128954,
+          "beta_lo": -0.025796,
+          "c_number": 4,
+          "form": "linear",
+          "laps": 88,
+          "pooled_beta": 0.051545,
+          "stints": 10
+        },
+        "SOFT": {
+          "beta": -0.027762,
+          "beta_hi": 0.098695,
+          "beta_lo": -0.055539,
+          "c_number": 5,
+          "form": "linear",
+          "laps": 131,
+          "pooled_beta": 0.044597,
+          "stints": 17
+        }
+      },
+      "cv_mae": 0.542027,
+      "cv_mae_linear": 0.542027,
+      "flags": [
+        {
+          "code": "negative_deg:MEDIUM",
+          "message": "MEDIUM gets faster with age (beta = -0.010 s/lap)"
+        },
+        {
+          "code": "negative_deg:SOFT",
+          "message": "SOFT gets faster with age (beta = -0.028 s/lap)"
+        },
+        {
+          "code": "softer_degrades_slower:SOFT<MEDIUM",
+          "message": "SOFT beta = -0.028 below MEDIUM beta = -0.010 s/lap (bootstrap P = 0.93)"
+        }
+      ],
+      "gamma": {
+        "estimate": -0.027019,
+        "hi": -0.012114,
+        "lo": -0.165171
+      },
+      "model_ready_laps": 219,
+      "multi_stint_drivers": 12,
+      "race_name": "Las Vegas Grand Prix",
+      "round": 21,
+      "sigma_pooled": 0.287546,
+      "skipped": null,
+      "thin_compounds": []
+    }
+  ],
+  "season": 2026
+}

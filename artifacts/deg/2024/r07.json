@@ -1,0 +1,28 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [
+    "thin_data:SOFT"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.046019,
+    "beta:MEDIUM": 0.0675,
+    "cv_mae": 0.538702,
+    "cv_mae_linear": 0.538702,
+    "gamma": -0.038565,
+    "sigma_pooled": 0.279217
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "67e08ce7cfece52bb1a0ecff5f01cc69fa080c5fcf02cbadd7f734b7ef48a795",
+  "race_name": "Emilia Romagna Grand Prix",
+  "round": 7,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    7
+  ]
+}

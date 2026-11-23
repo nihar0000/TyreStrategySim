@@ -1,0 +1,26 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.029792,
+    "beta:MEDIUM": 0.075403,
+    "cv_mae": 1.106,
+    "cv_mae_linear": 1.106,
+    "gamma": -0.075507,
+    "sigma_pooled": 0.356702
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "c4d9cdf368f78643e3d7b40472f94dd17a437715e7807e208e7d942bb9981f86",
+  "race_name": "Azerbaijan Grand Prix",
+  "round": 17,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    17
+  ]
+}

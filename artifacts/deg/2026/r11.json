@@ -1,0 +1,29 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [
+    "softer_degrades_slower:MEDIUM<HARD"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.084156,
+    "beta:MEDIUM": 0.056887,
+    "beta:SOFT": 0.058891,
+    "cv_mae": 0.605151,
+    "cv_mae_linear": 0.605151,
+    "gamma": -0.0529,
+    "sigma_pooled": 0.394911
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "67e0712e419daf0a3e34fcbea4e922ec0038090f14b84047b288569b52ea395a",
+  "race_name": "Hungarian Grand Prix",
+  "round": 11,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    11
+  ]
+}

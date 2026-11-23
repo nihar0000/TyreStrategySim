@@ -1,0 +1,41 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [],
+  "git_sha": "db2f6296",
+  "kind": "deg_season",
+  "metrics": {
+    "gamma_mean": -0.066287
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "2261b04d471bc43c7bbc342e9209e8203f379b8452a879d436266d640f5297f1",
+  "race_name": null,
+  "round": null,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    10,
+    11,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    22,
+    23,
+    24
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5e387d9219ac51",
+  "flags": [
+    "thin_data:SOFT"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.031951,
+    "beta:MEDIUM": 0.043274,
+    "cv_mae": 0.384636,
+    "cv_mae_linear": 0.392377,
+    "gamma": -0.075189,
+    "sigma_pooled": 0.20113
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "274b34480a7b1755a8170c8e845b75a3258d97e086814d02b9cbd112cb51be99",
+  "race_name": "Japanese Grand Prix",
+  "round": 3,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    3
+  ]
+}

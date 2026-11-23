@@ -1,0 +1,30 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [
+    "negative_deg:SOFT",
+    "softer_degrades_slower:SOFT<MEDIUM"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.022201,
+    "beta:MEDIUM": 0.026768,
+    "beta:SOFT": -0.005143,
+    "cv_mae": 0.684755,
+    "cv_mae_linear": 0.684755,
+    "gamma": -0.012214,
+    "sigma_pooled": 0.297378
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "f641db1e64c63e4a4880dfdf363db4165ecf4fc9e494c90b5d2262826f694496",
+  "race_name": "Miami Grand Prix",
+  "round": 4,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    4
+  ]
+}

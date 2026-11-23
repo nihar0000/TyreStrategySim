@@ -1,0 +1,29 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [
+    "softer_degrades_slower:MEDIUM<HARD"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.052011,
+    "beta:MEDIUM": 0.048046,
+    "beta:SOFT": 0.09857,
+    "cv_mae": 1.178226,
+    "cv_mae_linear": 1.178226,
+    "gamma": -0.111022,
+    "sigma_pooled": 0.248037
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "a7912d92df6603c8037cf928bc0f007f72b311c0cb294f469547a736178fcfd2",
+  "race_name": "Saudi Arabian Grand Prix",
+  "round": 2,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    2
+  ]
+}

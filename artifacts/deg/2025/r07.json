@@ -1,0 +1,28 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5e387d9219ac51",
+  "flags": [
+    "softer_degrades_slower:MEDIUM<HARD"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.058714,
+    "beta:MEDIUM": 0.05808,
+    "cv_mae": 0.609646,
+    "cv_mae_linear": 0.609646,
+    "gamma": -0.056696,
+    "sigma_pooled": 0.283573
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "4d70ef8772cdf3948c494cb6b167fe0762385671ad06dd47bef3181ba4943402",
+  "race_name": "Emilia Romagna Grand Prix",
+  "round": 7,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    7
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5e387d9219ac51",
+  "flags": [
+    "thin_data:SOFT"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.010264,
+    "beta:MEDIUM": 0.024168,
+    "cv_mae": 0.501384,
+    "cv_mae_linear": 0.501384,
+    "gamma": -0.057025,
+    "sigma_pooled": 0.174202
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "6397664aa888355129f856a6a3df807ffd0dd76bf55f89fb2c73232a50aec516",
+  "race_name": "Italian Grand Prix",
+  "round": 16,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    16
+  ]
+}

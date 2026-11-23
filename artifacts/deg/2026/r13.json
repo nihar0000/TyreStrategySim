@@ -1,0 +1,29 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [
+    "softer_degrades_slower:MEDIUM<HARD"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.026814,
+    "beta:MEDIUM": 0.023721,
+    "beta:SOFT": 0.032569,
+    "cv_mae": 1.530584,
+    "cv_mae_linear": 1.566868,
+    "gamma": -0.043463,
+    "sigma_pooled": 0.234983
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "95bf07287fac249f1abe8eccd185047729067542e7cde1b6c808f74dce8eab19",
+  "race_name": "Italian Grand Prix",
+  "round": 13,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    13
+  ]
+}

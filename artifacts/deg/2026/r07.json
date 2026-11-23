@@ -1,0 +1,29 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [
+    "softer_degrades_slower:SOFT<MEDIUM"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.13322,
+    "beta:MEDIUM": 0.172897,
+    "beta:SOFT": 0.076708,
+    "cv_mae": 0.548163,
+    "cv_mae_linear": 0.548163,
+    "gamma": -0.061073,
+    "sigma_pooled": 0.385725
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "e03e80682ee8ed30e5c800fab34c903ad1e9baccf0b90a53c95225539c70bb9a",
+  "race_name": "Barcelona Grand Prix",
+  "round": 7,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    7
+  ]
+}

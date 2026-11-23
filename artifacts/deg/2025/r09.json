@@ -1,0 +1,26 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "eb5e387d9219ac51",
+  "flags": [],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:MEDIUM": 0.053304,
+    "beta:SOFT": 0.097769,
+    "cv_mae": 0.47804,
+    "cv_mae_linear": 0.47804,
+    "gamma": -0.054418,
+    "sigma_pooled": 0.343279
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "1220af8e5780aef5de9f25bb69314338c9b55180c45425c8230ba3818f19bc26",
+  "race_name": "Spanish Grand Prix",
+  "round": 9,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    9
+  ]
+}

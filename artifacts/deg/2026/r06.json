@@ -1,0 +1,29 @@
+{
+  "config_hash": "01a752ccd8e94ece",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [
+    "softer_degrades_slower:SOFT<MEDIUM"
+  ],
+  "git_sha": "db2f6296",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.024525,
+    "beta:MEDIUM": 0.028536,
+    "beta:SOFT": 0.023496,
+    "cv_mae": 1.644448,
+    "cv_mae_linear": 1.661801,
+    "gamma": -0.024299,
+    "sigma_pooled": 0.48187
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "2802ce3ee552e005f8bd4d34df194459d9ad28138036b52fb3a9a6b509818365",
+  "race_name": "Monaco Grand Prix",
+  "round": 6,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    6
+  ]
+}
