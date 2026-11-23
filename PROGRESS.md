@@ -97,7 +97,28 @@ swallowed, HTTP retries returned empty data, and a partial ingest overwrote othe
   (Canada, Britain, São Paulo: the wet races)
 
 ### In progress
-- 🔄 Re-run `/pr-review-toolkit:review-pr`, then merge to `main` and start Phase 2 planning
+- 🔄 Second `/pr-review-toolkit:review-pr` done (2026-11-22). Critical items 1–4 fixed (manifest
+  row counts, doc figures, real-payload ingest tests, lap-by-lap traffic tests) and QA-verified.
+  Next: decide on items 5–15 below, squash-merge to `main`, then plan Phase 2.
+
+### Open review findings (second PR review, items 5–15)
+- 5. A 404 from OpenF1 `/pit` is read as "no pit stops" and the round is marked ok
+- 6. A replaced (unreadable/old) manifest forgets earlier rounds; a later `--rounds` ingest then
+  makes `clean` delete the other rounds' clean files with exit 0
+- 7. A disk error mid-write leaves a round with mixed old/new files, still marked ok
+- 8. Missing data reads as a good outcome: no interval samples = clean air, unknown interval text
+  = no car ahead, missing weather = dry
+- 9. Data-quality diagnostics never reach CLI output; `clean` doesn't list non-ok rounds
+- 10. Fixtures 1.5 MB (spec: a few hundred KB); `r01/intervals.parquet` 538 KB > the 500 KB
+  pre-commit limit
+- 11. Type invariants: `Settings.model_copy(update=)` skips validation, `RoundStatus` rules not
+  enforced, `Manifest` accepts duplicate rounds, `CleaningReport.exclusion_threshold` unchecked
+- 12. `.env`: `TYRESIM_CONFIG_FILE` silently ignored, `TYRESIM_LOG_JSON` rejected; a developer's
+  `.env` leaks into tests
+- 13. Integration assertions: São Paulo SC/red sequence unasserted; synthetic RED test lacks
+  SESSION STARTED
+- 14. `clean_season` catches ValueError/KeyError broadly (hides programming errors, no traceback)
+- 15. Intermediate commit f5fe75b is not green on its own (fixed by squash-merging the branch)
 
 ### Known debt (deferred)
 - Docker polish for Phase 5: pin the uv image, non-editable install, `.dockerignore`, trailing
