@@ -15,7 +15,7 @@ Updated at the end of every session. Format: ✅ done | 🔄 in progress | ⏳ b
 - ✅ Dockerfile: multi-stage, non-root
 - ✅ Pre-commit: ruff + standard hooks
 - ✅ `docs/data_dictionary.md`: written from real OpenF1 data in Phase 1.5 (see below)
-- ✅ All checks green: `ruff check`, `ruff format`, `mypy src`, `pytest` (17/17)
+- ✅ All checks green at the end of Phase 0: `ruff check`, `ruff format`, `mypy src`, `pytest` (17/17)
 
 ### In progress
 - (nothing yet)
@@ -90,35 +90,43 @@ swallowed, HTTP retries returned empty data, and a partial ingest overwrote othe
 - ✅ CLI: exit codes (1 failure, 2 usage, 3 not implemented), ASCII output, `inspect` rewritten for
   OpenF1, logging crash fixed (stdlib processors with PrintLogger)
 - ✅ Tests: all passing, coverage 97 %, sockets blocked in tests, real fixtures for 3 races
-  (Bahrain dry, Saudi SC, São Paulo wet, 1.5 MB)
+  (Bahrain dry, Saudi SC, São Paulo wet; 1.2 MB after zstd)
 - ✅ Docs: ADR 0001 (OpenF1 + Jolpica), ADR 0002 (exclusion counts disruption; rain needs 3+ min),
   `docs/methodology.md` lap-cleaning section
 - ✅ Full 2024 season ingested and cleaned locally: 24/24 rounds ingested, 21 kept, 3 excluded
   (Canada, Britain, São Paulo: the wet races)
 
-### In progress
-- 🔄 Second `/pr-review-toolkit:review-pr` done (2026-11-22). Critical items 1–4 fixed (manifest
-  row counts, doc figures, real-payload ingest tests, lap-by-lap traffic tests) and QA-verified.
-  Next: decide on items 5–15 below, squash-merge to `main`, then plan Phase 2.
+### Done after the second review (2026-11-22 to 2026-11-23) ✅
+Second `/pr-review-toolkit:review-pr` items 1–4 fixed first, then 5–15:
+- ✅ 5. A 404 counts as "no rows" only with OpenF1's "No results found"; empty `/pit` with
+  pit-out laps after lap 1 fails the round (`3d1970c`)
+- ✅ 6. Unreadable/old manifest is rebuilt from every round whose files are all on disk (`3d1970c`)
+- ✅ 7. A round's six tables are staged then swapped in; disk errors keep the old files (`3d1970c`)
+- ✅ 8. Missing gap samples flag `flag_missing_data`, unknown interval text and null rainfall
+  fail the round, no weather in the race window fails clean (`3d1970c`, `00211e0`)
+- ✅ 9. CLI prints data-quality warnings per race and lists rounds not ingested (`3f99331`)
+- ✅ 10. Fixtures recompressed with zstd (data byte-identical when read, manifest hashes
+  rebuilt): 1.66 MB → 1.21 MB, largest file 360 KB (under the 500 KB hook). Three tiny tables (r02 pits/stints, r21 stints) stay snappy because zstd made them
+  a few bytes larger. Still above the
+  spec's "a few hundred KB": the three races' `/intervals` tables (~1 MB together) drive the
+  traffic rule and its lap-by-lap tests, so trimming them would weaken those tests.
+- ✅ 11. Invariants enforced in the types: `Settings.with_overrides()`, `RoundStatus`,
+  `Manifest`, `CleaningReport` (`b4e271e`)
+- ✅ 12. `TYRESIM_CONFIG_FILE` and `TYRESIM_LOG_JSON` are read from `.env` too (a real env var
+  wins); tests run in an empty temp directory, so a developer's `.env` can't leak in
+- ✅ 13. São Paulo integration test asserts the VSC (28), SC→red (30–32), restart (33–34) and
+  second SC (39–43) laps; synthetic red-flag tests include SESSION STARTED
+- ✅ 14. `clean_season` turns only data errors into failed rounds; bugs propagate (`00211e0`)
+- ✅ 15. Moot: the review branch is on `main` as individual green commits
 
-### Open review findings (second PR review, items 5–15)
-- 5. A 404 from OpenF1 `/pit` is read as "no pit stops" and the round is marked ok
-- 6. A replaced (unreadable/old) manifest forgets earlier rounds; a later `--rounds` ingest then
-  makes `clean` delete the other rounds' clean files with exit 0
-- 7. A disk error mid-write leaves a round with mixed old/new files, still marked ok
-- 8. Missing data reads as a good outcome: no interval samples = clean air, unknown interval text
-  = no car ahead, missing weather = dry
-- 9. Data-quality diagnostics never reach CLI output; `clean` doesn't list non-ok rounds
-- 10. Fixtures 1.5 MB (spec: a few hundred KB); `r01/intervals.parquet` 538 KB > the 500 KB
-  pre-commit limit
-- 11. Type invariants: `Settings.model_copy(update=)` skips validation, `RoundStatus` rules not
-  enforced, `Manifest` accepts duplicate rounds, `CleaningReport.exclusion_threshold` unchecked
-- 12. `.env`: `TYRESIM_CONFIG_FILE` silently ignored, `TYRESIM_LOG_JSON` rejected; a developer's
-  `.env` leaks into tests
-- 13. Integration assertions: São Paulo SC/red sequence unasserted; synthetic RED test lacks
-  SESSION STARTED
-- 14. `clean_season` catches ValueError/KeyError broadly (hides programming errors, no traceback)
-- 15. Intermediate commit f5fe75b is not green on its own (fixed by squash-merging the branch)
+### In progress
+- 🔄 Next: plan Phase 2 (degradation model) in plan mode, after the owner approves.
+
+### Observations
+- A lap with no lap time can't be placed in an SC/VSC window, so `flag_track_status` misses it;
+  `flag_missing_data` removes it instead (3 such laps in 2024 São Paulo, all crash laps). The
+  cleaning report attributes them to missing data, not track status.
+- `main` is 9+ commits ahead of `origin/main` (not pushed).
 
 ### Known debt (deferred)
 - Docker polish for Phase 5: pin the uv image, non-editable install, `.dockerignore`, trailing
