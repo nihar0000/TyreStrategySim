@@ -86,9 +86,20 @@ def write_parquet(df: pd.DataFrame, path: Path) -> None:
 
 
 def write_text(text: str, path: Path) -> None:
+    # Always LF line endings: the same bytes on every OS (Python on Windows
+    # would write CRLF), so manifests, reports and artifact sidecars are
+    # byte-identical wherever they are produced.
+    write_bytes(text.replace("\r\n", "\n").encode("utf-8"), path)
+
+
+def write_bytes(data: bytes, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
+    try:
+        tmp.write_bytes(data)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     _replace_atomically(tmp, path)
 
 
