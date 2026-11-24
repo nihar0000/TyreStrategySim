@@ -108,6 +108,7 @@ class RaceValidation:
     mae_constant_on_transfer: float = math.nan
     n_stints_fwd: int = 0
     folds_skipped: int = 0  # CV folds whose training laps couldn't identify the model
+    calibration_folds_skipped: int = 0  # scored folds whose bootstrap couldn't give an interval
     fits_not_converged: int = 0  # fold and calibration fits that hit huber_max_iter
     coverage_param: float = math.nan
     coverage_predictive: float = math.nan
@@ -243,7 +244,7 @@ def _transfer_shape(
     if not train:
         return out
     gamma = float(np.mean([f.gamma for f in train]))
-    pooled = pool_season(train, cfg.pooling_min_races)
+    pooled = pool_season(train, cfg.pooling_min_races, cfg.deg_interval_level)
     for compound in fit.spec.compounds:
         c = fit.c_numbers.get(compound)
         if c is None or c not in pooled:
@@ -326,19 +327,25 @@ def validate_race(
     keep = shape_columns(spec)
     for train_idx, test_idx in GroupKFold(n_splits=n_splits).split(df, groups=groups):
         train, test = df.iloc[train_idx], df.iloc[test_idx]
-        if not identifiable(spec, train, cfg):
+        fold_fits = None
+        if identifiable(spec, train, cfg):
+            try:
+                fold_fits = (fit_params(spec, train, cfg), fit_params(no_progress, train, cfg))
+            except DegFitError:
+                fold_fits = None  # the optimiser failed on this fold; skipped below
+        if fold_fits is None:
             # The training laps can't estimate some term (a compound, a cliff
-            # or warm-up with no support, too few multi-stint drivers): leave
-            # this whole fold's held-out stints unscored, and out of the
-            # calibration, rather than score them with that term zeroed.
+            # or warm-up with no support, too few multi-stint drivers), or the
+            # optimiser failed on them: leave this whole fold's held-out
+            # stints unscored, and out of the calibration, rather than score
+            # them with a term zeroed or crash the whole season's validation.
             for name in shapes:
                 shapes[name][test_idx] = np.nan
             out.folds_skipped += 1
             continue
-        fold_fit = fit_params(spec, train, cfg)
+        fold_fit, np_fit = fold_fits
         params = fold_fit.params
         shapes["structured"][test_idx] = within_stint_shape(spec, params, test)
-        np_fit = fit_params(no_progress, train, cfg)
         np_params = np_fit.params
         out.fits_not_converged += int(not fold_fit.converged) + int(not np_fit.converged)
         shapes["no_progress"][test_idx] = within_stint_shape(no_progress, np_params, test)
@@ -371,7 +378,10 @@ def validate_race(
         try:
             boot = bootstrap_params(spec, train, cfg, rng, cfg.validation_bootstrap)
         except DegFitError:
-            continue  # fold too weakly identified for an interval; counted below
+            # Too weakly identified for an interval: this fold's stints are
+            # still scored for MAE but left out of the coverage, and counted.
+            out.calibration_folds_skipped += 1
+            continue
         out.fits_not_converged += boot.not_converged
         draws = boot.draws
         draw_shapes = design_matrix(spec, test)[:, keep] @ draws[:, 1:][:, keep].T
@@ -524,6 +534,7 @@ def summarise(
     won, of = _wins(fwd_ok, lambda r: r.mae_fwd, lambda r: r.mae_constant_on_fwd)
     summary["fwd_beats_constant"], summary["compared_fwd"] = won, of
     summary["folds_skipped"] = sum(r.folds_skipped for r in results)
+    summary["calibration_folds_skipped"] = sum(r.calibration_folds_skipped for r in results)
     summary["fits_not_converged"] = sum(r.fits_not_converged for r in results)
 
     for name in MODELS:

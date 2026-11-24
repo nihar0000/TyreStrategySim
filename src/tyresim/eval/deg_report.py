@@ -228,8 +228,10 @@ def validation_markdown(v: SeasonValidation) -> list[str]:
         f"Stint-slope interval coverage (target {_num(_level(v), '.0%')}): parameter "
         f"{_num(_f(s.get('coverage_param')), '.0%')}, predictive "
         f"{_num(_f(s.get('coverage_predictive')), '.0%')} over {s.get('n_coverage')} stints. "
-        f"CV folds skipped as unidentifiable: {s.get('folds_skipped')}; fold fits that hit "
-        f"max_iter: {s.get('fits_not_converged')}.",
+        f"CV folds skipped (unidentifiable or optimiser failure): {s.get('folds_skipped')}; "
+        f"scored folds left out of the coverage (no bootstrap interval): "
+        f"{s.get('calibration_folds_skipped')}; fold and calibration fits that hit max_iter: "
+        f"{s.get('fits_not_converged')}.",
         "",
         "LORO and Fwd columns show the transferred curve's MAE with constant pace on the same "
         "stints in brackets.",

@@ -94,6 +94,9 @@ class SeasonFitResult:
     # Rounds the manifest lists that couldn't be fitted because ingest failed
     # or the race hasn't happened (round -> reason), so reports can list them.
     not_ingested: dict[int, str] = field(default_factory=dict)
+    # Rounds whose old race artifact a --circuit run removed because the
+    # refit failed, so the CLI can tell the user.
+    removed_artifacts: list[int] = field(default_factory=list)
 
     @property
     def fitted(self) -> list[DegFit]:
@@ -143,7 +146,8 @@ def fit_season(
     season artifact when nothing fits), so a race that is no longer fittable
     can't leave a stale model behind. A --circuit run rewrites one race but
     can't re-pool, so it deletes the season artifact: re-run the full season
-    before using pooled slopes. A race whose features or fit fail on a data
+    before using pooled slopes. If that race no longer fits, its old race
+    artifact is deleted too. A race whose features or fit fail on a data
     problem is skipped with the reason; the rest of the season still runs.
     """
     if circuit is not None and not circuit.strip():
@@ -257,6 +261,14 @@ def fit_season(
         save_artifact(fit, meta, race_artifact_path(cfg.artifacts_dir, season, round_num))
 
     fits = result.fitted
+    if circuit is not None:
+        # The matched race was refitted and failed: its old model is no
+        # longer valid, so it mustn't stay on disk for the simulator.
+        for outcome in result.races:
+            old = race_artifact_path(cfg.artifacts_dir, season, outcome.round)
+            if outcome.fit is None and old.exists():
+                _remove_artifact(old, log)
+                result.removed_artifacts.append(outcome.round)
     if circuit is None:
         current = {race_artifact_path(cfg.artifacts_dir, season, f.round) for f in fits}
         for stale in sorted(deg_artifact_dir(cfg.artifacts_dir, season).glob("r??.joblib")):
@@ -268,7 +280,7 @@ def fit_season(
         if season_path.exists():
             _remove_artifact(season_path, log)
     if circuit is None and fits:
-        pooled = pool_season(fits, cfg.pooling_min_races)
+        pooled = pool_season(fits, cfg.pooling_min_races, cfg.deg_interval_level)
         result.season_deg = SeasonDeg(
             season=season,
             rounds=tuple(f.round for f in fits),

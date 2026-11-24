@@ -111,12 +111,12 @@ class TestRobustSe:
     def test_a_few_extreme_draws_do_not_inflate_se(self) -> None:
         rng = np.random.default_rng(0)
         draws = np.concatenate([rng.normal(0.1, 0.01, 200), [1.0, 1.1, 0.9]])
-        assert robust_se(draws) == pytest.approx(0.01, rel=0.15)
+        assert robust_se(draws, 0.8) == pytest.approx(0.01, rel=0.15)
         assert np.std(draws) > 0.1  # what the plain SD would have reported
 
     def test_matches_sd_for_normal_draws(self) -> None:
         draws = np.random.default_rng(1).normal(0.0, 0.02, 20_000)
-        assert robust_se(draws) == pytest.approx(0.02, rel=0.03)
+        assert robust_se(draws, 0.8) == pytest.approx(0.02, rel=0.03)
 
 
 class TestDerSimonianLaird:
@@ -158,7 +158,7 @@ class TestPoolSeason:
         return fits
 
     def test_pools_by_c_number(self) -> None:
-        pooled = pool_season(self._fits(3), min_races=3)
+        pooled = pool_season(self._fits(3), min_races=3, se_level=0.8)
         assert sorted(pooled) == [2, 3, 4]
         assert pooled[4].season_mean == pytest.approx(0.12, rel=0.05)
         assert len(pooled[4].races) == 3
@@ -166,9 +166,9 @@ class TestPoolSeason:
     def test_refuses_to_mix_seasons(self) -> None:
         fits = self._fits(1) + self._fits(1, season=2026)
         with pytest.raises(ValueError, match="across seasons"):
-            pool_season(fits, min_races=2)
+            pool_season(fits, min_races=2, se_level=0.8)
 
     def test_unknown_c_number_left_out(self) -> None:
         fits = self._fits(1)
         object.__setattr__(fits[0], "c_numbers", {"HARD": None, "MEDIUM": None, "SOFT": None})
-        assert dict(pool_season(fits, min_races=2)) == {}
+        assert dict(pool_season(fits, min_races=2, se_level=0.8)) == {}

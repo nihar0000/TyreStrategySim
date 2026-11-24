@@ -128,7 +128,7 @@ def dersimonian_laird_tau2(beta: FloatArray, se2: FloatArray) -> float:
     return max(0.0, (q - (len(beta) - 1)) / denom)
 
 
-def robust_se(draws: FloatArray, level: float = 0.8) -> float:
+def robust_se(draws: FloatArray, level: float) -> float:
     """Standard error from the central interval of the draws (half-width / z).
 
     The plain standard deviation of bootstrap draws is dominated by a few
@@ -141,8 +141,13 @@ def robust_se(draws: FloatArray, level: float = 0.8) -> float:
     return float((hi - lo) / (2.0 * z))
 
 
-def pool_season(fits: Sequence[DegFit], min_races: int) -> Mapping[int, PooledCompound]:
+def pool_season(
+    fits: Sequence[DegFit], min_races: int, se_level: float
+) -> Mapping[int, PooledCompound]:
     """Pool every fitted compound with a known C-number, by C-number.
+
+    Each race's se comes from its central `se_level` bootstrap interval
+    (`deg_interval_level`), the same interval the reports show.
 
     Compounds at races missing from the nominations file have no C-number
     and are left out (they can't be matched to the right rubber).
@@ -157,7 +162,7 @@ def pool_season(fits: Sequence[DegFit], min_races: int) -> Mapping[int, PooledCo
             c = fit.c_numbers.get(compound)
             if c is None:
                 continue
-            se = robust_se(fit.draws_of(f"beta:{compound}"))
+            se = robust_se(fit.draws_of(f"beta:{compound}"), se_level)
             by_c.setdefault(c, []).append((fit.round, compound, fit.beta(compound), se))
     if not by_c:
         return MappingProxyType({})

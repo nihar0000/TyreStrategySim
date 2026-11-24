@@ -192,6 +192,37 @@ def test_one_run_stamps_one_code_version(
     assert again.exit_code == 0, again.output
 
 
+def test_failed_circuit_refit_removes_the_old_artifact(
+    fitted: str, workdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A race that no longer fits (e.g. after a stricter identifiability
+    # rule) must not leave its old model behind for the simulator.
+    import tyresim.models.season as season_mod
+    from tyresim.models.degradation import DegFitError
+
+    saudi = race_artifact_path(workdir / "artifacts", 2024, 2)
+    assert saudi.exists()
+
+    def fails(*args, **kwargs):  # type: ignore[no-untyped-def]
+        raise DegFitError("not identifiable")
+
+    monkeypatch.setattr(season_mod, "fit_race", fails)
+    try:
+        result = runner.invoke(
+            app, ["fit", "--season", "2024", "--circuit", "saudi"], env=_env(workdir)
+        )
+        assert result.exit_code == 1
+        assert "NOTE: removed the old r02 model" in result.output
+        assert not saudi.exists()
+        assert not sidecar_path(saudi).exists()
+        assert race_artifact_path(workdir / "artifacts", 2024, 1).exists()
+    finally:
+        # Restore the shared workdir even if an assert failed.
+        monkeypatch.undo()
+        again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
+    assert again.exit_code == 0, again.output
+
+
 def test_unknown_circuit_fails(fitted: str, workdir: Path) -> None:
     result = runner.invoke(
         app, ["fit", "--season", "2024", "--circuit", "monaco"], env=_env(workdir)

@@ -416,6 +416,27 @@ class TestPrReviewRegressions:
         assert fit.bootstrap_rejected > 0
         assert len(fit.draws) == 40
 
+    def test_optimiser_failure_on_a_resample_is_redrawn(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import tyresim.models.degradation as deg
+
+        real = deg.fit_params
+        calls = {"n": 0}
+
+        def fail_first(spec: DegSpec, df: pd.DataFrame, cfg: Settings) -> deg.FitOutcome:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise DegFitError("lbfgs abnormal termination")
+            return real(spec, df, cfg)
+
+        df = make_race(Truth(), seed=65)
+        monkeypatch.setattr(deg, "fit_params", fail_first)
+        boot = deg.bootstrap_params(_linear_spec(df), df, _cfg(), np.random.default_rng(0), 5)
+        assert boot.rejected == 1
+        assert len(boot.draws) == 5
+        assert np.isfinite(boot.draws).all()
+
     def test_bootstrap_gives_up_when_rarely_identifiable(self) -> None:
         import tyresim.models.degradation as deg
 

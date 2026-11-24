@@ -173,8 +173,8 @@ actual rubber, ADR 0005):
 
     β_pooled = w · β_race + (1 − w) · β_season,     w = τ² / (τ² + se²)
 
-- `se` is how uncertain this race's estimate is: the width of the central 80 % of its
-  bootstrap draws, converted to a standard error. A few extreme draws can't inflate it the way
+- `se` is how uncertain this race's estimate is: the width of the central 80 %
+  (`deg_interval_level`) of its bootstrap draws, converted to a standard error. A few extreme draws can't inflate it the way
   they inflate a plain standard deviation.
 - `τ²` is how much races genuinely differ for this rubber. It is estimated with the standard
   DerSimonian–Laird method, which compares each race's distance from the average to that race's

@@ -244,7 +244,8 @@ def fit(
     baselines. With --circuit (a round number or part of the race name) only
     that race is fitted; pooling and validation need the whole season, so
     the season report and pooled artifact are removed until the next full
-    run. (Planned, Phase 3: pit-loss and Safety Car models.)
+    run, and if that race no longer fits its old artifact is removed too.
+    (Planned, Phase 3: pit-loss and Safety Car models.)
     """
 
     from tyresim.data.io import write_text
@@ -306,6 +307,11 @@ def fit(
             typer.echo(
                 f"NOTE: removed the {season} season report ({', '.join(removed)}) and pooled "
                 f"artifact; re-run `tyresim fit --season {season}` to regenerate them."
+            )
+        for round_num in result.removed_artifacts:
+            typer.echo(
+                f"NOTE: removed the old r{round_num:02d} model: the race no longer fits, so "
+                "the simulator can't use a stale one."
             )
     if circuit is None:
         write_text(fits_json(result, cfg, validation is not None), out_dir / "fits.json")

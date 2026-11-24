@@ -14,7 +14,7 @@ import tyresim.eval.deg_validation as dv
 from tests.synthetic_race import Truth, make_race
 from tyresim.config import Settings
 from tyresim.eval.metrics import anchored_prediction, coverage, mae, ols_slope, rmse
-from tyresim.models.degradation import DegFit, fit_race
+from tyresim.models.degradation import DegFit, DegFitError, fit_race
 
 
 def _cfg() -> Settings:
@@ -118,6 +118,35 @@ class TestValidateRace:
         )
         assert res.note == "not fitted"
         assert res.n_stints == 0
+
+    def test_optimiser_failure_skips_the_fold_instead_of_crashing(
+        self, races: list[dv.RaceInput], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        real = dv.fit_params
+
+        def no_progress_fails(spec, df, cfg):  # type: ignore[no-untyped-def]
+            if not spec.progress:
+                raise DegFitError("lbfgs abnormal termination")
+            return real(spec, df, cfg)
+
+        monkeypatch.setattr(dv, "fit_params", no_progress_fails)
+        res = dv.validate_race(races[0], None, [], [], _cfg(), np.random.default_rng(0))
+        assert res.folds_skipped == _cfg().deg_cv_folds
+        assert res.n_stints == 0
+        assert "skipped folds" in res.note
+
+    def test_calibration_skip_is_counted(
+        self, races: list[dv.RaceInput], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def fails(*args, **kwargs):  # type: ignore[no-untyped-def]
+            raise DegFitError("too weakly identified")
+
+        monkeypatch.setattr(dv, "bootstrap_params", fails)
+        res = dv.validate_race(races[0], None, [], [], _cfg(), np.random.default_rng(0))
+        assert res.n_stints > 0  # still scored for MAE
+        assert res.n_coverage == 0
+        assert res.calibration_folds_skipped == _cfg().deg_cv_folds
+        assert dv.summarise([res], 1)["calibration_folds_skipped"] == _cfg().deg_cv_folds
 
     def test_no_previous_race_leaves_prev_empty(self, races: list[dv.RaceInput]) -> None:
         res = dv.validate_race(races[0], None, [], [], _cfg(), np.random.default_rng(0))
@@ -260,6 +289,20 @@ class TestSummarise:
         b = self._r(2, 0.3, 0.5, n=30, coverage_param=0.0, coverage_predictive=0.0)
         s = dv.summarise([a, b])
         assert s["coverage_param"] == pytest.approx(0.25)
+
+    def test_skip_counts_are_summed_and_reported_separately(self) -> None:
+        from tyresim.eval.deg_report import validation_markdown
+
+        a = self._r(1, 0.3, 0.5, folds_skipped=1, calibration_folds_skipped=2)
+        b = self._r(2, 0.3, 0.5, calibration_folds_skipped=3, fits_not_converged=4)
+        # A race left entirely unscored still contributes its skipped folds.
+        c = dv.RaceValidation(3, "R3", folds_skipped=5)
+        s = dv.summarise([a, b, c])
+        assert (s["folds_skipped"], s["calibration_folds_skipped"]) == (6, 5)
+        text = "\n".join(validation_markdown(dv.SeasonValidation(2024, [a, b, c], s)))
+        assert "CV folds skipped (unidentifiable or optimiser failure): 6;" in text
+        assert "left out of the coverage (no bootstrap interval): 5;" in text
+        assert "fold and calibration fits that hit max_iter: 4." in text
 
     def test_infinite_values_fail_loudly(self) -> None:
         v = dv.SeasonValidation(2024, [self._r(1, math.inf, 0.5)], {})

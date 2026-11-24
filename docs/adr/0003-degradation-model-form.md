@@ -39,8 +39,9 @@ correlated; and the ~0.3 s lap-to-lap noise (median residual σ across the 2024�
    - for warm-up, at least `warmup_min_stints` stints show early post-stop laps and as many show
      later laps.
 
-   Every training fold must also be able to identify the model; a fold that can't is skipped,
-   not scored with a term silently zeroed.
+   Every training fold must also be able to identify the model; a fold that can't, or whose
+   fit fails in the optimiser, is skipped, not scored with a term silently zeroed. Bootstrap
+   resamples follow the same rule: one that isn't identifiable or can't be fitted is redrawn.
 5. **Warm-up applies only to sets fitted at a pit stop.** First-stint tyres have done the
    formation lap and the standing-start lap 1 (which cleaning removes), so race laps 2–3 aren't
    cold-tyre laps.

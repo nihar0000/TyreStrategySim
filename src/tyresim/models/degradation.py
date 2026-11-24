@@ -477,7 +477,8 @@ def bootstrap_params(
         if i + rejected >= budget:
             msg = (
                 f"only {i} of {i + rejected} bootstrap resamples could separate fuel/track "
-                "from tyre age; too weakly identified for an honest interval"
+                "from tyre age (or be fitted at all); too weakly identified for an honest "
+                "interval"
             )
             raise DegFitError(msg)
         picked = [s[rng.integers(0, len(s), size=len(s))] for s in strata if len(s)]
@@ -485,7 +486,13 @@ def bootstrap_params(
         if not identifiable(spec, sample, cfg):
             rejected += 1
             continue
-        outcome = fit_params(spec, sample, cfg)
+        try:
+            outcome = fit_params(spec, sample, cfg)
+        except DegFitError:
+            # The optimiser failed on this resample: redraw it like an
+            # unidentifiable one (same budget), rather than lose the race.
+            rejected += 1
+            continue
         draws[i] = outcome.params
         not_converged += int(not outcome.converged)
         i += 1
