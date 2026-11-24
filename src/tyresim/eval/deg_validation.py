@@ -1,7 +1,10 @@
 """
 Held-out validation of the degradation model against naive baselines
-(PROJECT_SPEC §9). Every number here is a prediction for laps the model
-did not see.
+(PROJECT_SPEC §9). Every parameter used to score a stint is refitted
+without that stint. The curve shape (warm-up/cliff and a*) was chosen once
+on the full race, which slightly flatters the within-race scores (ADR 0003);
+the previous-race, LORO and forward-chaining comparisons are fully
+out-of-sample.
 
 Scoring uses the anchored-stint protocol (eval/metrics.py): the first few
 clean laps of a held-out stint set its level, then each model predicts the
@@ -14,13 +17,15 @@ What is compared, per race:
   no_progress   baseline (b): linear deg with no fuel/track term, so the
                 tyre slope soaks up the fuel gain (the confound ignored)
   prev_race     baseline (c): the most recent earlier race that was fitted
-                (an excluded wet race is skipped), matched
-                on the same Pirelli C-number
+                (an excluded wet race is skipped), matched on the same
+                Pirelli C-number (by label only if neither race has C-numbers)
   gbm           challenger: gradient boosting on the structured model's
                 residuals (structured + GBM vs structured alone)
-  loro / fwd    cross-race transfer: season-average slopes from the other
-                races (leave-one-race-out) or from earlier races only
-                (forward chaining: never the future to predict the past)
+  loro / fwd    cross-race transfer: linear curves from season averages
+                (mean gamma, precision-weighted C-number slope) of the other
+                races (leave-one-race-out) or of earlier races only (forward
+                chaining: never the future to predict the past); compared
+                with constant pace on the same stints
 
 Calibration: the share of held-out stints whose observed slope falls inside
 the bootstrap interval. The parameter interval only reflects uncertainty in
@@ -45,10 +50,12 @@ from tyresim.eval.metrics import anchored_prediction, coverage, mae, ols_slope, 
 from tyresim.models.degradation import (
     CompoundForm,
     DegFit,
+    DegFitError,
     DegSpec,
     bootstrap_params,
     design_matrix,
     fit_params,
+    identifiable,
     predict,
     shape_columns,
     within_stint_shape,
@@ -65,6 +72,9 @@ if TYPE_CHECKING:
 FloatArray = npt.NDArray[np.float64]
 
 MODELS = ("structured", "constant", "no_progress", "gbm")
+
+# Distinguishes validation's random stream from the fit's for the same race.
+VALIDATION_STREAM = 1
 
 
 @dataclass(frozen=True)
@@ -96,6 +106,9 @@ class RaceValidation:
     mae_fwd: float = math.nan
     mae_constant_on_fwd: float = math.nan
     mae_constant_on_transfer: float = math.nan
+    n_stints_fwd: int = 0
+    folds_skipped: int = 0  # CV folds whose training laps couldn't identify the model
+    fits_not_converged: int = 0  # fold and calibration fits that hit huber_max_iter
     coverage_param: float = math.nan
     coverage_predictive: float = math.nan
     n_coverage: int = 0
@@ -242,19 +255,23 @@ def _transfer_shape(
 
 def _score_subset(
     df: pd.DataFrame, stints: Sequence[npt.NDArray[np.intp]], shapes: dict[str, FloatArray], k: int
-) -> tuple[dict[str, _Scores], int]:
-    """Score several shapes on the stints where every one of them is defined."""
+) -> tuple[dict[str, _Scores], int, int]:
+    """Score several shapes on the stints where every one of them is defined.
+
+    Returns (scores, stints scored, laps scored).
+    """
     scores = {name: _Scores() for name in shapes}
     y = df["lap_time_s"].to_numpy(dtype=np.float64)
     x = df["laps_in_stint"].to_numpy(dtype=np.float64)
-    used = 0
+    used = laps = 0
     for rows in stints:
         if any(np.isnan(s[rows]).any() for s in shapes.values()):
             continue
         used += 1
+        laps += len(rows) - k
         for name, s in shapes.items():
             scores[name].add(y[rows], s[rows], x[rows], k)
-    return scores, used
+    return scores, used, laps
 
 
 # ---------------------------------------------------------------------------
@@ -309,15 +326,21 @@ def validate_race(
     keep = shape_columns(spec)
     for train_idx, test_idx in GroupKFold(n_splits=n_splits).split(df, groups=groups):
         train, test = df.iloc[train_idx], df.iloc[test_idx]
-        if set(train["compound"]) != set(spec.compounds):
-            # A compound with no training stints would get an all-zero column
-            # and a meaningless slope; leave its held-out stints unscored.
+        if not identifiable(spec, train, cfg):
+            # The training laps can't estimate some term (a compound, a cliff
+            # or warm-up with no support, too few multi-stint drivers): leave
+            # this whole fold's held-out stints unscored, and out of the
+            # calibration, rather than score them with that term zeroed.
             for name in shapes:
                 shapes[name][test_idx] = np.nan
+            out.folds_skipped += 1
             continue
-        params = fit_params(spec, train, cfg).params
+        fold_fit = fit_params(spec, train, cfg)
+        params = fold_fit.params
         shapes["structured"][test_idx] = within_stint_shape(spec, params, test)
-        np_params = fit_params(no_progress, train, cfg).params
+        np_fit = fit_params(no_progress, train, cfg)
+        np_params = np_fit.params
+        out.fits_not_converged += int(not fold_fit.converged) + int(not np_fit.converged)
         shapes["no_progress"][test_idx] = within_stint_shape(no_progress, np_params, test)
 
         gbm = HistGradientBoostingRegressor(
@@ -334,8 +357,8 @@ def validate_race(
         # the training fold, with a degrees-of-freedom correction. The
         # observed stint slope is an ordinary least-squares slope over raw
         # laps (outlier laps included), so its sampling spread follows the
-        # plain variance. A robust (MAD) sigma understates it and made a
-        # perfectly specified model under-cover (QA probe: 58 % vs 80 %).
+        # plain variance; a robust (MAD) sigma understates it. Checked by
+        # test_predictive_interval_is_calibrated_when_the_model_is_right.
         dof = max(len(train_idx) - len(params), 1)
         centred = train_resid - train_resid.mean()
         lap_sigma = math.sqrt(float(centred @ centred) / dof)
@@ -345,7 +368,12 @@ def validate_race(
 
         # Calibration of the stint-slope interval, from a bootstrap on the
         # training fold only (the held-out stints never inform it).
-        draws, _ = bootstrap_params(spec, train, cfg, rng, cfg.validation_bootstrap)
+        try:
+            boot = bootstrap_params(spec, train, cfg, rng, cfg.validation_bootstrap)
+        except DegFitError:
+            continue  # fold too weakly identified for an interval; counted below
+        out.fits_not_converged += boot.not_converged
+        draws = boot.draws
         draw_shapes = design_matrix(spec, test)[:, keep] @ draws[:, 1:][:, keep].T
         local = {int(r): i for i, r in enumerate(test_idx)}
         for rows in stints:
@@ -371,9 +399,11 @@ def validate_race(
             lower_q.append(centre - z_tail * spread)
             upper_q.append(centre + z_tail * spread)
 
-    scores, used = _score_subset(df, stints, shapes, k)
+    scores, used, used_laps = _score_subset(df, stints, shapes, k)
     out.n_stints = used
-    out.n_laps = int(sum(len(r) - k for r in stints))
+    out.n_laps = used_laps
+    if used == 0:
+        out.note = f"all {len(stints)} scorable stints were in skipped folds"
     out.mae = {name: s.mae for name, s in scores.items()}
     out.slope_error = {name: s.slope_error for name, s in scores.items()}
     out.rmse_structured = scores["structured"].rmse
@@ -384,7 +414,7 @@ def validate_race(
     out.n_coverage = int(actual.size)
 
     if prev is not None:
-        prev_scores, n_prev = _score_subset(
+        prev_scores, n_prev, _ = _score_subset(
             df,
             stints,
             {"prev": _prev_race_shape(prev, fit, df), "structured": shapes["structured"]},
@@ -394,7 +424,7 @@ def validate_race(
         out.mae_prev = prev_scores["prev"].mae
         out.mae_structured_on_prev = prev_scores["structured"].mae
 
-    transfer, n_transfer = _score_subset(
+    transfer, n_transfer, _ = _score_subset(
         df,
         stints,
         {
@@ -407,12 +437,13 @@ def validate_race(
     out.mae_loro = transfer["loro"].mae
     out.mae_constant_on_transfer = transfer["constant"].mae
     if fwd_train:
-        fwd, _ = _score_subset(
+        fwd, n_fwd, _ = _score_subset(
             df,
             stints,
             {"fwd": _transfer_shape(fwd_train, fit, df, cfg), "constant": shapes["constant"]},
             k,
         )
+        out.n_stints_fwd = n_fwd
         out.mae_fwd = fwd["fwd"].mae
         out.mae_constant_on_fwd = fwd["constant"].mae
     return out
@@ -427,10 +458,13 @@ def validate_season(
     season: int,
     races: Sequence[RaceInput],
     cfg: Settings,
-    rng: np.random.Generator,
     progress: Callable[[RaceValidation], None] | None = None,
 ) -> SeasonValidation:
-    """Validate every race of a season, in round order."""
+    """Validate every race of a season, in round order.
+
+    Each race gets its own random stream, seeded from (seed, season, round),
+    so its calibration numbers don't depend on which races ran before it.
+    """
     ordered = sorted(races, key=lambda r: r.round)
     fitted = [r.fit for r in ordered if r.fit is not None]
     results: list[RaceValidation] = []
@@ -438,12 +472,14 @@ def validate_season(
         earlier = [f for f in fitted if f.round < race.round]
         others = [f for f in fitted if f.round != race.round]
         prev = earlier[-1] if earlier else None
+        rng = np.random.default_rng([cfg.random_seed, season, race.round, VALIDATION_STREAM])
         result = validate_race(race, prev, others, earlier, cfg, rng)
         results.append(result)
         if progress is not None:
             progress(result)
     summary = summarise(results, cfg.validation_min_compare_stints)
     summary["interval_level"] = cfg.deg_interval_level
+    summary["min_compare_stints"] = cfg.validation_min_compare_stints
     return SeasonValidation(season, results, summary)
 
 
@@ -462,8 +498,8 @@ def summarise(
 ) -> dict[str, float | int]:
     """Headline numbers: in how many races the model beats each baseline.
 
-    A previous-race comparison only counts when at least min_compare_stints
-    stints could be matched (a win on two stints says little).
+    A race only counts in a comparison when at least min_compare_stints
+    stints were scored for it (a win or loss on two stints says little).
     """
     scored = [r for r in results if r.n_stints > 0]
     summary: dict[str, float | int] = {"races_scored": len(scored)}
@@ -471,19 +507,24 @@ def summarise(
     def m(name: str) -> Callable[[RaceValidation], float]:
         return lambda r: r.mae.get(name, math.nan)
 
+    within = [r for r in scored if r.n_stints >= min_compare_stints]
     for name in ("constant", "no_progress"):
-        won, of = _wins(scored, m("structured"), m(name))
+        won, of = _wins(within, m("structured"), m(name))
         summary[f"beats_{name}"] = won
         summary[f"compared_{name}"] = of
     prev_ok = [r for r in scored if r.n_stints_prev >= min_compare_stints]
     won, of = _wins(prev_ok, lambda r: r.mae_structured_on_prev, lambda r: r.mae_prev)
     summary["beats_prev_race"], summary["compared_prev_race"] = won, of
-    won, of = _wins(scored, m("gbm"), m("structured"))
+    won, of = _wins(within, m("gbm"), m("structured"))
     summary["gbm_beats_structured"], summary["compared_gbm"] = won, of
-    won, of = _wins(scored, lambda r: r.mae_loro, lambda r: r.mae_constant_on_transfer)
+    loro_ok = [r for r in scored if r.n_stints_transfer >= min_compare_stints]
+    won, of = _wins(loro_ok, lambda r: r.mae_loro, lambda r: r.mae_constant_on_transfer)
     summary["loro_beats_constant"], summary["compared_loro"] = won, of
-    won, of = _wins(scored, lambda r: r.mae_fwd, lambda r: r.mae_constant_on_fwd)
+    fwd_ok = [r for r in scored if r.n_stints_fwd >= min_compare_stints]
+    won, of = _wins(fwd_ok, lambda r: r.mae_fwd, lambda r: r.mae_constant_on_fwd)
     summary["fwd_beats_constant"], summary["compared_fwd"] = won, of
+    summary["folds_skipped"] = sum(r.folds_skipped for r in results)
+    summary["fits_not_converged"] = sum(r.fits_not_converged for r in results)
 
     for name in MODELS:
         vals = [r.mae[name] for r in scored if not math.isnan(r.mae.get(name, math.nan))]
@@ -497,9 +538,15 @@ def summarise(
 
 
 def _finite(obj: object) -> object:
-    """Replace NaN/inf with None so the JSON is standard and diff-able."""
+    """Replace NaN (comparison not possible) with None so the JSON is standard.
+
+    inf is never a legitimate score, so it fails loudly instead.
+    """
     if isinstance(obj, float):
-        return None if not math.isfinite(obj) else round(obj, 6)
+        if math.isinf(obj):
+            msg = "infinite value in validation results"
+            raise ValueError(msg)
+        return None if math.isnan(obj) else round(obj, 6)
     if isinstance(obj, dict):
         return {k: _finite(v) for k, v in obj.items()}
     if isinstance(obj, list | tuple):

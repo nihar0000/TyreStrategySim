@@ -28,8 +28,11 @@ def tyre_effect(fit: DegFit, df: pd.DataFrame) -> np.ndarray:
     """Each lap with everything but the tyre removed.
 
     lap time minus (intercept + driver + compound offset + gamma * race lap),
-    i.e. the measured degradation f(age) plus noise. This is what the fitted
-    curve should pass through, which makes the plot an honest check of the fit.
+    i.e. the measured degradation f(age) plus noise. The fitted curve (drawn
+    for a new set fitted at a pit stop) should pass through these points,
+    which makes the plot an honest check of the fit. Exception: at warm-up
+    ages, laps of the starting set or of used sets carry no warm-up penalty,
+    so for compounds with a warm-up form they sit below the curve's step.
     """
     names = fit.spec.param_names
     tyre_terms = [

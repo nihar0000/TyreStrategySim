@@ -192,15 +192,18 @@ class TestSeason:
             return dv.RaceValidation(race.round, race.race_name)
 
         monkeypatch.setattr(dv, "validate_race", spy)
-        dv.validate_season(2024, list(reversed(races)), _cfg(), np.random.default_rng(0))
+        # Round 2 not fitted (e.g. a wet race): race 3 must fall back to round 1.
+        season = [races[0], replace(races[1], fit=None), races[2]]
+        dv.validate_season(2024, list(reversed(season)), _cfg())
         assert [c[0] for c in calls] == [1, 2, 3]  # round order regardless of input order
-        for rnd, fwd, prev, loro in calls:
-            assert all(r < rnd for r in fwd)
-            assert prev is None or prev < rnd
-            assert rnd not in loro
+        # Exact training sets, not just "nothing from the future" (which an
+        # empty list would also satisfy).
+        assert calls[0] == (1, [], None, [3])
+        assert calls[1] == (2, [1], 1, [1, 3])
+        assert calls[2] == (3, [1], 1, [1])
 
     def test_json_is_standard_and_summary_counts(self, races: list[dv.RaceInput]) -> None:
-        v = dv.validate_season(2024, races[:2], _cfg(), np.random.default_rng(0))
+        v = dv.validate_season(2024, races[:2], _cfg())
         text = v.to_json()
         assert "NaN" not in text
         data = json.loads(text)
@@ -215,7 +218,50 @@ class TestSeason:
             2024,
             races[:1],
             _cfg(),
-            np.random.default_rng(0),
             progress=lambda r: seen.append(r.round),
         )
         assert seen == [1]
+
+
+class TestSummarise:
+    def _r(
+        self, rnd: int, structured: float, constant: float, n: int = 10, **kw: object
+    ) -> dv.RaceValidation:
+        r = dv.RaceValidation(rnd, f"R{rnd}", n_stints=n, n_coverage=n)
+        r.mae = {
+            "structured": structured,
+            "constant": constant,
+            "no_progress": constant,
+            "gbm": structured + 0.01,
+        }
+        for key, value in kw.items():
+            setattr(r, key, value)
+        return r
+
+    def test_counts_wins_ties_and_skips_nan(self) -> None:
+        races = [
+            self._r(1, 0.3, 0.5),  # win
+            self._r(2, 0.5, 0.5),  # tie: not a win
+            self._r(3, 0.6, 0.5),  # loss
+            self._r(4, math.nan, 0.5),  # not comparable
+        ]
+        s = dv.summarise(races, min_compare_stints=1)
+        assert (s["beats_constant"], s["compared_constant"]) == (1, 3)
+
+    def test_races_with_few_stints_dont_count(self) -> None:
+        races = [self._r(1, 0.3, 0.5, n=2), self._r(2, 0.3, 0.5, n=10)]
+        s = dv.summarise(races, min_compare_stints=5)
+        assert s["compared_constant"] == 1
+        prev = [self._r(1, 0.3, 0.5, n_stints_prev=2, mae_prev=0.9, mae_structured_on_prev=0.3)]
+        assert dv.summarise(prev, min_compare_stints=5)["compared_prev_race"] == 0
+
+    def test_coverage_is_weighted_by_stints(self) -> None:
+        a = self._r(1, 0.3, 0.5, n=10, coverage_param=1.0, coverage_predictive=1.0)
+        b = self._r(2, 0.3, 0.5, n=30, coverage_param=0.0, coverage_predictive=0.0)
+        s = dv.summarise([a, b])
+        assert s["coverage_param"] == pytest.approx(0.25)
+
+    def test_infinite_values_fail_loudly(self) -> None:
+        v = dv.SeasonValidation(2024, [self._r(1, math.inf, 0.5)], {})
+        with pytest.raises(ValueError, match="infinite"):
+            v.to_json()

@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pandera.errors
 
 from tyresim.data.ingest import IngestError, Manifest
 from tyresim.data.io import (
@@ -32,7 +33,7 @@ from tyresim.data.io import (
     write_parquet,
 )
 from tyresim.data.nominations import load_nominations
-from tyresim.features.stints import build_features, model_frame
+from tyresim.features.stints import FeatureError, build_features, model_frame
 from tyresim.logging import git_sha
 from tyresim.models.degradation import (
     DRY_ORDER,
@@ -65,7 +66,9 @@ class SeasonFitError(RuntimeError):
 
 @dataclass(frozen=True)
 class SeasonDeg:
-    """Season-level degradation summary (the shrinkage targets)."""
+    """Season-level degradation summary: pooled slopes per C-number (the
+    shrinkage targets) and, for reference, the mean race-progress slope
+    (gamma is not pooled)."""
 
     season: int
     rounds: tuple[int, ...]
@@ -88,6 +91,9 @@ class SeasonFitResult:
     season: int
     races: list[RaceOutcome] = field(default_factory=list)
     season_deg: SeasonDeg | None = None
+    # Rounds the manifest lists that couldn't be fitted because ingest failed
+    # or the race hasn't happened (round -> reason), so reports can list them.
+    not_ingested: dict[int, str] = field(default_factory=dict)
 
     @property
     def fitted(self) -> list[DegFit]:
@@ -133,8 +139,12 @@ def fit_season(
     Raises SeasonFitError if there is no clean data or raw manifest, or if
     `circuit` is empty or doesn't match exactly one race. NominationsError
     propagates if the nominations file is broken or disagrees with the data.
-    A full-season run deletes artifacts of rounds it didn't fit, so a race
-    that is no longer fittable can't leave a stale model behind.
+    A full-season run deletes artifacts of rounds it didn't fit (and the
+    season artifact when nothing fits), so a race that is no longer fittable
+    can't leave a stale model behind. A --circuit run rewrites one race but
+    can't re-pool, so it deletes the season artifact: re-run the full season
+    before using pooled slopes. A race whose features or fit fail on a data
+    problem is skipped with the reason; the rest of the season still runs.
     """
     if circuit is not None and not circuit.strip():
         msg = "--circuit can't be empty"
@@ -167,6 +177,9 @@ def fit_season(
             raise SeasonFitError(msg)
 
     result = SeasonFitResult(season)
+    result.not_ingested = {
+        r.round: f"{r.status}: {r.reason}" for r in manifest.rounds if r.status != "ok"
+    }
     for path in clean_files:
         round_num = int(path.parent.name[1:])
         clean = read_parquet(clean_laps_path(cfg.data_dir, season, round_num))
@@ -174,7 +187,13 @@ def fit_season(
         if circuit is not None and not matches_circuit(race_name, round_num, circuit):
             continue
         stints = read_parquet(raw_table_path(cfg.data_dir, season, round_num, "stints"))
-        features = build_features(clean, stints, nominations)
+        try:
+            features = build_features(clean, stints, nominations)
+        except (FeatureError, pandera.errors.SchemaErrors) as exc:
+            reason = f"features failed: {type(exc).__name__}: {str(exc)[:200]}"
+            result.races.append(RaceOutcome(round_num, race_name, clean.iloc[0:0], skipped=reason))
+            log.error("race_features_failed", season=season, round=round_num, reason=reason)
+            continue
         write_parquet(features, features_laps_path(cfg.data_dir, season, round_num))
         frame = model_frame(features)
         outcome = RaceOutcome(round_num, race_name, frame)
@@ -182,6 +201,7 @@ def fit_season(
 
         if bool(clean["race_excluded"].any()):
             outcome.skipped = "race excluded by cleaning (wet or disrupted)"
+            log.info("race_excluded", season=season, round=round_num)
             continue
         nomination = nominations.for_race(season, round_num, race_name)
         c_numbers: Mapping[str, int | None] = {
@@ -209,34 +229,44 @@ def fit_season(
                 *outcome.flags,
                 PhysicsFlag("c_number_unknown", "race missing from compound nominations"),
             )
-        for flag in outcome.flags:
-            log.warning("physics_flag", season=season, round=round_num, code=flag.code)
-        save_artifact(
-            fit,
-            _meta(
-                KIND_RACE,
-                cfg,
-                season,
-                (round_num,),
-                manifest.content_hash,
-                nominations_hash,
-                code_version,
-                round_num=round_num,
-                race_name=race_name,
-                fit=fit,
-                flags=outcome.flags,
-            ),
-            race_artifact_path(cfg.artifacts_dir, season, round_num),
+        meta = _meta(
+            KIND_RACE,
+            cfg,
+            season,
+            (round_num,),
+            manifest.content_hash,
+            nominations_hash,
+            code_version,
+            round_num=round_num,
+            race_name=race_name,
+            fit=fit,
+            flags=outcome.flags,
         )
+        outcome.flags = (
+            *outcome.flags,
+            *(
+                PhysicsFlag(code, "metric is NaN/inf; left out of the sidecar")
+                for code in meta.flags
+                if code.startswith("non_finite_metric:")
+            ),
+        )
+        for flag in outcome.flags:
+            log.warning(
+                "physics_flag", season=season, round=round_num, code=flag.code, message=flag.message
+            )
+        save_artifact(fit, meta, race_artifact_path(cfg.artifacts_dir, season, round_num))
 
     fits = result.fitted
     if circuit is None:
         current = {race_artifact_path(cfg.artifacts_dir, season, f.round) for f in fits}
         for stale in sorted(deg_artifact_dir(cfg.artifacts_dir, season).glob("r??.joblib")):
             if stale not in current:
-                log.warning("removing_stale_artifact", path=str(stale))
-                stale.unlink()
-                sidecar_path(stale).unlink(missing_ok=True)
+                _remove_artifact(stale, log)
+    if circuit is not None or not fits:
+        # The season artifact pools every race; it no longer matches.
+        season_path = season_artifact_path(cfg.artifacts_dir, season)
+        if season_path.exists():
+            _remove_artifact(season_path, log)
     if circuit is None and fits:
         pooled = pool_season(fits, cfg.pooling_min_races)
         result.season_deg = SeasonDeg(
@@ -260,6 +290,12 @@ def fit_season(
             season_artifact_path(cfg.artifacts_dir, season),
         )
     return result
+
+
+def _remove_artifact(path: Path, log: structlog.BoundLogger) -> None:
+    log.warning("removing_stale_artifact", path=str(path))
+    path.unlink()
+    sidecar_path(path).unlink(missing_ok=True)
 
 
 def _meta(
@@ -301,5 +337,10 @@ def _meta(
         config_hash=cfg.config_hash(),
         seed=cfg.random_seed,
         metrics={k: round(v, 6) for k, v in values.items() if math.isfinite(v)},
-        flags=tuple(f.code for f in flags),
+        # A non-finite metric can't go into JSON; it is recorded as a flag so
+        # the sidecar shows the problem instead of just lacking the key.
+        flags=(
+            *(f.code for f in flags),
+            *(f"non_finite_metric:{k}" for k, v in values.items() if not math.isfinite(v)),
+        ),
     )

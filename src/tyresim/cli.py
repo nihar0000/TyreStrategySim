@@ -241,11 +241,11 @@ def fit(
     Builds features from the clean layer, fits every race that cleaning
     kept, bootstraps uncertainty, pools slopes by C-number, flags physically
     odd results, then scores the model on held-out stints against naive
-    baselines. With --circuit only that race is fitted (no pooling or
-    validation, which need the whole season). Pit-loss and Safety Car models
-    join this command in Phase 3.
+    baselines. With --circuit (a round number or part of the race name) only
+    that race is fitted; pooling and validation need the whole season, so
+    the season report and pooled artifact are removed until the next full
+    run. (Planned, Phase 3: pit-loss and Safety Car models.)
     """
-    import numpy as np
 
     from tyresim.data.io import write_text
     from tyresim.data.nominations import NominationsError
@@ -286,16 +286,29 @@ def fit(
                 )
 
         inputs = [RaceInput(r.round, r.race_name, r.frame, r.fit) for r in result.races]
-        validation = validate_season(
-            season, inputs, cfg, np.random.default_rng([cfg.random_seed, season]), show
-        )
+        validation = validate_season(season, inputs, cfg, show)
         write_text(validation.to_json(), out_dir / "validation.json")
     elif circuit is None:
         # Validation skipped: don't leave an older run's scores next to new fits.
         (out_dir / "validation.json").unlink(missing_ok=True)
 
+    if circuit is not None:
+        # One race was refitted but the season report, validation and pooling
+        # describe the last full run: remove them rather than leave a mismatch.
+        removed = [
+            name
+            for name in ("report.md", "fits.json", "validation.json", "curves.html")
+            if (out_dir / name).exists()
+        ]
+        for name in removed:
+            (out_dir / name).unlink()
+        if removed:
+            typer.echo(
+                f"NOTE: removed the {season} season report ({', '.join(removed)}) and pooled "
+                f"artifact; re-run `tyresim fit --season {season}` to regenerate them."
+            )
     if circuit is None:
-        write_text(fits_json(result, cfg), out_dir / "fits.json")
+        write_text(fits_json(result, cfg, validation is not None), out_dir / "fits.json")
         write_text(report_markdown(result, cfg, validation), out_dir / "report.md")
         figures = [
             deg_curve_figure(r.fit, r.frame, cfg.deg_interval_level) for r in result.races if r.fit

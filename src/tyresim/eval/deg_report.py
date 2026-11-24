@@ -97,8 +97,10 @@ def _clean_json(obj: object) -> object:
     return obj
 
 
-def fits_json(result: SeasonFitResult, cfg: Settings) -> str:
+def fits_json(result: SeasonFitResult, cfg: Settings, validation_run: bool = True) -> str:
     payload = {
+        "validation_run": validation_run,
+        "not_ingested": {str(k): v for k, v in sorted(result.not_ingested.items())},
         "season": result.season,
         "config_hash": cfg.config_hash(),
         "interval_level": cfg.deg_interval_level,
@@ -175,8 +177,21 @@ def report_markdown(
                 f"| C{c} | {len(p.races)} | {p.season_mean:.3f} | {_num(p.tau2, '.5f')} | "
                 f"{'yes' if p.pooled else f'no (< {cfg.pooling_min_races} races)'} |"
             )
+    if result.not_ingested:
+        lines += ["", "## Rounds not in the data", ""]
+        lines += [
+            f"- R{rnd}: {_ascii(reason)}" for rnd, reason in sorted(result.not_ingested.items())
+        ]
     if validation is not None:
         lines += ["", *validation_markdown(validation)]
+    else:
+        lines += [
+            "",
+            "## Held-out validation",
+            "",
+            "NOT RUN for this report (`--skip-validation`, or no race was fitted). The "
+            "baseline comparison required by spec section 9 is missing.",
+        ]
     return "\n".join(lines) + "\n"
 
 
@@ -188,7 +203,12 @@ def validation_markdown(v: SeasonValidation) -> list[str]:
         "Anchored-stint protocol: the first laps of each held-out stint set its level, every "
         "model predicts the rest. MAE in seconds per lap; lower is better.",
         "",
-        "Headline (races where the structured model has the lower held-out MAE):",
+        f"Headline comparisons (a race counts only with at least "
+        f"{s.get('min_compare_stints')} scored stints):",
+        "",
+        "Within each race (stints held out, model refitted on the race's other stints; the "
+        "curve shape was chosen on the full race, ADR 0003). Races where the structured "
+        "model has the lower held-out MAE:",
         "",
         f"- vs constant pace: {s.get('beats_constant')} of {s.get('compared_constant')}",
         f"- vs linear deg without fuel/track correction: {s.get('beats_no_progress')} of "
@@ -197,17 +217,26 @@ def validation_markdown(v: SeasonValidation) -> list[str]:
         f"of {s.get('compared_prev_race')}",
         f"- GBM on residuals beat the structured model in {s.get('gbm_beats_structured')} of "
         f"{s.get('compared_gbm')} races",
-        f"- Cross-race transfer (season-average slopes, leave-one-race-out) beat constant pace "
-        f"in {s.get('loro_beats_constant')} of {s.get('compared_loro')} races; forward "
-        f"chaining (earlier races only) in {s.get('fwd_beats_constant')} of "
+        "",
+        "Across races (spec section 9: slopes learned from other races, applied to this one). "
+        "Races where the transferred curve beats constant pace on the same stints:",
+        "",
+        f"- leave-one-race-out: {s.get('loro_beats_constant')} of {s.get('compared_loro')}",
+        f"- forward chaining (earlier races only): {s.get('fwd_beats_constant')} of "
         f"{s.get('compared_fwd')}",
-        f"- Stint-slope interval coverage (target {_num(_level(v), '.0%')}): parameter "
+        "",
+        f"Stint-slope interval coverage (target {_num(_level(v), '.0%')}): parameter "
         f"{_num(_f(s.get('coverage_param')), '.0%')}, predictive "
-        f"{_num(_f(s.get('coverage_predictive')), '.0%')} over {s.get('n_coverage')} stints",
+        f"{_num(_f(s.get('coverage_predictive')), '.0%')} over {s.get('n_coverage')} stints. "
+        f"CV folds skipped as unidentifiable: {s.get('folds_skipped')}; fold fits that hit "
+        f"max_iter: {s.get('fits_not_converged')}.",
+        "",
+        "LORO and Fwd columns show the transferred curve's MAE with constant pace on the same "
+        "stints in brackets.",
         "",
         "| Rd | Race | Stints | Structured | Constant | No fuel corr. | GBM | Prev race (vs ours) "
-        "| LORO | Fwd chain | Slope err |",
-        "|---:|---|---:|---:|---:|---:|---:|---|---:|---:|---:|",
+        "| LORO (const) | Fwd chain (const) | Slope err |",
+        "|---:|---|---:|---:|---:|---:|---:|---|---|---|---:|",
     ]
     for r in v.races:
         if r.n_stints == 0:
@@ -223,7 +252,8 @@ def validation_markdown(v: SeasonValidation) -> list[str]:
         lines.append(
             f"| {r.round} | {_ascii(r.race_name)} | {r.n_stints} | {_num(r.mae['structured'])} | "
             f"{_num(r.mae['constant'])} | {_num(r.mae['no_progress'])} | {_num(r.mae['gbm'])} | "
-            f"{prev} | {_num(r.mae_loro)} | {_num(r.mae_fwd)} | "
+            f"{prev} | {_num(r.mae_loro)} ({_num(r.mae_constant_on_transfer)}) | "
+            f"{_num(r.mae_fwd)} ({_num(r.mae_constant_on_fwd)}) | "
             f"{_num(r.slope_error.get('structured'), '.4f')} |"
         )
     return lines

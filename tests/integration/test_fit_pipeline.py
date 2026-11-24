@@ -17,7 +17,7 @@ from tests.conftest import FIXTURE_DIR, REPO_ROOT
 from tyresim.cli import app
 from tyresim.models.degradation import DegFit
 from tyresim.models.registry import load_artifact, sidecar_path
-from tyresim.models.season import race_artifact_path
+from tyresim.models.season import SeasonDeg, race_artifact_path
 
 pytestmark = pytest.mark.integration
 runner = CliRunner()
@@ -72,7 +72,11 @@ def test_artifacts_load_with_provenance(fitted: str, workdir: Path) -> None:
     assert meta.training_rounds == (1,)
     assert len(meta.data_hash) == 16
     assert len(meta.nominations_hash) == 16
-    assert (workdir / "artifacts" / "deg" / "2024" / "season_pooled.joblib").exists()
+    season_deg, season_meta = load_artifact(
+        workdir / "artifacts" / "deg" / "2024" / "season_pooled.joblib", "deg_season", SeasonDeg
+    )
+    assert season_deg.rounds == (1, 2)
+    assert season_meta.training_rounds == (1, 2)
 
 
 def test_features_written(fitted: str, workdir: Path) -> None:
@@ -119,6 +123,16 @@ def test_single_circuit(fitted: str, workdir: Path) -> None:
     assert result.exit_code == 0, result.output
     assert "Fitted 1 race(s)" in result.output
     assert "Bahrain" not in result.output
+    # The refitted race is byte-identical to the full-season run (per-race
+    # seeds), but the season report and pooled artifact no longer match the
+    # set of race files, so they are removed and the user is told.
+    out = workdir / "reports" / "deg" / "2024"
+    assert "NOTE: removed the 2024 season report" in result.output
+    assert not (out / "report.md").exists()
+    assert not (workdir / "artifacts" / "deg" / "2024" / "season_pooled.joblib").exists()
+    assert race_artifact_path(workdir / "artifacts", 2024, 1).exists()
+    again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
+    assert again.exit_code == 0, again.output
 
 
 @pytest.mark.parametrize("query", ["grand prix", "a"])
@@ -147,6 +161,10 @@ def test_stale_artifact_removed_and_skip_validation_clears_old_scores(
     assert not stale.exists()
     assert not sidecar_path(stale).exists()
     assert not (workdir / "reports" / "deg" / "2024" / "validation.json").exists()
+    report = (workdir / "reports" / "deg" / "2024" / "report.md").read_text(encoding="utf-8")
+    assert "NOT RUN" in report
+    fits = json.loads((workdir / "reports" / "deg" / "2024" / "fits.json").read_text("utf-8"))
+    assert fits["validation_run"] is False
     # Restore the full run for any test that runs after this one.
     again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
     assert again.exit_code == 0, again.output
