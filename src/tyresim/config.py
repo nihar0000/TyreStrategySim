@@ -254,12 +254,15 @@ class Settings(BaseSettings):
     pit_window_tolerance_s: float = Field(default=1.0, gt=0)
     optimise_table_rows: int = Field(default=10, ge=1)
     finisher_min_lap_fraction: float = Field(default=0.9, gt=0, le=1)
+    stint_boundary_snap_laps: int = Field(default=2, ge=0)
 
     # ── Pit loss ────────────────────────────────────────────────────────────
     pit_loss_min_s: float = Field(default=10.0, gt=0)
     pit_loss_max_s: float = Field(default=40.0, gt=0)
-    pit_min_green_stops: int = Field(default=8, ge=2)
+    pit_min_green_stops: int = Field(default=5, ge=2)
+    sc_pit_loss_from_data: bool = False
     pit_neutral_min_stops: int = Field(default=5, ge=1)
+    pit_field_ref_min_cars: int = Field(default=3, ge=1)
     slow_stop_threshold_s: float = Field(default=3.0, gt=0)
     pit_tail_min_slow_stops: int = Field(default=5, ge=1)
     p_slow_stop: float = Field(default=0.05, ge=0, le=1)

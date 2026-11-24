@@ -209,6 +209,12 @@ optimise_table_rows: 10
 # least this share of the race distance: lapped finishers count, early
 # retirements (whose plan was cut short) don't.
 finisher_min_lap_fraction: 0.9
+# OpenF1's stint table sometimes puts a stint boundary a lap early or late
+# (2024 Australia, 2026 Australia: the new stint "starts" on the in-lap),
+# while the laps feed's out-lap marker is right. A real strategy's pit lap
+# is moved to the out-lap marker's in-lap when one is within this many laps
+# of the stint boundary. 0 trusts the stint table as is.
+stint_boundary_snap_laps: 2
 
 # ── Pit loss (PROJECT_SPEC §7.2) ──────────────────────────────────────────────
 # Pit-lane time loss is typically ~18–30 s depending on the circuit.
@@ -217,11 +223,19 @@ pit_loss_min_s: 10.0
 pit_loss_max_s: 40.0
 # A race needs at least this many measurable green-flag stops (tyre change,
 # no Safety Car, driver and both compounds in the race's degradation model)
-# for its own pit-loss distribution; with fewer it isn't optimised.
-pit_min_green_stops: 8
+# for its own pit-loss distribution; with fewer it isn't optimised. With 5
+# stops the median's standard error is ~0.56 sigma (~0.6-0.8 s); the
+# simulator samples that uncertainty, so a thin race gets a wider spread.
+# Real cases below 5: races where nearly everyone pitted under a Safety Car
+# or red flag (2026 Monza, Baku, Las Vegas).
+pit_min_green_stops: 5
 # Stops under SC (or VSC) across a season needed to estimate that kind's
 # pit-loss multiplier from data; with fewer the fallback below is used.
 pit_neutral_min_stops: 5
+# A stop under SC/VSC is measured against the cars that stayed out on the
+# same two laps (their median lap). Fewer than this many such cars and the
+# reference is too thin; the stop is left out (and counted).
+pit_field_ref_min_cars: 3
 # Slow-stop tail: a green stop more than this many seconds slower than its
 # race's median counts as slow (a wheel-gun problem, an unsafe-release hold,
 # a served time penalty). The season's slow-stop share and mean excess
@@ -237,11 +251,19 @@ slow_stop_extra_s_mean: 4.0
 
 # ── Safety Car / VSC (PROJECT_SPEC §7.3) ──────────────────────────────────────
 # Under SC/VSC a stop is cheaper because the whole field slows. Fallback
-# multipliers on the green pit loss, used only when the season has fewer
-# than pit_neutral_min_stops stops of that kind (the source is recorded).
+# multipliers on the green pit loss, used when the season has fewer than
+# pit_neutral_min_stops stops of that kind (the source is recorded).
 # Rough public figures: a 22 s stop costs ~9 s under SC, ~13 s under VSC.
 sc_pit_loss_multiplier: 0.4
 vsc_pit_loss_multiplier: 0.6
+# Estimate the SC multiplier from lap times? Off by default: under a Safety
+# Car the field bunches behind it and a car that pitted catches the train on
+# the following laps, which summed lap times can't follow reliably (2024-2026
+# per-stop ratios spread over an interquartile range of 0.8-1.8, season
+# medians 0.32-0.92). Measuring it properly needs gap-to-leader data, the
+# spec's v2 "gap effect". The measured value is still shown in the report.
+# VSC stops (every car keeps its gap) are measured from data.
+sc_pit_loss_from_data: false
 # Venue Safety Car risk is shrunk towards the season rate (ADR 0008):
 # relative risk = (s + observed) / (s + expected), with s = this value.
 # A venue keeps the season rate until its history holds a couple of

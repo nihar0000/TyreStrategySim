@@ -39,6 +39,22 @@ so sessions are matched within `session_date_tolerance_days` (default 1).
 (43, 19 and 35 stops). In every case the `/pit` lap is the in-lap: lap + 1 is always an OpenF1
 `is_pit_out_lap`, and the `/pit` lap equals the stint's `lap_end`.
 
+**But not at every race** (checked 2026-11-24 over all 68 races). The laps feed's
+`is_pit_out_lap` is consistently right; the other two sources are not:
+- the stint table puts the boundary a lap early at some races: the new stint "starts" on the in-lap
+  (2024 Australia, 2024 Monaco, 2026 Australia, 2026 Canada, ...: 11 races with < 80 % of `/pit` laps
+  followed by a stint starting on the next lap), and is ~6 laps off at 2025 Miami;
+- one set appears as several 1-lap stints when cars are sent through the pit lane under a Safety
+  Car (2024 Qatar, 2025 Canada); `/pit` then also lists those drive-throughs;
+- `/pit` can miss real stops (2026 Australia).
+
+So the strategy models (`features/race_facts.py`) anchor stops on the out-lap marker: stints that
+continue the same set are merged, and a stint boundary moves to the out-lap marker's in-lap when one
+is within `stint_boundary_snap_laps` (2) laps; otherwise it is kept but marked unconfirmed (and not
+used to measure pit loss). `/pit` is used only for its pit-lane time. The degradation features
+(`laps_in_stint`, `tyre_age`) still come straight from the stint table, so at those races ages after
+a stop can be one lap off (a known Phase 2 limitation, see PROGRESS.md).
+
 **Rate limits.** OpenF1 publishes no limit for free historical access. With 2 s between requests,
 18 large responses downloaded with no HTTP 429, so `openf1_request_delay_s` defaults to 2.0.
 

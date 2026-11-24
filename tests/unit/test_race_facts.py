@@ -24,6 +24,7 @@ from tyresim.features.race_facts import (
     real_strategies,
     sc_events,
     stint_caps,
+    tyre_stops,
 )
 
 LOG = structlog.get_logger("test")
@@ -37,9 +38,15 @@ def _stints(rows: list[tuple[int, int, str | None, int, int, int | None]]) -> pd
     return df.astype({"tyre_age_at_start": "Int64"})
 
 
-def _laps(last_lap: dict[int, int]) -> pd.DataFrame:
+def _laps(last_lap: dict[int, int], out_laps: dict[int, list[int]] | None = None) -> pd.DataFrame:
+    """Every lap of every driver, with OpenF1-style pit out-lap markers."""
+    out_laps = out_laps or {}
     return pd.DataFrame(
-        [{"driver_number": d, "lap_number": n} for d, last in last_lap.items() for n in (1, last)]
+        [
+            {"driver_number": d, "lap_number": n, "is_pit_out_lap": n in out_laps.get(d, [])}
+            for d, last in last_lap.items()
+            for n in range(1, last + 1)
+        ]
     )
 
 
@@ -79,6 +86,89 @@ class TestRealStrategies:
         stints = _stints([(1, 1, "HARD", 1, 45, 0), (2, 1, "HARD", 1, 44, 0)])
         out = real_strategies(_laps({1: 45, 2: 44}), stints, n_laps=50, finisher_fraction=0.9)
         assert {s.driver_number: s.finisher for s in out} == {1: True, 2: False}
+
+    def test_boundary_snaps_to_the_out_lap_marker(self) -> None:
+        # 2024 Australia: the stint table starts the new stint on the in-lap
+        # (lap 5) while the out-lap marker is on lap 6.
+        stints = _stints([(3, 1, "SOFT", 1, 4, 0), (3, 2, "HARD", 5, 57, 0)])
+        laps = _laps({3: 57}, {3: [6]})
+        (s,) = real_strategies(laps, stints, n_laps=57, finisher_fraction=0.9, snap_laps=2)
+        assert s.pit_laps == (5,)
+        assert s.confirmed == (True,)
+        assert (s.stints[0].lap_end, s.stints[1].lap_start) == (5, 6)
+
+    def test_boundary_far_from_any_marker_is_unconfirmed(self) -> None:
+        # 2025 Miami: the stint table is ~6 laps off; nothing is moved that far.
+        stints = _stints([(1, 1, "MEDIUM", 1, 32, 0), (1, 2, "HARD", 33, 57, 0)])
+        laps = _laps({1: 57}, {1: [27]})
+        (s,) = real_strategies(laps, stints, n_laps=57, finisher_fraction=0.9, snap_laps=2)
+        assert s.pit_laps == (32,)
+        assert s.confirmed == (False,)
+
+    def test_snap_zero_trusts_the_stint_table(self) -> None:
+        stints = _stints([(3, 1, "SOFT", 1, 4, 0), (3, 2, "HARD", 5, 57, 0)])
+        laps = _laps({3: 57}, {3: [6]})
+        (s,) = real_strategies(laps, stints, n_laps=57, finisher_fraction=0.9, snap_laps=0)
+        assert s.pit_laps == (4,)
+        assert s.confirmed == (False,)
+
+    def test_one_set_split_into_one_lap_stints_is_merged(self) -> None:
+        # 2025 Canada / 2024 Qatar: cars sent through the pit lane under the
+        # Safety Car became 1-lap stints on the same set (age carried on).
+        stints = _stints(
+            [
+                (1, 1, "MEDIUM", 1, 35, 0),
+                (1, 2, "HARD", 36, 36, 0),
+                (1, 3, "HARD", 37, 37, 1),
+                (1, 4, "HARD", 38, 57, 2),
+            ]
+        )
+        laps = _laps({1: 57}, {1: [36, 37, 38]})
+        (s,) = real_strategies(laps, stints, n_laps=57, finisher_fraction=0.9, snap_laps=2)
+        assert s.compounds == ("MEDIUM", "HARD")
+        assert s.pit_laps == (35,)
+        assert s.confirmed == (True,)
+        assert s.stints[1] == RealStint("HARD", 36, 57, 0)
+
+    def test_a_fresh_set_of_the_same_compound_is_a_real_stop(self) -> None:
+        stints = _stints([(1, 1, "HARD", 1, 30, 0), (1, 2, "HARD", 31, 57, 0)])
+        laps = _laps({1: 57}, {1: [31]})
+        (s,) = real_strategies(laps, stints, n_laps=57, finisher_fraction=0.9, snap_laps=2)
+        assert s.compounds == ("HARD", "HARD")
+        assert s.pit_laps == (30,)
+
+
+class TestTyreStops:
+    def test_one_stop_per_stint_boundary(self) -> None:
+        strategies = (
+            RealStrategy(
+                1,
+                (
+                    RealStint("SOFT", 1, 12, 2),
+                    RealStint("HARD", 13, 33, 0),
+                    RealStint("HARD", 34, 57, 0),
+                ),
+                57,
+                True,
+                (True, False),
+            ),
+            RealStrategy(2, (RealStint("HARD", 1, 57, 0),), 57, True),
+        )
+        stops = tyre_stops(strategies)
+        assert [
+            (s.driver_number, s.in_lap, s.old_index, s.new_index, s.confirmed) for s in stops
+        ] == [
+            (1, 12, 1, 2, True),
+            (1, 33, 2, 3, False),
+        ]
+        assert stops[0].old.compound == "SOFT" and stops[0].new.compound == "HARD"
+
+    def test_missing_confirmations_mean_unconfirmed(self) -> None:
+        legacy = RealStrategy(
+            1, (RealStint("SOFT", 1, 12, 0), RealStint("HARD", 13, 57, 0)), 57, True
+        )
+        (stop,) = tyre_stops((legacy,))
+        assert not stop.confirmed
 
 
 class TestBaseline:

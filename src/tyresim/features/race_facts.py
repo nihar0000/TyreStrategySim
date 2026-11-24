@@ -18,13 +18,23 @@ laps and the raw stints and race-control tables only (no fitted model):
 Why a separate artifact: the Streamlit app and the backtest must never read
 the data layer, so everything the simulator needs about a race is saved
 next to the fitted models.
+
+Where a pit stop happened: OpenF1's three sources disagree at some races.
+The laps feed's out-lap marker (`is_pit_out_lap`) is consistently right;
+the stint table can put a boundary a lap early (2024 and 2026 Australia),
+splits one set into 1-lap "stints" when cars are sent through the pit lane
+(2025 Canada, finishing under the Safety Car), and /pit can miss stops
+(2026 Australia). So stops are anchored on the out-lap marker and confirmed
+as a tyre change from the stint table read safely away from the stop
+(tyre_stops), and real strategies snap stint boundaries to the out-lap
+marker and merge "stints" that just continue the same set.
 """
 
 from __future__ import annotations
 
 import math
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -77,6 +87,10 @@ class RealStrategy:
     stints: tuple[RealStint, ...]
     laps_completed: int
     finisher: bool
+    # Per stop (parallel to pit_laps): did an out-lap marker confirm the lap?
+    # False means the stint table's boundary had no out-lap marker nearby, so
+    # the lap may be wrong (2025 Miami's stint table is ~6 laps off).
+    confirmed: tuple[bool, ...] = ()
 
     @property
     def compounds(self) -> tuple[str | None, ...]:
@@ -151,42 +165,132 @@ def _int_or(value: object, default: int) -> int:
     return default if value is None or pd.isna(value) else int(value)  # type: ignore[call-overload]
 
 
-def real_strategies(
-    laps: pd.DataFrame, stints: pd.DataFrame, n_laps: int, finisher_fraction: float
-) -> tuple[RealStrategy, ...]:
-    """Every driver's stints in order. Zero-lap stints (tyres changed before
-    a lap was completed, e.g. under a lap-1 red flag) are skipped."""
-    completed = laps.groupby("driver_number")["lap_number"].max()
-    out: list[RealStrategy] = []
-    for driver, rows in stints.sort_values(["driver_number", "stint"]).groupby("driver_number"):
-        runs = tuple(
-            RealStint(
-                compound=c if isinstance(c, str) else None,
-                lap_start=int(a),
-                lap_end=int(b),
-                tyre_age_at_start=_int_or(age, 0),
-            )
-            for c, a, b, age in zip(
-                rows["compound"],
-                rows["lap_start"],
-                rows["lap_end"],
-                rows["tyre_age_at_start"],
-                strict=True,
-            )
-            if int(b) >= int(a)
+def _driver_stints(rows: pd.DataFrame) -> list[RealStint]:
+    """A driver's stints in order, zero-lap stints (tyres changed before a
+    lap was completed, e.g. under a lap-1 red flag) skipped."""
+    rows = rows.sort_values("stint")
+    return [
+        RealStint(
+            compound=c if isinstance(c, str) else None,
+            lap_start=int(a),
+            lap_end=int(b),
+            tyre_age_at_start=_int_or(age, 0),
         )
-        if not runs:
+        for c, a, b, age in zip(
+            rows["compound"],
+            rows["lap_start"],
+            rows["lap_end"],
+            rows["tyre_age_at_start"],
+            strict=True,
+        )
+        if int(b) >= int(a)
+    ]
+
+
+def _continues(prev: RealStint, nxt: RealStint) -> bool:
+    """Is `nxt` the same set as `prev` (same compound, age carried on)?
+
+    A one-lap tolerance on the age covers stint boundaries that are a lap off.
+    """
+    return (
+        prev.compound is not None
+        and prev.compound == nxt.compound
+        and nxt.tyre_age_at_start >= prev.tyre_life - 1
+    )
+
+
+def out_laps(laps: pd.DataFrame) -> dict[int, list[int]]:
+    """Per driver: laps OpenF1 marks as pit out-laps, from lap 2 (a lap-1
+    "out-lap" is a pit-lane start, not a stop)."""
+    marked = laps[laps["is_pit_out_lap"].astype(bool) & (laps["lap_number"] >= 2)]
+    return {
+        int(str(d)): sorted(int(n) for n in rows["lap_number"])
+        for d, rows in marked.groupby("driver_number")
+    }
+
+
+def real_strategies(
+    laps: pd.DataFrame,
+    stints: pd.DataFrame,
+    n_laps: int,
+    finisher_fraction: float,
+    snap_laps: int = 0,
+) -> tuple[RealStrategy, ...]:
+    """Every driver's real tyre strategy.
+
+    Stints that only continue the same set are merged (2025 Canada: cars
+    sent through the pit lane under the Safety Car became 1-lap stints).
+    Each remaining boundary moves to the in-lap of the nearest out-lap
+    marker within `snap_laps` laps, because the stint table can put it a
+    lap early (see the module docstring).
+    """
+    completed = laps.groupby("driver_number")["lap_number"].max()
+    outs = out_laps(laps)
+    result: list[RealStrategy] = []
+    for driver_raw, rows in stints.groupby("driver_number"):
+        driver = int(str(driver_raw))
+        merged: list[RealStint] = []
+        for stint in _driver_stints(rows):
+            if merged and _continues(merged[-1], stint):
+                prev = merged[-1]
+                merged[-1] = RealStint(
+                    prev.compound, prev.lap_start, stint.lap_end, prev.tyre_age_at_start
+                )
+            else:
+                merged.append(stint)
+        if not merged:
             continue
-        done = int(completed.get(driver, runs[-1].lap_end))
-        out.append(
+        in_laps = [m - 1 for m in outs.get(driver, [])]
+        confirmed: list[bool] = []
+        for i in range(len(merged) - 1):
+            boundary = merged[i].lap_end
+            near = [n for n in in_laps if abs(n - boundary) <= snap_laps]
+            new = min(near, key=lambda n: (abs(n - boundary), n)) if near else None
+            if new is not None and merged[i].lap_start <= new < merged[i + 1].lap_end:
+                merged[i] = replace(merged[i], lap_end=new)
+                merged[i + 1] = replace(merged[i + 1], lap_start=new + 1)
+                confirmed.append(True)
+            else:
+                confirmed.append(False)
+        done = int(completed.get(driver, merged[-1].lap_end))
+        result.append(
             RealStrategy(
-                driver_number=int(str(driver)),
-                stints=runs,
+                driver_number=driver,
+                stints=tuple(merged),
                 laps_completed=done,
                 finisher=done >= finisher_fraction * n_laps,
+                confirmed=tuple(confirmed),
             )
         )
-    return tuple(out)
+    return tuple(result)
+
+
+@dataclass(frozen=True)
+class TyreStop:
+    """A pit stop with a tyre change: in-lap, and the sets before and after."""
+
+    driver_number: int
+    in_lap: int
+    old: RealStint
+    old_index: int  # 1 = the starting set
+    new: RealStint
+    confirmed: bool  # an out-lap marker sits right after the in-lap
+
+    @property
+    def new_index(self) -> int:
+        return self.old_index + 1
+
+
+def tyre_stops(strategies: tuple[RealStrategy, ...]) -> list[TyreStop]:
+    """Every tyre-change stop of a race: the stint boundaries of the real
+    strategies (same set carried on already merged, laps already snapped to
+    the out-lap marker)."""
+    stops: list[TyreStop] = []
+    for s in strategies:
+        flags = s.confirmed or (False,) * (len(s.stints) - 1)
+        for i, (old, new) in enumerate(zip(s.stints, s.stints[1:], strict=False)):
+            stops.append(TyreStop(s.driver_number, old.lap_end, old, i + 1, new, flags[i]))
+    return stops
 
 
 def _round_half_up(x: float) -> int:
@@ -322,7 +426,9 @@ def build_race_facts(
     race_name = str(clean["race_name"].iloc[0])
     n_laps = int(clean["lap_number"].max())
 
-    strategies = real_strategies(clean, stints, n_laps, cfg.finisher_min_lap_fraction)
+    strategies = real_strategies(
+        clean, stints, n_laps, cfg.finisher_min_lap_fraction, cfg.stint_boundary_snap_laps
+    )
     caps, quantiles = stint_caps(strategies, cfg)
     periods = neutralisations(
         clean, race_control, restart_link_laps=cfg.track_status_restart_link_laps
