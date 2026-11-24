@@ -1,10 +1,11 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5e387d9219ac51",
   "flags": [
-    "thin_data:HARD"
+    "thin_data:HARD",
+    "sigma_fallback"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:MEDIUM": 0.053758,
@@ -16,7 +17,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "ca675dc4e54fe41f4683f9dbaf77d15706eff6f6937b37a187f40ad046084c2f",
+  "payload_sha256": "1900ee37fbead3e2f9376396b9bf206979d4861ece5cff56b41dd95b7c7b2b6c",
   "race_name": "S\u00e3o Paulo Grand Prix",
   "round": 21,
   "schema_version": 1,

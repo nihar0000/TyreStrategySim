@@ -1,10 +1,11 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5f42f3f072c5f9",
   "flags": [
-    "thin_data:SOFT"
+    "thin_data:SOFT",
+    "sigma_fallback"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.046655,
@@ -16,7 +17,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "9937258e004be6a82c82080830ebc68e07b08cc24b33a331ce83d563b57e92cb",
+  "payload_sha256": "4af9fd588b0f52e5f7e71e75876ccd4e7f4e4ff0fa4fa5b46e3bb172f248b976",
   "race_name": "Abu Dhabi Grand Prix",
   "round": 24,
   "schema_version": 1,

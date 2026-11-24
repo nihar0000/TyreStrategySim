@@ -1,11 +1,12 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5f42f3f072c5f9",
   "flags": [
     "softer_degrades_slower:MEDIUM<HARD",
-    "thin_data:SOFT"
+    "thin_data:SOFT",
+    "sigma_fallback"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.040099,
@@ -17,7 +18,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "a29add3caeaead410e4942b342fb326b6c8310cad3d45cbb8a9a23990c33286f",
+  "payload_sha256": "40a5bf8eac1d69a47097317536fb01f038abbf8883ac26a447d0c086a7dbe5de",
   "race_name": "Miami Grand Prix",
   "round": 6,
   "schema_version": 1,

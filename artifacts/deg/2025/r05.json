@@ -1,8 +1,8 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5e387d9219ac51",
   "flags": [],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.018648,
@@ -14,7 +14,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "684ff516e45a28c8ee008c0dfa127ba0f4d92969984dc50a5ad18c4965e4e2d4",
+  "payload_sha256": "da032dd1de935c25a2c7eec3daea2ca8ef212d19cb61189b3b83389e904ddd76",
   "race_name": "Saudi Arabian Grand Prix",
   "round": 5,
   "schema_version": 1,

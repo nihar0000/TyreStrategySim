@@ -1,15 +1,15 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "aa6ea68ef1c1a93b",
   "flags": [],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_season",
   "metrics": {
     "gamma_mean": -0.048864
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "2b6281df61ed81b1da6c9baff44192dc3203a584f3c7014692d441512ddedf52",
+  "payload_sha256": "16b0b376f8332921f965611caeb20fcf1237920d153cb8fce0a4b6358194c01d",
   "race_name": null,
   "round": null,
   "schema_version": 1,

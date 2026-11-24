@@ -1,11 +1,12 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5f42f3f072c5f9",
   "flags": [
     "softer_degrades_slower:MEDIUM<HARD",
-    "thin_data:SOFT"
+    "thin_data:SOFT",
+    "sigma_fallback"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.021277,
@@ -17,7 +18,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "dcd2fb084c56c0c25e0bde67ce752d8c66b20749c6df35c406c5ec5b1fd4ac5a",
+  "payload_sha256": "352f776c979874191fc76b4ae210ebfbcf2ec590c2bd8dd7230b45952c19a074",
   "race_name": "Qatar Grand Prix",
   "round": 23,
   "schema_version": 1,

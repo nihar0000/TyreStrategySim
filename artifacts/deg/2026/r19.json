@@ -1,10 +1,11 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "aa6ea68ef1c1a93b",
   "flags": [
-    "softer_degrades_slower:SOFT<MEDIUM"
+    "softer_degrades_slower:SOFT<MEDIUM",
+    "sigma_fallback"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:MEDIUM": 0.041679,
@@ -16,7 +17,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "6dac09b735c7ba966d5e6e9a866a21c2b3ec848957c183e1cf813aa800a7f707",
+  "payload_sha256": "0124137a7c9fb911a9920f9bb3db7f99d63a5489f5f62f40da4fb485ede5430a",
   "race_name": "Mexico City Grand Prix",
   "round": 19,
   "schema_version": 1,

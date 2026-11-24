@@ -1,7 +1,10 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "gamma_mean": -0.054933,
   "interval_level": 0.8,
+  "not_ingested": {
+    "1": "failed: stints failed schema validation (10 cases): ['compound:stint_bounds', 'compound_raw:stint_bounds', 'driver_number:stint_bounds', 'lap_end:stint_bounds', 'lap_end_imputed:stint_bounds']"
+  },
   "races": [
     {
       "compounds": {
@@ -12,7 +15,7 @@
           "c_number": 2,
           "form": "linear",
           "laps": 571,
-          "pooled_beta": 0.035372,
+          "pooled_beta": 0.03538,
           "stints": 23
         },
         "MEDIUM": {
@@ -22,13 +25,22 @@
           "c_number": 3,
           "form": "linear",
           "laps": 121,
-          "pooled_beta": 0.059146,
+          "pooled_beta": 0.058752,
           "stints": 16
         }
       },
       "cv_mae": 0.586515,
       "cv_mae_linear": 0.586515,
-      "flags": [],
+      "flags": [
+        {
+          "code": "bootstrap_off_centre:beta:MEDIUM",
+          "message": "beta:MEDIUM = +0.059 lies outside its own 80 % bootstrap interval [+0.060, +0.104]: weakly identified"
+        },
+        {
+          "code": "sigma_fallback",
+          "message": "2 driver(s) with < 10 laps use the race-wide sigma"
+        }
+      ],
       "gamma": {
         "estimate": -0.076431,
         "hi": -0.069275,
@@ -51,7 +63,7 @@
           "c_number": 1,
           "form": "linear + cliff@27",
           "laps": 351,
-          "pooled_beta": 0.03487,
+          "pooled_beta": 0.032162,
           "stints": 18
         },
         "MEDIUM": {
@@ -61,7 +73,7 @@
           "c_number": 2,
           "form": "linear",
           "laps": 236,
-          "pooled_beta": 0.047872,
+          "pooled_beta": 0.044109,
           "stints": 18
         }
       },
@@ -71,6 +83,10 @@
         {
           "code": "thin_data:SOFT",
           "message": "SOFT: only 22 clean laps from 3 stint(s) (need 30 laps, 3 stints), not fitted"
+        },
+        {
+          "code": "sigma_fallback",
+          "message": "3 driver(s) with < 10 laps use the race-wide sigma"
         }
       ],
       "gamma": {
@@ -97,7 +113,7 @@
           "c_number": 1,
           "form": "linear",
           "laps": 157,
-          "pooled_beta": 0.153004,
+          "pooled_beta": 0.153369,
           "stints": 14
         },
         "MEDIUM": {
@@ -107,7 +123,7 @@
           "c_number": 2,
           "form": "linear",
           "laps": 233,
-          "pooled_beta": 0.096847,
+          "pooled_beta": 0.094986,
           "stints": 24
         },
         "SOFT": {
@@ -117,7 +133,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 73,
-          "pooled_beta": 0.133175,
+          "pooled_beta": 0.135379,
           "stints": 12
         }
       },
@@ -127,6 +143,10 @@
         {
           "code": "softer_degrades_slower:MEDIUM<HARD",
           "message": "MEDIUM beta = 0.105 below HARD beta = 0.155 s/lap (bootstrap P = 1.00)"
+        },
+        {
+          "code": "sigma_fallback",
+          "message": "2 driver(s) with < 10 laps use the race-wide sigma"
         }
       ],
       "gamma": {
@@ -151,7 +171,7 @@
           "c_number": 3,
           "form": "linear + cliff@30",
           "laps": 386,
-          "pooled_beta": 0.034126,
+          "pooled_beta": 0.021723,
           "stints": 19
         },
         "MEDIUM": {
@@ -161,7 +181,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 146,
-          "pooled_beta": 0.058501,
+          "pooled_beta": 0.064426,
           "stints": 15
         }
       },
@@ -197,7 +217,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 329,
-          "pooled_beta": 0.05743,
+          "pooled_beta": 0.057771,
           "stints": 31
         },
         "MEDIUM": {
@@ -207,7 +227,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 146,
-          "pooled_beta": 0.057141,
+          "pooled_beta": 0.053618,
           "stints": 15
         }
       },
@@ -217,6 +237,10 @@
         {
           "code": "softer_degrades_slower:MEDIUM<HARD",
           "message": "MEDIUM beta = 0.058 below HARD beta = 0.059 s/lap (bootstrap P = 0.67)"
+        },
+        {
+          "code": "sigma_fallback",
+          "message": "1 driver(s) with < 10 laps use the race-wide sigma"
         }
       ],
       "gamma": {
@@ -241,7 +265,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 388,
-          "pooled_beta": 0.042045,
+          "pooled_beta": 0.039124,
           "stints": 24
         },
         "MEDIUM": {
@@ -251,7 +275,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 206,
-          "pooled_beta": 0.057141,
+          "pooled_beta": 0.043952,
           "stints": 21
         }
       },
@@ -265,6 +289,10 @@
         {
           "code": "thin_data:SOFT",
           "message": "SOFT: only 20 clean laps from 4 stint(s) (need 30 laps, 3 stints), not fitted"
+        },
+        {
+          "code": "sigma_fallback",
+          "message": "2 driver(s) with < 10 laps use the race-wide sigma"
         }
       ],
       "gamma": {
@@ -291,7 +319,7 @@
           "c_number": 2,
           "form": "linear",
           "laps": 359,
-          "pooled_beta": 0.053507,
+          "pooled_beta": 0.053423,
           "stints": 20
         },
         "SOFT": {
@@ -301,7 +329,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 300,
-          "pooled_beta": 0.095666,
+          "pooled_beta": 0.095477,
           "stints": 45
         }
       },
@@ -330,7 +358,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 531,
-          "pooled_beta": 0.016739,
+          "pooled_beta": 0.01616,
           "stints": 29
         },
         "MEDIUM": {
@@ -340,13 +368,18 @@
           "c_number": 5,
           "form": "linear",
           "laps": 146,
-          "pooled_beta": 0.057141,
+          "pooled_beta": 0.055286,
           "stints": 18
         }
       },
       "cv_mae": 0.543578,
       "cv_mae_linear": 0.543578,
-      "flags": [],
+      "flags": [
+        {
+          "code": "sigma_fallback",
+          "message": "1 driver(s) with < 10 laps use the race-wide sigma"
+        }
+      ],
       "gamma": {
         "estimate": -0.041527,
         "hi": -0.037984,
@@ -369,7 +402,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 314,
-          "pooled_beta": 0.05017,
+          "pooled_beta": 0.050193,
           "stints": 16
         },
         "MEDIUM": {
@@ -379,7 +412,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 338,
-          "pooled_beta": 0.057984,
+          "pooled_beta": 0.058273,
           "stints": 26
         }
       },
@@ -389,6 +422,10 @@
         {
           "code": "thin_data:SOFT",
           "message": "SOFT: only 19 clean laps from 3 stint(s) (need 30 laps, 3 stints), not fitted"
+        },
+        {
+          "code": "sigma_fallback",
+          "message": "2 driver(s) with < 10 laps use the race-wide sigma"
         }
       ],
       "gamma": {
@@ -429,7 +466,7 @@
           "c_number": 3,
           "form": "linear + cliff@32",
           "laps": 481,
-          "pooled_beta": 0.048578,
+          "pooled_beta": 0.048373,
           "stints": 24
         },
         "MEDIUM": {
@@ -439,7 +476,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 257,
-          "pooled_beta": 0.059523,
+          "pooled_beta": 0.060172,
           "stints": 19
         }
       },
@@ -475,7 +512,7 @@
           "c_number": 2,
           "form": "linear",
           "laps": 191,
-          "pooled_beta": 0.060225,
+          "pooled_beta": 0.059981,
           "stints": 19
         },
         "MEDIUM": {
@@ -485,7 +522,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 143,
-          "pooled_beta": 0.077514,
+          "pooled_beta": 0.076851,
           "stints": 13
         },
         "SOFT": {
@@ -495,13 +532,18 @@
           "c_number": 4,
           "form": "linear",
           "laps": 96,
-          "pooled_beta": 0.076588,
+          "pooled_beta": 0.079794,
           "stints": 14
         }
       },
       "cv_mae": 0.320037,
       "cv_mae_linear": 0.320037,
-      "flags": [],
+      "flags": [
+        {
+          "code": "sigma_fallback",
+          "message": "4 driver(s) with < 10 laps use the race-wide sigma"
+        }
+      ],
       "gamma": {
         "estimate": -0.051609,
         "hi": -0.047727,
@@ -519,22 +561,22 @@
       "compounds": {
         "HARD": {
           "beta": 0.010264,
-          "beta_hi": 0.02023,
-          "beta_lo": 0.000476,
+          "beta_hi": 0.020252,
+          "beta_lo": 0.003174,
           "c_number": 3,
           "form": "linear",
           "laps": 266,
-          "pooled_beta": 0.016545,
+          "pooled_beta": 0.012697,
           "stints": 17
         },
         "MEDIUM": {
           "beta": 0.024168,
-          "beta_hi": 0.033194,
-          "beta_lo": 0.011739,
+          "beta_hi": 0.032539,
+          "beta_lo": 0.013251,
           "c_number": 4,
           "form": "linear",
           "laps": 241,
-          "pooled_beta": 0.031391,
+          "pooled_beta": 0.026176,
           "stints": 13
         }
       },
@@ -544,12 +586,16 @@
         {
           "code": "thin_data:SOFT",
           "message": "SOFT: only 15 clean laps from 4 stint(s) (need 30 laps, 3 stints), not fitted"
+        },
+        {
+          "code": "sigma_fallback",
+          "message": "3 driver(s) with < 10 laps use the race-wide sigma"
         }
       ],
       "gamma": {
         "estimate": -0.057025,
-        "hi": -0.04482,
-        "lo": -0.063123
+        "hi": -0.048362,
+        "lo": -0.064096
       },
       "model_ready_laps": 522,
       "multi_stint_drivers": 11,
@@ -565,22 +611,22 @@
       "compounds": {
         "HARD": {
           "beta": 0.015387,
-          "beta_hi": 0.023557,
-          "beta_lo": 0.007205,
+          "beta_hi": 0.023396,
+          "beta_lo": 0.007274,
           "c_number": 4,
           "form": "linear",
           "laps": 321,
-          "pooled_beta": 0.026438,
+          "pooled_beta": 0.01733,
           "stints": 16
         },
         "MEDIUM": {
           "beta": 0.03108,
-          "beta_hi": 0.046482,
-          "beta_lo": 0.020839,
+          "beta_hi": 0.046151,
+          "beta_lo": 0.020991,
           "c_number": 5,
           "form": "linear",
           "laps": 163,
-          "pooled_beta": 0.057141,
+          "pooled_beta": 0.039477,
           "stints": 16
         }
       },
@@ -589,8 +635,8 @@
       "flags": [],
       "gamma": {
         "estimate": -0.06252,
-        "hi": -0.054492,
-        "lo": -0.069001
+        "hi": -0.054521,
+        "lo": -0.06888
       },
       "model_ready_laps": 484,
       "multi_stint_drivers": 13,
@@ -609,7 +655,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 299,
-          "pooled_beta": 0.063207,
+          "pooled_beta": 0.065276,
           "stints": 14
         },
         "MEDIUM": {
@@ -619,7 +665,7 @@
           "c_number": 4,
           "form": "linear + cliff@28",
           "laps": 293,
-          "pooled_beta": 0.041143,
+          "pooled_beta": 0.029103,
           "stints": 17
         },
         "SOFT": {
@@ -629,7 +675,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 105,
-          "pooled_beta": 0.057141,
+          "pooled_beta": 0.055136,
           "stints": 10
         }
       },
@@ -663,7 +709,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 309,
-          "pooled_beta": 0.057427,
+          "pooled_beta": 0.056183,
           "stints": 18
         },
         "SOFT": {
@@ -673,7 +719,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 296,
-          "pooled_beta": 0.04722,
+          "pooled_beta": 0.043277,
           "stints": 18
         }
       },
@@ -713,7 +759,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 279,
-          "pooled_beta": 0.04634,
+          "pooled_beta": 0.046185,
           "stints": 16
         },
         "SOFT": {
@@ -723,7 +769,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 405,
-          "pooled_beta": 0.057141,
+          "pooled_beta": 0.059877,
           "stints": 26
         }
       },
@@ -759,7 +805,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 515,
-          "pooled_beta": 0.053877,
+          "pooled_beta": 0.053858,
           "stints": 33
         },
         "SOFT": {
@@ -769,7 +815,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 101,
-          "pooled_beta": 0.070584,
+          "pooled_beta": 0.072674,
           "stints": 10
         }
       },
@@ -779,6 +825,10 @@
         {
           "code": "thin_data:HARD",
           "message": "HARD: only 21 clean laps from 2 stint(s) (need 30 laps, 3 stints), not fitted"
+        },
+        {
+          "code": "sigma_fallback",
+          "message": "1 driver(s) with < 10 laps use the race-wide sigma"
         }
       ],
       "gamma": {
@@ -805,17 +855,17 @@
           "c_number": 3,
           "form": "linear",
           "laps": 364,
-          "pooled_beta": 0.035736,
+          "pooled_beta": 0.03103,
           "stints": 19
         },
         "MEDIUM": {
           "beta": 0.03105,
           "beta_hi": 0.04494,
-          "beta_lo": 0.015882,
+          "beta_lo": 0.015847,
           "c_number": 4,
           "form": "linear",
           "laps": 164,
-          "pooled_beta": 0.040292,
+          "pooled_beta": 0.034051,
           "stints": 14
         }
       },
@@ -844,7 +894,7 @@
           "c_number": 1,
           "form": "linear",
           "laps": 157,
-          "pooled_beta": 0.036329,
+          "pooled_beta": 0.035665,
           "stints": 14
         },
         "MEDIUM": {
@@ -854,7 +904,7 @@
           "c_number": 2,
           "form": "linear",
           "laps": 270,
-          "pooled_beta": 0.038672,
+          "pooled_beta": 0.0387,
           "stints": 27
         }
       },
@@ -868,6 +918,10 @@
         {
           "code": "thin_data:SOFT",
           "message": "SOFT: only 26 clean laps from 2 stint(s) (need 30 laps, 3 stints), not fitted"
+        },
+        {
+          "code": "sigma_fallback",
+          "message": "6 driver(s) with < 10 laps use the race-wide sigma"
         }
       ],
       "gamma": {
@@ -894,7 +948,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 414,
-          "pooled_beta": 0.047456,
+          "pooled_beta": 0.047461,
           "stints": 20
         },
         "MEDIUM": {
@@ -904,7 +958,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 198,
-          "pooled_beta": 0.089415,
+          "pooled_beta": 0.092573,
           "stints": 21
         }
       },
@@ -925,5 +979,6 @@
       "thin_compounds": []
     }
   ],
-  "season": 2025
+  "season": 2025,
+  "validation_run": true
 }

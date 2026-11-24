@@ -1,8 +1,10 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5e387d9219ac51",
-  "flags": [],
-  "git_sha": "db2f6296",
+  "flags": [
+    "sigma_fallback"
+  ],
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.060937,
@@ -15,7 +17,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "7f671b3c4b8414e7b5b22e93337171e9482752308904bc83d80b3e7ea3e745d6",
+  "payload_sha256": "1f31c6e4de31e1316efd2a4bc2c330e9187c6688f720374b94675004d217d5e4",
   "race_name": "Dutch Grand Prix",
   "round": 15,
   "schema_version": 1,

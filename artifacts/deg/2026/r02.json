@@ -1,10 +1,11 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "aa6ea68ef1c1a93b",
   "flags": [
-    "thin_data:SOFT"
+    "thin_data:SOFT",
+    "sigma_fallback"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.037455,
@@ -16,7 +17,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "5345a54a995f90126b62159770bc22d822151467406681f12e2f5e03f02e0f1d",
+  "payload_sha256": "6cab709fb3f17120bcf37fa6889c7d5ebea4cc5035f750fdb0be9e579c032cd5",
   "race_name": "Chinese Grand Prix",
   "round": 2,
   "schema_version": 1,

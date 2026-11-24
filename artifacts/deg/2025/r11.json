@@ -1,10 +1,11 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5e387d9219ac51",
   "flags": [
-    "thin_data:SOFT"
+    "thin_data:SOFT",
+    "sigma_fallback"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.049959,
@@ -16,7 +17,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "30d0d8671d36412322f0be61dee14a18229b9b77a5d0ff189859a2fdf43da933",
+  "payload_sha256": "0c1b463a9711dbfcd654aa5a313a338ceec3e2d0f8235fa54753f6ded440449a",
   "race_name": "Austrian Grand Prix",
   "round": 11,
   "schema_version": 1,

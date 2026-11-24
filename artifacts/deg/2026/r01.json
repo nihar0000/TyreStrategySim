@@ -1,10 +1,11 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "aa6ea68ef1c1a93b",
   "flags": [
-    "softer_degrades_slower:MEDIUM<HARD"
+    "softer_degrades_slower:MEDIUM<HARD",
+    "sigma_fallback"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.038518,
@@ -17,7 +18,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "946e68638b1dd478fd7470b67b7f7bdfc8ae5ddf4dcf8276d67a9ecc24d82214",
+  "payload_sha256": "0d999bf84f92246859484636a08d42ef5774f6497697c66e9a2f9ccf42d32f16",
   "race_name": "Australian Grand Prix",
   "round": 1,
   "schema_version": 1,

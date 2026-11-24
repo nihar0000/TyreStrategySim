@@ -1,8 +1,10 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5e387d9219ac51",
-  "flags": [],
-  "git_sha": "db2f6296",
+  "flags": [
+    "sigma_fallback"
+  ],
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.015326,
@@ -14,7 +16,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "40af6241a3613c6f04afb8fde25bfcd462e97d32d0dce6ffa6d498b88d3b0a97",
+  "payload_sha256": "a3e7cea41a7f9e7e3bec3b838fa741e83fe44ddf637a56391a360ca3dd26e7c0",
   "race_name": "Canadian Grand Prix",
   "round": 10,
   "schema_version": 1,

@@ -1,10 +1,11 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5f42f3f072c5f9",
   "flags": [
-    "thin_data:SOFT"
+    "thin_data:SOFT",
+    "sigma_fallback"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.060739,
@@ -16,7 +17,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "004df6eaa31ad7691bb7b707e40ff64189fe046a4142e831295c344874ebccac",
+  "payload_sha256": "755c5516a74fe06f1c08e19a4317bce4aa5a134c93803ab94525ab5955be615d",
   "race_name": "Las Vegas Grand Prix",
   "round": 22,
   "schema_version": 1,

@@ -1,11 +1,12 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5f42f3f072c5f9",
   "flags": [
     "negative_deg:SOFT",
-    "softer_degrades_slower:SOFT<MEDIUM"
+    "softer_degrades_slower:SOFT<MEDIUM",
+    "sigma_fallback"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.044907,
@@ -18,7 +19,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "3bf91fc2bed6e43164db1aa658c7d9af60cee87308481891f5ed7bde830c5c34",
+  "payload_sha256": "ab30b1b996277f08e96e6464a2896cfbabc54df46ebdbe0b1ef1bdb1f8d5f68e",
   "race_name": "Singapore Grand Prix",
   "round": 18,
   "schema_version": 1,

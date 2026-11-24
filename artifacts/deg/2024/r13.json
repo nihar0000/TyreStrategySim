@@ -1,10 +1,10 @@
 {
-  "config_hash": "01a752ccd8e94ece",
+  "config_hash": "f0074578ac22cac6",
   "data_hash": "eb5f42f3f072c5f9",
   "flags": [
     "thin_data:SOFT"
   ],
-  "git_sha": "db2f6296",
+  "git_sha": "a1355942",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.074514,
@@ -16,7 +16,7 @@
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "2d680309a8156fdeb27fb7ddabcf9dd88cfab3b9802afe0f8f8f884974973ac8",
+  "payload_sha256": "fbb9a496bb3358ca5fb08a13adaf7cf4d60b4415f4248d773cd85b115726abb6",
   "race_name": "Hungarian Grand Prix",
   "round": 13,
   "schema_version": 1,
