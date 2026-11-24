@@ -5,8 +5,9 @@ Why these features:
   - tyre_age (laps on the set) is the x-axis of a degradation curve. It is
     not just "laps since the stop": a set used in qualifying starts the race
     already some laps old, so age = tyre_age_at_start + laps_in_stint.
-  - laps_in_stint drives the warm-up term: any set, new or used, needs a lap
-    or two to come up to temperature after it is fitted.
+  - laps_in_stint drives the warm-up term: any set, new or used, fitted at a
+    pit stop needs a lap or two to come up to temperature (the starting set
+    is already warm by lap 2, after the formation lap and lap 1).
   - lap_number (race lap) carries fuel burn + track evolution. Inside one
     stint it rises in lock-step with tyre age, so the two can only be told
     apart across stints: at a pit stop tyre age resets but race lap doesn't.

@@ -13,7 +13,7 @@ The spec asks for a lap-time decomposition per race:
 It offers three candidate curves for f (linear; warm-up + linear; linear + cliff), to be chosen
 by cross-validation. A cliff should be accepted only where the data supports it. Real data adds
 three complications: some compounds have very few clean laps; laps inside one stint are
-correlated; and the ~0.25 s lap-to-lap noise has occasional slow laps the cleaning rules missed.
+correlated; and the ~0.3 s lap-to-lap noise (median residual σ across the 2024–26 fits) has occasional slow laps the cleaning rules missed.
 
 ## Decision
 
@@ -23,7 +23,7 @@ correlated; and the ~0.25 s lap-to-lap noise has occasional slow laps the cleani
    `deg_min_multi_stint_drivers` drivers have 2+ clean stints, or when the design is
    rank-deficient.
 2. **A per-compound pace offset is added** (`o_compound`, relative to the hardest compound
-   present). The spec's equation leaves it implicit, but without it a soft that is 0.8 s faster
+   fitted). The spec's equation leaves it implicit, but without it a soft that is 0.8 s faster
    when new would be forced to start at the hard's pace, and its slope would be wrong.
 3. **Huber regression** (scikit-learn `HuberRegressor`, ε = 1.35). It behaves like least squares
    for normal scatter and gives a slow outlier lap linear rather than quadratic weight. Columns
@@ -35,7 +35,12 @@ correlated; and the ~0.25 s lap-to-lap noise has occasional slow laps the cleani
    - it cuts held-out MAE by at least `deg_min_cv_gain_s`;
    - it has the physically right sign (warm-up and cliff must slow the car);
    - for a cliff, it has `cliff_min_laps` clean laps from `cliff_min_stints` stints past the
-     onset age, and the linear phase doesn't run downhill (β ≥ 0).
+     onset age, and the linear phase doesn't run downhill (β ≥ 0);
+   - for warm-up, at least `warmup_min_stints` stints show early post-stop laps and as many show
+     later laps.
+
+   Every training fold must also be able to identify the model; a fold that can't is skipped,
+   not scored with a term silently zeroed.
 5. **Warm-up applies only to sets fitted at a pit stop.** First-stint tyres have done the
    formation lap and the standing-start lap 1 (which cleaning removes), so race laps 2–3 aren't
    cold-tyre laps.
@@ -45,7 +50,10 @@ correlated; and the ~0.25 s lap-to-lap noise has occasional slow laps the cleani
 7. **Uncertainty: a block bootstrap over driver-stints, stratified by compound.** The forms stay
    fixed at the full-data choice. Stratification keeps every fitted compound in every resample;
    an unstratified resample could miss all stints of a thin compound and produce a fake
-   "zero degradation" draw.
+   "zero degradation" draw. Each resample must also identify the model (enough multi-stint
+   drivers, full rank). Weak resamples are redrawn and counted. A race needing more than
+   `bootstrap_max_attempts_factor` × `n_bootstrap` attempts is not fitted. Draws whose interval
+   excludes the point estimate are flagged (`bootstrap_off_centre`).
 
 ## Consequences
 
@@ -61,5 +69,5 @@ correlated; and the ~0.25 s lap-to-lap noise has occasional slow laps the cleani
 - Alternative considered: a random-slope mixed model (stint-level slope variation). It is not
   needed for point estimates. Whether real stints vary in slope beyond lap noise is measured by
   the predictive-interval coverage in the validation report. That metric is checked to reach
-  ~80 % on correctly specified synthetic races, so a real shortfall points to stint-level
-  variation (a Phase 3 noise-model question).
+  ~80 % on correctly specified synthetic races, so a real shortfall suggests stint-level
+  variation or a wrong form somewhere (a Phase 3 noise-model question).

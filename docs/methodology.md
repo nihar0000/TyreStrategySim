@@ -103,7 +103,7 @@ For each race, every clean lap is described as
 
     lap_time = μ + b_driver + o_compound + γ · race_lap + f_compound(tyre_age) + noise
 
-| Term | Plain meaning | Typical size |
+| Term | Plain meaning | Rough expectation (prior, not a result) |
 |---|---|---|
 | μ | base pace of the event | about 90 s |
 | b_driver | how fast this car/driver is (ADR 0004) | ± 1 s |
@@ -153,9 +153,17 @@ We refit the model on 200 resampled versions of the race. Each version is built 
 day, same set of tyres), so resampling single laps would make us look far more certain than we
 are. Stints are resampled within each compound, so every compound appears in every version.
 
-The spread of the 200 estimates gives the intervals in the report. The 200 draws are saved and
-the simulator samples from them, so a strategy is tested against "the tyres might wear a bit
-faster than we think" as well as lap-to-lap noise.
+A resampled race must still be able to tell fuel from tyre wear: enough drivers with two or
+more stints, and data behind every term. A resample that can't is drawn again (and counted).
+Without this check, a resample with almost no pit-stop variety lets the fuel slope and the
+tyre slope trade off freely, producing wild draws far from the actual fit. A race where such
+resamples are the norm is not given an interval at all.
+
+The spread of the 200 estimates gives the intervals in the report. The curve shape (warm-up,
+cliff) stays as chosen on the full data, so the intervals leave out uncertainty about whether
+a cliff exists at all. The 200 draws are saved in each race artifact so the Phase 3 simulator
+can sample them: a strategy is then tested against "the tyres might wear a bit faster than we
+think" as well as lap-to-lap noise.
 
 ### 2.5 Borrowing strength across races (partial pooling)
 
@@ -165,18 +173,34 @@ actual rubber, ADR 0005):
 
     β_pooled = w · β_race + (1 − w) · β_season,     w = τ² / (τ² + se²)
 
-- `se` is how uncertain this race's estimate is (from its bootstrap).
-- `τ²` is how much races genuinely differ for this rubber: the spread of the race estimates
-  minus the part their noise already explains.
+- `se` is how uncertain this race's estimate is: the width of the central 80 % of its
+  bootstrap draws, converted to a standard error. A few extreme draws can't inflate it the way
+  they inflate a plain standard deviation.
+- `τ²` is how much races genuinely differ for this rubber. It is estimated with the standard
+  DerSimonian–Laird method, which compares each race's distance from the average to that race's
+  own noise. A very noisy race (2024 Monaco, say) therefore can't hide real differences between
+  the precise ones; a simpler version did exactly that and wiped out the differences between
+  races.
 
-A precise race keeps its own value (w close to 1). A noisy race borrows from the season (w close
-to 0). When races genuinely differ a lot (circuit severity dominates), little pooling happens.
-The uncertainty after pooling includes the uncertainty in the season average itself, so it never
-drops to zero. Seasons are never pooled together (the 2026 regulation reset).
+A precise race keeps most of its own value (w close to 1). A noisy race borrows from the season
+(w close to 0). When races genuinely differ a lot (circuit severity dominates), little pooling
+happens. The uncertainty after pooling includes the uncertainty in the season average itself, so
+it never drops to zero. Seasons are never pooled together (the 2026 regulation reset).
+
+What is and isn't pooled, and where it lives:
+- Only the linear tyre slope β is pooled. γ, warm-up, cliff and the compound offsets stay
+  race-specific.
+- For a compound with a cliff, β is the slope *before* the cliff, yet it is pooled with plain
+  linear slopes of the same C-number: a known simplification.
+- Pooled slopes are stored in the season artifact and in the report; each race artifact keeps
+  its own unpooled draws. Which one the simulator uses is a Phase 3 decision.
 
 ### 2.6 Does it actually predict? (validation)
 
-Every number in the validation report is a prediction for laps the model did not see.
+Every parameter used to score a stint is refitted without that stint. The curve shape (whether
+there is a warm-up or a cliff, and where the cliff starts) was chosen once on the full race,
+which slightly flatters the within-race scores (ADR 0003). The previous-race, leave-one-race-out
+and forward-chaining comparisons are fully out of sample.
 
 - **Anchored stints.** No model can know a held-out stint's absolute pace in advance (that
   depends on the driver's day and the track temperature). So every model gets the same
@@ -188,8 +212,12 @@ Every number in the validation report is a prediction for laps the model did not
   - linear degradation without the fuel/track term;
   - the most recent earlier fitted race's model, matched on C-number. It counts in the headline
     only with at least `validation_min_compare_stints` matched stints.
-- **Across races:** season-average slopes from the other races (leave-one-race-out), and from
-  earlier races only (forward chaining: never use the future to predict the past).
+- **Across races (the spec's main protocol):** season-average linear slopes from the other
+  races (leave-one-race-out), and from earlier races only (forward chaining: never use the
+  future to predict the past), compared with constant pace on the same stints. The report gives
+  this result as prominently as the within-race one. If it is weak, that is evidence that
+  degradation is mostly circuit-specific: the same rubber wears very differently at Bahrain
+  and at Monaco.
 - **A challenger:** gradient boosting fitted to the structured model's leftovers. If it wins
   everywhere, the structured model is missing something. If it doesn't, the interpretable model
   is the better tool. Both outcomes are reported honestly.
@@ -200,12 +228,11 @@ Every number in the validation report is a prediction for laps the model did not
   - **predictive interval**: adds the stint's own slope noise. That noise comes from the plain
     lap-to-lap spread, outlier laps included, because the observed stint slope is an ordinary
     least-squares slope over raw laps. A unit test checks that this interval covers about 80 %
-    of stints on synthetic races where the model is exactly right. (An earlier version used a
-    robust sigma that understates the spread, and under-covered even then.)
+    of stints on synthetic races where the model is exactly right.
 
-  On real races, any shortfall left after that check means individual stints vary in slope more
-  than lap noise explains (tyre management, set-to-set variation, track temperature). That is a
-  finding for the Phase 3 simulator, not something to hide.
+  On real races, a shortfall left after that check suggests individual stints vary in slope more
+  than lap noise explains (or that the curve form is wrong somewhere) . Possible causes include tyre management, set-to-set variation and
+  track temperature. That is a finding for the Phase 3 simulator, not something to hide.
 
 ### 2.7 Physics checks
 

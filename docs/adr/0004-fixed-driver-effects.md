@@ -24,13 +24,13 @@ Plain-language why:
    model so γ and β are right, but the strategy simulator models one car and never uses another
    driver's level. Shrinking driver levels (the main benefit of random effects) doesn't improve
    γ or β here.
-2. **Every driver has plenty of laps.** A dry race gives each driver tens of clean laps, so the
+2. **Most drivers have plenty of laps.** A dry race gives each driver tens of clean laps, so the
    free estimates are already precise. Shrinkage matters when groups are small, and these aren't.
 3. **Robustness and simplicity.** `HuberRegressor` gives outlier-robust fixed effects in one fit.
    A robust mixed model would need a different library and is harder to bootstrap reliably
    200 times per race.
 4. **No correlation assumption.** Random effects assume driver levels are independent of the
-   other regressors. Here they aren't: faster cars tend to run different strategies and stint
+   other regressors. Here they aren't: faster cars can run different strategies and stint
    lengths. Fixed effects stay unbiased when that correlation exists.
 
 ## Consequences

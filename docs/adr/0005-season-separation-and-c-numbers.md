@@ -18,9 +18,10 @@
 
 1. **C-numbers come from a hand-curated file**, `configs/compound_nominations.yaml`, built from
    Pirelli's own pre-race press releases. Every race entry carries its source URL. The loader
-   enforces C1–C6 and HARD < MEDIUM < SOFT, rejects duplicate keys, and fails if a race name
-   disagrees with the ingested data. A race missing from the file still fits; it is flagged
-   `c_number_unknown` and left out of cross-race comparisons.
+   enforces C1–C6 and HARD < MEDIUM < SOFT and rejects duplicate keys; the race name is checked
+   against the ingested data when the race is fitted. A race missing from the file still fits.
+   It is flagged `c_number_unknown` and left out of pooling and the transfer baselines. It is
+   compared with the previous race by label only if that race also lacks C-numbers.
 2. **Seasons are never pooled together.** `pool_season` refuses fits from more than one season.
    Each season's artifacts live under `artifacts/deg/{season}/`.
 3. **Pooling is by C-number within a season** (empirical Bayes, methodology §2.5).
