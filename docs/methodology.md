@@ -248,3 +248,46 @@ Flags never change the fit. They appear in the CLI output, the artifact sidecar 
 Some are real track behaviour: at low-wear circuits the hard and medium are often
 indistinguishable, and a graining-prone compound can look odd. They are listed so a human can
 decide.
+
+### 2.8 Two findings from the 2024–2026 fits (owner-reviewed)
+
+Both were raised under the "stop and ask" rule, checked, and accepted by the project owner on
+2026-11-23. The numbers come from `reports/deg/{2024,2025,2026}/` (`tyresim fit`, git sha
+a1355942).
+
+**1. In 2026 the softer compound does not wear faster.**
+- The median tyre slope across fitted races follows the textbook order in 2024
+  (hard 0.049 < medium 0.071 < soft 0.089 s/lap) and in 2025 (0.034 < 0.054 < 0.077).
+- In 2026 it flips: hard 0.052, medium 0.047, soft 0.035 s/lap.
+- Softer degraded faster in only 13 of 26 compound pairs in 2026, against 19/25 in 2024 and
+  17/23 in 2025.
+
+Outside sources describe the same thing:
+- F1 Chronicle's analysis of official timing data from every dry 2026 Grand Prix ("F1 Tyre
+  Degradation in 2026: The Data Behind the Flipped Hierarchy", Oct 2026) finds the 2026 range
+  the most closely matched of the ground-effect era: 0.008 s/lap between the fastest- and
+  slowest-wearing compound.
+- Pirelli's chief engineer at the 2026 Bahrain GP (held at Sepang) said the soft was at times
+  "more consistent than the Medium because its higher level of grip helps limit sliding and,
+  consequently, heat generation" (press.pirelli.com, 2 Oct 2026).
+- Pirelli is designing higher-degradation tyres for 2027 because one-stop races dominated
+  2026 (The Race).
+
+The `softer_degrades_slower` flags in 2026 are therefore treated as real tyre behaviour of the
+new construction, not a model fault. This is also a reason seasons are never pooled.
+
+**2. Degradation is mostly circuit-specific.**
+- Within a race the model predicts held-out stints well. It beats the no-fuel-correction
+  baseline in 20/20, 20/20 and 15/17 races, and constant pace in 19/20, 14/20 and 12/17
+  (2024/25/26).
+- Slopes transferred from other races beat constant pace much less often: 6/20, 5/20 and 6/17
+  races leave-one-race-out, and 6/18, 8/19 and 7/16 by forward chaining.
+- The same rubber wears very differently by track: the 2024 C3 lost 0.139 s/lap at Bahrain and
+  0.025 s/lap at Mexico.
+
+That is why models are fitted per circuit × compound × season, as the spec asks. For a new
+circuit with no data, the planned Phase 3 approach uses the season-pooled slope for each
+C-number, with the between-race spread (τ²) added to its uncertainty, so recommendations stay
+robust to "gentle or harsh track?". Friday FP2 long runs (stretch goal 2) would then replace the
+guess with measured data. The Phase 2 acceptance line "beats all baselines on most races" is met
+within races but not across races; the report states both.
