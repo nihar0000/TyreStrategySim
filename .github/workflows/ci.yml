@@ -68,6 +68,40 @@ jobs:
           --include="src/tyresim/models/*,src/tyresim/sim/*"
           --fail-under=85
 
+  benchmark:
+    name: Simulator benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --locked --group dev
+
+      - name: Benchmark (PROJECT_SPEC section 8 budget, 10k sims x 20 plans x 70 laps < 3 s)
+        # The test asserts the absolute budget. The spec's ">30 % regression"
+        # gate needs a baseline from this runner type: the JSON is uploaded so
+        # the first run's result can be committed and compared against.
+        run: >-
+          uv run pytest -m benchmark --benchmark-only --no-cov -q
+          --benchmark-json=benchmark.json
+
+      - name: Upload benchmark result
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark
+          path: benchmark.json
+
   docker:
     name: Docker build
     runs-on: ubuntu-latest

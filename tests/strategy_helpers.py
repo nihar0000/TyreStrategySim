@@ -121,3 +121,84 @@ def make_fit(
         n_multi_stint_drivers=len(drivers),
         bootstrap_not_converged=0,
     )
+
+
+def make_race_model(
+    *,
+    n_laps: int = 57,
+    fit: DegFit | None = None,
+    sc_rate: float = 0.0,
+    vsc_rate: float = 0.0,
+    p_lap1: float = 0.0,
+    sc_durations: Sequence[int] = (4,),
+    vsc_durations: Sequence[int] = (2,),
+    sc_factor: float = 1.4,
+    vsc_factor: float = 1.2,
+    pit_median: float = 22.0,
+    pit_se: float = 0.0,
+    pit_sigma: float = 0.0,
+    p_slow: float = 0.0,
+    slow_threshold: float = 3.0,
+    slow_excess: float = 4.0,
+    sc_mult: float = 0.4,
+    vsc_mult: float = 0.6,
+    caps: Mapping[str, int] | None = None,
+    baseline: object = None,
+    season: int = 2024,
+    round_num: int = 1,
+):
+    """A RaceModel built by hand (no artifacts): every number is the argument."""
+    from tyresim.models.safety_car import ScHazard
+    from tyresim.sim.race import PitParams, RaceModel, lap_model
+
+    fit = fit or make_fit(
+        compounds=("HARD", "MEDIUM", "SOFT"),
+        offsets={"MEDIUM": -0.5, "SOFT": -1.0},
+        betas={"HARD": 0.03, "MEDIUM": 0.06, "SOFT": 0.12},
+        gamma=-0.05,
+        season=season,
+        round_num=round_num,
+    )
+    lap, source = lap_model(fit)
+    pit = PitParams(
+        median_s=pit_median,
+        median_se_s=pit_se,
+        sigma_s=pit_sigma,
+        p_slow=p_slow,
+        slow_threshold_s=slow_threshold,
+        slow_mean_excess_s=slow_excess,
+        multiplier={"SC": sc_mult, "VSC": vsc_mult},
+        sources={},
+    )
+    hazard = ScHazard(
+        season=season,
+        round=round_num,
+        venue=None,
+        rate={"SC": sc_rate, "VSC": vsc_rate},
+        season_rate={"SC": sc_rate, "VSC": vsc_rate},
+        venue_rr=1.0,
+        venue_observed=0,
+        venue_expected=0.0,
+        venue_races=0,
+        p_lap1=p_lap1,
+        durations={"SC": tuple(sc_durations), "VSC": tuple(vsc_durations)},
+        lap_factor={"SC": sc_factor, "VSC": vsc_factor},
+        sources={},
+    )
+    caps = dict(caps or {c: n_laps for c in lap.compounds})
+    return RaceModel(
+        season=season,
+        round=round_num,
+        race_name="Synthetic Grand Prix",
+        venue=None,
+        n_laps=n_laps,
+        lap=lap,
+        pit=pit,
+        hazard=hazard,
+        caps=caps,
+        baseline=baseline,
+        baseline_note="" if baseline is not None else "test: no baseline",
+        excluded_compounds={},
+        beta_source=source,
+        driver=None,
+    )
