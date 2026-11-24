@@ -285,3 +285,61 @@ def test_no_clean_data_fails(tmp_path: Path) -> None:
     result = runner.invoke(app, ["fit", "--season", "2024"], env=env)
     assert result.exit_code == 1
     assert "tyresim clean" in result.output
+
+
+# ---------------------------------------------------------------------------
+# Simulator and optimiser on the fitted fixtures (Phase 3)
+# ---------------------------------------------------------------------------
+
+
+def test_optimise_prints_a_ranked_table(fitted: str, workdir: Path) -> None:
+    argv = ["optimise", "--season", "2024", "--circuit", "bahrain", "--n-sims", "500"]
+    result = runner.invoke(app, argv, env=_env(workdir))
+    assert result.exit_code == 0, result.output
+    out = result.output
+    assert "2024 R01 Bahrain Grand Prix: 57 laps" in out
+    assert "Pit window" in out and "Race P10 / P50 / P90" in out
+    assert "Baseline (most common real plan):" in out
+    path = workdir / "reports" / "strategy" / "2024" / "r01.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["seed"] == 42 and data["n_sims"] == 500
+    assert len(data["ranking"]) >= 2 and data["ranking"][0]["windows"]
+    families = [r["family"] for r in data["ranking"]]
+    assert len(families) == len(set(families))  # one row per compound sequence
+    assert data["context"]["safety_car"]["sources"]["venue"].startswith("bahrain")
+    # Same seed, same artifacts: byte-identical output.
+    first = path.read_bytes()
+    again = runner.invoke(app, argv, env=_env(workdir))
+    assert again.exit_code == 0, again.output
+    assert path.read_bytes() == first
+
+
+def test_simulate_the_baseline_and_a_given_plan(fitted: str, workdir: Path) -> None:
+    argv = ["simulate", "--season", "2024", "--circuit", "1", "--n-sims", "300"]
+    result = runner.invoke(app, argv, env=_env(workdir))
+    assert result.exit_code == 0, result.output
+    assert "simulated races, seed 42, Safety Cars: model" in result.output
+    two = runner.invoke(
+        app,
+        [*argv, "--strategy", "S-15-H", "--strategy", "H-30-S", "--sc", "off"],
+        env=_env(workdir),
+    )
+    assert two.exit_code == 0, two.output
+    assert "beats S-15-H in" in two.output
+
+
+def test_simulate_rejects_bad_plans(fitted: str, workdir: Path) -> None:
+    base = ["simulate", "--season", "2024", "--circuit", "1", "--n-sims", "100"]
+    assert runner.invoke(app, [*base, "--strategy", "M22H"], env=_env(workdir)).exit_code == 2
+    # The 2024 Bahrain model has no MEDIUM (nobody raced it).
+    unmodelled = runner.invoke(app, [*base, "--strategy", "M-22-H"], env=_env(workdir))
+    assert unmodelled.exit_code == 1
+    assert "not among the modelled compounds" in unmodelled.output
+
+
+def test_optimise_a_race_without_a_model_explains_why(fitted: str, workdir: Path) -> None:
+    result = runner.invoke(
+        app, ["optimise", "--season", "2024", "--circuit", "sao paulo"], env=_env(workdir)
+    )
+    assert result.exit_code == 1
+    assert "no degradation model" in result.output

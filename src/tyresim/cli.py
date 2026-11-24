@@ -6,8 +6,8 @@ Commands
   ingest    Download raw race data from OpenF1 (+ Jolpica schedule) to parquet.
   clean     Apply the lap-cleaning rules (§5) and write flagged parquet files.
   inspect   Describe what OpenF1 returns for one race (data-inspection spike).
-  fit       Fit degradation, pit-loss and SC models per season × circuit × compound.
-  simulate  Run the Monte Carlo simulator for a single race.
+  fit       Fit race facts, degradation and pit-loss models per season (--models).
+  simulate  Simulate given plans at one race (Monte Carlo, common random numbers).
   optimise  Run the two-stage strategy optimiser and print a ranked table.
   backtest  Evaluate recommended strategies against historical results.
   report    Generate the HTML/Markdown report for a season.
@@ -481,28 +481,134 @@ def _fit_degradation(
 
 @app.command()
 def simulate(
-    season: Annotated[int, typer.Option("--season")],
-    circuit: Annotated[str, typer.Option("--circuit")],
-    n_sims: Annotated[int | None, typer.Option("--n-sims")] = None,
-    seed: Annotated[int | None, typer.Option("--seed")] = None,
+    season: Annotated[int, typer.Option("--season", help="Season of the race.")],
+    circuit: Annotated[str, typer.Option("--circuit", help="Round number or part of the name.")],
+    strategy: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--strategy",
+            help="Plan to simulate, e.g. M-22-H or S-15-M-40-H (repeatable). "
+            "Default: the baseline (most common real plan).",
+        ),
+    ] = None,
+    n_sims: Annotated[int | None, typer.Option("--n-sims", min=2, help="Simulated races.")] = None,
+    seed: Annotated[int | None, typer.Option("--seed", min=0, help="Random seed.")] = None,
+    driver: Annotated[
+        int | None, typer.Option("--driver", help="Car number (default: the median car).")
+    ] = None,
+    sc: Annotated[
+        str, typer.Option("--sc", help="Safety Cars: model (fitted risk), off, or forced (one).")
+    ] = "model",
 ) -> None:
-    """Run the Monte Carlo simulator for a single race. (Phase 3)"""
-    del season, circuit, n_sims, seed
-    _start("simulate")
-    _not_implemented("simulate", 3)
+    """Simulate given plans at one race and print their race-time distribution.
+
+    Uses only saved artifacts (run `tyresim fit` first). With several plans,
+    each is also compared race by race with the first one (same draws).
+    """
+    import numpy as np
+
+    from tyresim.eval.optimise_report import clock
+    from tyresim.models.safety_car import SC_MODES
+    from tyresim.sim.engine import draw_race
+    from tyresim.sim.engine import simulate as run
+    from tyresim.sim.race import RaceModelError, load_race_model
+    from tyresim.sim.strategy import Strategy, StrategyError, StrategySet
+
+    if sc not in SC_MODES:
+        raise typer.BadParameter(f"--sc must be one of {', '.join(SC_MODES)}; got {sc!r}")
+    cfg, _ = _start("simulate")
+    try:
+        race = load_race_model(season, circuit, cfg, driver=driver)
+    except RaceModelError as exc:
+        _fail(str(exc))
+    try:
+        plans = [Strategy.parse(s) for s in strategy] if strategy else []
+    except StrategyError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    if not plans:
+        if race.baseline is None:
+            _fail(f"no baseline to simulate ({race.baseline_note}); pass --strategy")
+        plans = [race.baseline]
+    try:
+        packed = StrategySet.from_strategies(plans, race.compounds, race.n_laps)
+    except StrategyError as exc:
+        _fail(str(exc))
+    sims = n_sims or cfg.n_sims
+    used_seed = cfg.random_seed if seed is None else seed
+    totals = run(race, packed, draw_race(race, sims, used_seed, sc))
+    typer.echo(
+        f"{season} R{race.round:02d} {_ascii(race.race_name)}: {race.n_laps} laps, {sims} "
+        f"simulated races, seed {used_seed}, Safety Cars: {sc}"
+    )
+    for i, plan in enumerate(plans):
+        t = totals[i]
+        p10, p50, p90 = (float(x) for x in np.quantile(t, [0.1, 0.5, 0.9]))
+        line = (
+            f"  {plan.label:<17} mean {clock(float(t.mean()))}  sd {t.std():5.1f} s  "
+            f"P10/P50/P90 {clock(p10)} / {clock(p50)} / {clock(p90)}"
+        )
+        if i:
+            line += f"  gap {float((t - totals[0]).mean()):+.1f} s, beats {plans[0].label} in {(t < totals[0]).mean():.0%}"
+        typer.echo(line)
+        for problem in plan.problems(race.n_laps, cfg.sim_min_stint_laps, race.caps):
+            typer.echo(f"    NOTE: {_ascii(problem)}")
 
 
 @app.command()
 def optimise(
-    season: Annotated[int, typer.Option("--season")],
-    circuit: Annotated[str, typer.Option("--circuit")],
-    max_stops: Annotated[int | None, typer.Option("--max-stops")] = None,
-    seed: Annotated[int | None, typer.Option("--seed")] = None,
+    season: Annotated[int, typer.Option("--season", help="Season of the race.")],
+    circuit: Annotated[str, typer.Option("--circuit", help="Round number or part of the name.")],
+    max_stops: Annotated[
+        int | None, typer.Option("--max-stops", min=1, max=3, help="Most stops to consider.")
+    ] = None,
+    n_sims: Annotated[int | None, typer.Option("--n-sims", min=2, help="Simulated races.")] = None,
+    seed: Annotated[int | None, typer.Option("--seed", min=0, help="Random seed.")] = None,
+    driver: Annotated[
+        int | None, typer.Option("--driver", help="Car number (default: the median car).")
+    ] = None,
+    top: Annotated[int | None, typer.Option("--top", min=1, help="Rows in the table.")] = None,
 ) -> None:
-    """Two-stage strategy optimiser: ranked table with P10/P50/P90. (Phase 3)"""
-    del season, circuit, max_stops, seed
-    _start("optimise")
-    _not_implemented("optimise", 3)
+    """Two-stage strategy optimiser: a ranked table with intervals and pit windows.
+
+    Scores every legal plan, simulates the best ones with common random
+    numbers, and writes reports/strategy/<season>/rNN.{json,md}. Uses only
+    saved artifacts (run `tyresim fit` first).
+    """
+    from tyresim.data.io import write_text
+    from tyresim.eval.optimise_report import optimise_markdown, optimise_text
+    from tyresim.sim.optimise import OptimiseError, race_context
+    from tyresim.sim.optimise import optimise as run
+    from tyresim.sim.race import RaceModelError, load_race_model
+
+    cfg, log = _start("optimise")
+    try:
+        race = load_race_model(season, circuit, cfg, driver=driver)
+    except RaceModelError as exc:
+        _fail(str(exc))
+    used_seed = cfg.random_seed if seed is None else seed
+    try:
+        result = run(
+            race,
+            n_sims=n_sims or cfg.n_sims,
+            seed=used_seed,
+            max_stops=max_stops or cfg.max_stops,
+            min_stint=cfg.sim_min_stint_laps,
+            n_top=cfg.n_top_strategies,
+            per_family=cfg.stage1_max_per_family,
+            window_tolerance_s=cfg.pit_window_tolerance_s,
+            table_rows=top or cfg.optimise_table_rows,
+            context={**race_context(race), "config_hash": cfg.config_hash()},
+        )
+    except OptimiseError as exc:
+        _fail(str(exc))
+    log.info(
+        "optimised", season=season, round=race.round, seed=used_seed, plans=result.n_candidates
+    )
+    typer.echo(optimise_text(result, race))
+    out = cfg.reports_dir / "strategy" / str(season)
+    write_text(result.to_json(), out / f"r{race.round:02d}.json")
+    write_text(optimise_markdown(result, race), out / f"r{race.round:02d}.md")
+    typer.echo(f"Wrote {out / f'r{race.round:02d}.json'} and .md")
 
 
 @app.command()
