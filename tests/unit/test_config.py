@@ -235,7 +235,14 @@ class TestValidators:
             ("max_lap_removal_fraction", 7.0),
             ("p_slow_stop", 2.0),
             ("sc_pit_loss_multiplier", 1.5),
-            ("sc_prior_alpha", 0.0),
+            ("sc_venue_prior_events", 0.0),
+            ("vsc_pit_loss_multiplier", 0.0),
+            ("sc_lap_time_factor_fallback", 1.0),
+            ("stint_length_margin", 0.9),
+            ("stint_length_quantile", 1.5),
+            ("finisher_min_lap_fraction", 0.0),
+            ("pit_min_green_stops", 1),
+            ("sim_min_stint_laps", 0),
             ("max_stops", 0),
             ("random_seed", -5),
             ("jolpica_max_retries", 0),
@@ -263,6 +270,14 @@ class TestValidators:
     def test_pit_loss_min_must_be_below_max(self) -> None:
         with pytest.raises(ValidationError, match="pit_loss_min_s"):
             Settings(pit_loss_min_s=50.0, pit_loss_max_s=5.0)
+
+    def test_sc_lap_factor_range_must_be_ordered(self) -> None:
+        with pytest.raises(ValidationError, match="low < high"):
+            Settings(sc_lap_factor_plausible_range=(2.0, 1.1))
+
+    def test_stint_cap_must_cover_minimum_stint(self) -> None:
+        with pytest.raises(ValidationError, match="stint_max_laps_cap"):
+            Settings(sim_min_stint_laps=10, stint_max_laps_cap=8)
 
     def test_outlier_window_must_be_odd(self) -> None:
         with pytest.raises(ValidationError, match="odd"):

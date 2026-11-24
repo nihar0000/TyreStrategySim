@@ -58,6 +58,7 @@ _HASH_EXCLUDED_FIELDS = frozenset(
         "artifacts_dir",
         "reports_dir",
         "compound_nominations_file",
+        "circuits_file",
     }
 )
 
@@ -186,6 +187,7 @@ class Settings(BaseSettings):
     artifacts_dir: Path = Path("artifacts")
     reports_dir: Path = Path("reports")
     compound_nominations_file: Path = Path("configs/compound_nominations.yaml")
+    circuits_file: Path = Path("configs/circuits.yaml")
 
     # ── Data ingestion ──────────────────────────────────────────────────────
     seasons: tuple[int, ...] = (2023, 2024, 2025, 2026)
@@ -244,17 +246,33 @@ class Settings(BaseSettings):
     # strategy space is 1-, 2- and 3-stop plans.
     max_stops: int = Field(default=3, ge=1, le=3)
     random_seed: int = Field(default=42, ge=0)
+    sim_min_stint_laps: int = Field(default=5, ge=1)
+    stint_length_quantile: float = Field(default=0.95, gt=0, le=1)
+    stint_length_margin: float = Field(default=1.1, ge=1)
+    stint_max_laps_cap: int = Field(default=60, ge=2)
+    stage1_max_per_family: int = Field(default=3, ge=1)
+    pit_window_tolerance_s: float = Field(default=1.0, gt=0)
+    optimise_table_rows: int = Field(default=10, ge=1)
+    finisher_min_lap_fraction: float = Field(default=0.9, gt=0, le=1)
 
     # ── Pit loss ────────────────────────────────────────────────────────────
     pit_loss_min_s: float = Field(default=10.0, gt=0)
     pit_loss_max_s: float = Field(default=40.0, gt=0)
+    pit_min_green_stops: int = Field(default=8, ge=2)
+    pit_neutral_min_stops: int = Field(default=5, ge=1)
+    slow_stop_threshold_s: float = Field(default=3.0, gt=0)
+    pit_tail_min_slow_stops: int = Field(default=5, ge=1)
     p_slow_stop: float = Field(default=0.05, ge=0, le=1)
     slow_stop_extra_s_mean: float = Field(default=4.0, gt=0)
 
     # ── Safety Car / VSC ────────────────────────────────────────────────────
     sc_pit_loss_multiplier: float = Field(default=0.4, gt=0, le=1)
-    sc_prior_alpha: float = Field(default=1.0, gt=0)
-    sc_prior_beta: float = Field(default=4.0, gt=0)
+    vsc_pit_loss_multiplier: float = Field(default=0.6, gt=0, le=1)
+    sc_venue_prior_events: float = Field(default=2.0, gt=0)
+    sc_lap_factor_min_laps: int = Field(default=10, ge=1)
+    sc_lap_time_factor_fallback: float = Field(default=1.4, gt=1)
+    vsc_lap_time_factor_fallback: float = Field(default=1.35, gt=1)
+    sc_lap_factor_plausible_range: tuple[float, float] = (1.1, 2.0)
 
     # ── Residual noise ──────────────────────────────────────────────────────
     residual_sigma_warn_s: float = Field(default=1.0, gt=0)
@@ -307,11 +325,11 @@ class Settings(BaseSettings):
             raise ValueError(msg)
         return v
 
-    @field_validator("gamma_plausible_range")
+    @field_validator("gamma_plausible_range", "sc_lap_factor_plausible_range")
     @classmethod
-    def _gamma_range_ordered(cls, v: tuple[float, float]) -> tuple[float, float]:
+    def _range_ordered(cls, v: tuple[float, float]) -> tuple[float, float]:
         if v[0] >= v[1]:
-            msg = "gamma_plausible_range[0] must be < gamma_plausible_range[1]"
+            msg = f"range must be [low, high] with low < high, got {list(v)}"
             raise ValueError(msg)
         return v
 
@@ -325,6 +343,9 @@ class Settings(BaseSettings):
             raise ValueError(msg)
         if self.cliff_age_quantile_lo >= self.cliff_age_quantile_hi:
             msg = "cliff_age_quantile_lo must be < cliff_age_quantile_hi"
+            raise ValueError(msg)
+        if self.stint_max_laps_cap < self.sim_min_stint_laps:
+            msg = "stint_max_laps_cap must be >= sim_min_stint_laps"
             raise ValueError(msg)
         return self
 

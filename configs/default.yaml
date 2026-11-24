@@ -10,6 +10,9 @@ reports_dir: reports
 # Hand-curated Pirelli C-number for each race's HARD/MEDIUM/SOFT, with a
 # source URL per race (OpenF1 only reports the label). See the file header.
 compound_nominations_file: configs/compound_nominations.yaml
+# Hand-curated venue (physical track) of each race, so Safety Car history can
+# be pooled per track across seasons. See the file header and ADR 0008.
+circuits_file: configs/circuits.yaml
 
 # ── Data ingestion ─────────────────────────────────────────────────────────────
 # Primary seasons. 2026 is the main showcase; 2023–2025 for method validation.
@@ -101,8 +104,8 @@ deg_cv_folds: 5
 # and cliff must slow the car; a cliff also needs beta >= 0 before it).
 deg_min_cv_gain_s: 0.005
 # A compound with fewer clean laps than this at a race is not fitted there
-# (flagged thin_data). Planned (Phase 3): the season-pooled estimate for its
-# C-number stands in for it in the simulator.
+# (flagged thin_data), and the strategy optimiser leaves it out at that race:
+# thin data usually means the teams judged that tyre uncompetitive there.
 deg_min_laps_per_compound: 30
 # ...and from at least this many stints. 35 laps from one driver's single
 # stint are really one observation of how that compound behaves; the
@@ -177,25 +180,83 @@ n_top_strategies: 50
 max_stops: 3
 # Fixed seed → reproducible rankings across runs. Record in every output file.
 random_seed: 42
+# Shortest stint the generator considers. A planned stop after 1-4 laps only
+# makes sense as a reaction to a Safety Car (Phase 6 reactive policies), and
+# allowing it multiplies the 3-stop search space for nothing.
+sim_min_stint_laps: 5
+# Longest stint per compound at a race = min(stint_max_laps_cap,
+# floor(stint_length_margin x the stint_length_quantile of the tyre lives
+# observed there)). Tyre life = laps on the set at the end of the stint. The
+# degradation curve is only measured up to the ages teams actually ran; much
+# longer stints would extrapolate it (a cliff there would go unseen). The
+# margin lets the optimiser go a little past what teams dared; the cap stops
+# an absurd value if a race has very few stints of a compound.
+stint_length_quantile: 0.95
+stint_length_margin: 1.1
+stint_max_laps_cap: 60
+# Stage-1 keeps at most this many candidates of one compound sequence
+# (e.g. MEDIUM-HARD) in its top K, so the Monte Carlo stage compares
+# different plans rather than 50 copies of the best one with pit laps 1 lap
+# apart. Pit windows are still computed from every candidate.
+stage1_max_per_family: 3
+# Pit window: the range of pit laps (per stop) whose expected race time is
+# within this many seconds of that plan's best. Teams think in windows: a
+# lap or two either way usually costs a fraction of a second.
+pit_window_tolerance_s: 1.0
+# Rows in the ranked strategy table (one row per compound sequence).
+optimise_table_rows: 10
+# The baseline ("what teams actually did") counts drivers who completed at
+# least this share of the race distance: lapped finishers count, early
+# retirements (whose plan was cut short) don't.
+finisher_min_lap_fraction: 0.9
 
-# ── Pit-loss sanity bounds (flag if outside this range) ───────────────────────
+# ── Pit loss (PROJECT_SPEC §7.2) ──────────────────────────────────────────────
 # Pit-lane time loss is typically ~18–30 s depending on the circuit.
-# Values outside 10–40 s suggest a data error or unusual session.
+# A race median outside 10–40 s suggests a data error and is flagged.
 pit_loss_min_s: 10.0
 pit_loss_max_s: 40.0
-# Mixture component for slow-stop tail risk.
-# P(slow stop) ≈ 5 % of stops; extra time is roughly exponential with mean 4 s.
+# A race needs at least this many measurable green-flag stops (tyre change,
+# no Safety Car, driver and both compounds in the race's degradation model)
+# for its own pit-loss distribution; with fewer it isn't optimised.
+pit_min_green_stops: 8
+# Stops under SC (or VSC) across a season needed to estimate that kind's
+# pit-loss multiplier from data; with fewer the fallback below is used.
+pit_neutral_min_stops: 5
+# Slow-stop tail: a green stop more than this many seconds slower than its
+# race's median counts as slow (a wheel-gun problem, an unsafe-release hold,
+# a served time penalty). The season's slow-stop share and mean excess
+# beyond this threshold form the tail mixture the simulator samples.
+slow_stop_threshold_s: 3.0
+# ...estimated from data only with at least this many slow stops in the
+# season; otherwise the two fallbacks below are used.
+pit_tail_min_slow_stops: 5
+# Fallback tail (only when the season has too few slow stops): P(slow stop)
+# and the mean extra time beyond slow_stop_threshold_s (exponential).
 p_slow_stop: 0.05
 slow_stop_extra_s_mean: 4.0
 
-# ── Safety Car / VSC ──────────────────────────────────────────────────────────
-# Under SC/VSC the pit lane delta is cheaper because the whole field slows.
-# 0.4 means a typical 22 s delta becomes ~9 s — a rough prior; tune from data.
+# ── Safety Car / VSC (PROJECT_SPEC §7.3) ──────────────────────────────────────
+# Under SC/VSC a stop is cheaper because the whole field slows. Fallback
+# multipliers on the green pit loss, used only when the season has fewer
+# than pit_neutral_min_stops stops of that kind (the source is recorded).
+# Rough public figures: a 22 s stop costs ~9 s under SC, ~13 s under VSC.
 sc_pit_loss_multiplier: 0.4
-# Beta-Binomial prior for the per-circuit SC rate (§7.3).
-# alpha=1, beta=4 implies a prior mean of 20 % (alpha / (alpha + beta)).
-sc_prior_alpha: 1.0
-sc_prior_beta: 4.0
+vsc_pit_loss_multiplier: 0.6
+# Venue Safety Car risk is shrunk towards the season rate (ADR 0008):
+# relative risk = (s + observed) / (s + expected), with s = this value.
+# A venue keeps the season rate until its history holds a couple of
+# expected deployments, then moves towards its own record.
+sc_venue_prior_events: 2.0
+# Lap time under SC/VSC as a multiple of a normal green lap, measured from
+# neutralised laps; needs at least this many laps in the season.
+sc_lap_factor_min_laps: 10
+# Fallback factors when there aren't enough neutralised laps (recorded as
+# the source). Rough public figures: SC laps ~40 % slower, VSC ~35 %.
+sc_lap_time_factor_fallback: 1.4
+vsc_lap_time_factor_fallback: 1.35
+# A measured factor outside this band is flagged (a neutralised lap must be
+# slower than racing, and twice as slow points to a data problem).
+sc_lap_factor_plausible_range: [1.1, 2.0]
 
 # ── Residual noise sanity ──────────────────────────────────────────────────────
 # Lap-to-lap noise σ above ~1 s indicates either dirty data or a circuit with
