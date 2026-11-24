@@ -131,7 +131,8 @@ Message patterns the cleaner relies on (exact text observed):
 |---|---|
 | Safety Car | `SAFETY CAR DEPLOYED` → `SAFETY CAR IN THIS LAP` → `TRACK CLEAR` (scope Track, flag CLEAR) |
 | Virtual Safety Car | 2024–2025: `VIRTUAL SAFETY CAR DEPLOYED` → `VIRTUAL SAFETY CAR ENDING` → `TRACK CLEAR`. **2026: `VSC DEPLOYED` → `VSC ENDING` → `TRACK CLEAR`** (every 2026 VSC; checked 2026-11-24 on all 21 ingested races). Both wordings are classified as VSC. |
-| Red flag | `RED FLAG` (flag RED) → `TRACK CLEAR` → `SESSION STARTED` |
+| Red flag | 2024–2025: `RED FLAG` (flag RED) → `TRACK CLEAR` → `SESSION STARTED`. **2026: no flag RED at all**; category `Other` `RED FLAG - RACE SUSPENDED` next to SessionStatus `SESSION ABORTED` (all four 2026 red flags: Monaco, Zandvoort, Monza, Mexico City). A message starting `RED FLAG`, flag RED, or `SESSION ABORTED` opens a red-flag window; notes that merely mention one (`... NOTED - RED FLAG INFRINGEMENT`) don't. |
+| Restart | `STANDING START` / `ROLLING START` (category `Other`) at the moment a race restarts. `RACE WILL RESUME AT 15:44 - STANDING START PROCEDURE` is an announcement sent while the cars are stopped. |
 | Local yellow | `YELLOW IN TRACK SECTOR 4` / `DOUBLE YELLOW IN TRACK SECTOR 4` → `CLEAR IN TRACK SECTOR 4` |
 | Deleted lap | `CAR 4 (NOR) TIME 1:37.787 DELETED - TRACK LIMITS AT TURN 15 LAP 3 18:08:35`, or `... AT TURN 15 (NEXT LAP)` (no lap number) |
 
@@ -180,7 +181,7 @@ All raw `laps` columns, unchanged, plus:
 | `flag_inlap` | bool | `/pit` lap, or the lap before an out-lap |
 | `flag_outlap` | bool | `is_pit_out_lap`, or the lap after a `/pit` lap |
 | `flag_lap1` | bool | Standing start |
-| `flag_track_status` | bool | Lap overlaps a Safety Car, VSC, red-flag or (by default) local yellow window, or is a driver's first lap after a SC/VSC/red period ends |
+| `flag_track_status` | bool | Lap overlaps a Safety Car, VSC, red-flag or (by default) local yellow window, is a driver's first lap after a SC/VSC/red period ends, or is the lap in progress when a `STANDING START` / `ROLLING START` restart begins (after a red flag the field can do a formation lap first, so the start is a lap later: 2026 Monaco) |
 | `flag_deleted` | bool | Lap time deleted by the stewards (one lap per message: matched by lap time; ties broken by the stated "LAP n", else the latest lap before the message) |
 | `flag_missing_data` | bool | No lap time, no start time, or no known compound |
 | `flag_traffic` | bool | Mean gap to the car ahead over the lap < `traffic_gap_threshold_s` (1.5 s). Gaps of 0 (leader), null and `"+1 LAP"` mean no car close ahead |

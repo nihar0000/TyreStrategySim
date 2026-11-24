@@ -90,6 +90,22 @@ class TestKinds:
         assert (period.start_lap, period.end_lap) == (5, 7)
         assert period.end == _t(spec, 8)
 
+    def test_2026_red_flag_wording_is_red(self) -> None:
+        spec = RaceSpec()
+        spec = replace(
+            spec,
+            race_control=[
+                rc(_t(spec, 5), "SafetyCar", "SAFETY CAR DEPLOYED", lap=5),
+                rc(_t(spec, 6), "SessionStatus", "SESSION ABORTED", lap=6),
+                rc(_t(spec, 6, 6), "Other", "RED FLAG - RACE SUSPENDED", lap=6),
+                rc(_t(spec, 7), "Flag", "TRACK CLEAR", "CLEAR", "Track", lap=6),
+                rc(_t(spec, 9), "SessionStatus", "SESSION STARTED", lap=6),
+            ],
+        )
+        (period,) = _periods(spec)
+        assert period.kind == NEUTRAL_RED
+        assert period.end == _t(spec, 9)  # not the TRACK CLEAR sent while stopped
+
     def test_orphan_sc_after_restart_starts_at_the_restart(self) -> None:
         spec = RaceSpec()
         spec = replace(

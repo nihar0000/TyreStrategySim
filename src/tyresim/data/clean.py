@@ -426,6 +426,25 @@ def _worse(current: str, new: str) -> str:
     return new if NEUTRAL_SEVERITY[new] > NEUTRAL_SEVERITY[current] else current
 
 
+def _is_red_flag(category: object, flag: str | None, message: str) -> bool:
+    """Does this message stop the race?
+
+    2024-2025 send a Flag message with flag RED ("RED FLAG"). 2026 sends no
+    RED flag at all: only category Other "RED FLAG - RACE SUSPENDED" next to
+    SessionStatus "SESSION ABORTED" (all four 2026 red flags: Monaco,
+    Zandvoort, Monza, Mexico City). Messages that merely mention a red flag
+    ("... NOTED - RED FLAG INFRINGEMENT") don't start with it, so don't count.
+    """
+    if flag == "RED" or message.startswith("RED FLAG"):
+        return True
+    return category == "SessionStatus" and "ABORTED" in message
+
+
+# Race control's message at the moment a race (re)starts. "... START PROCEDURE"
+# messages are announcements sent while the cars are stopped, so they don't count.
+_RESTART_MESSAGES = frozenset({"STANDING START", "ROLLING START"})
+
+
 def _track_status_windows(
     race_control: pd.DataFrame,
     session_end: pd.Timestamp,
@@ -501,13 +520,14 @@ def _track_status_windows(
         sc_message = category == "SafetyCar"
         chequered = chequered or flag == "CHEQUERED"
 
-        if (sc_message and "DEPLOYED" in message) or flag == "RED":
-            kind = _neutral_kind(message, flag)
+        red = _is_red_flag(category, flag, message)
+        if (sc_message and "DEPLOYED" in message) or red:
+            kind = NEUTRAL_RED if red else _neutral_kind(message, flag)
             if neutral_since is None:
                 neutral_since, neutral_kind, since_lap = date, kind, lap
             else:  # escalation within one period, e.g. VSC -> SC or SC -> red
                 neutral_kind = _worse(neutral_kind, kind)
-            if flag == "RED":
+            if red:
                 awaiting_restart = True
         elif category == "SessionStatus" and "STARTED" in message:
             if awaiting_restart and neutral_since is not None:
@@ -633,12 +653,18 @@ def _flag_track_status(
     restart_link_laps: int,
 ) -> tuple[pd.Series, dict[str, int]]:
     """Rule 3: laps overlapping any SC / VSC / red-flag / yellow window, plus
-    each driver's first `laps_after` laps starting after a neutralisation ends.
+    each driver's first `laps_after` laps starting after a neutralisation
+    ends, plus the lap in which a standing or rolling restart begins.
 
     Why the lap after? It is a restart: tyres have cooled behind the Safety
     Car and the field is bunched, so it is slower than a normal lap even
     though the track is green (2024 Saudi Arabia: the leader's restart lap,
     95.0 s, was 1.4-1.9 s slower than each of his next three laps).
+
+    Why the restart-start lap too? After a red flag the field may do a
+    formation lap first, so the "lap after" is the formation lap and the
+    standing start comes one lap later: at 2026 Monaco that lap took
+    143-165 s against a 78 s median and was otherwise left clean.
     """
     t0, t1 = _lap_times_window(laps)
     during, session_end, restart_link = _race_messages(laps, race_control, restart_link_laps)
@@ -649,12 +675,31 @@ def _flag_track_status(
     mask = pd.Series(False, index=laps.index)
     for start, end in windows:
         mask |= (t0 < end + pad) & (t1 > start)
+    starts = pd.DataFrame({"driver": laps["driver_number"], "t0": t0})
     if laps_after:
-        starts = pd.DataFrame({"driver": laps["driver_number"], "t0": t0})
         for end in neutral_ends:
             after = starts[starts["t0"] >= end + pad].sort_values("t0", kind="stable")
             mask.loc[after.groupby("driver").head(laps_after).index] = True
+    restart_msgs = during.loc[
+        during["message"].astype(str).str.strip().str.upper().isin(_RESTART_MESSAGES), "date"
+    ]
+    for when in restart_msgs:
+        mask |= _restart_lap(starts, t0, t1, pd.Timestamp(when))
     return mask.fillna(False).astype(bool), diagnostics
+
+
+def _restart_lap(
+    starts: pd.DataFrame, t0: pd.Series, t1: pd.Series, when: pd.Timestamp
+) -> pd.Series:
+    """Each driver's lap in progress at `when`, or (if none, e.g. a car still
+    in the pit lane) the first lap they start after it."""
+    inside = ((t0 <= when) & (t1 > when)).fillna(False).astype(bool)
+    hit = inside.copy()
+    without = set(starts["driver"]) - set(starts.loc[inside, "driver"])
+    later = starts[starts["driver"].isin(without) & (starts["t0"] > when)]
+    first = later.sort_values("t0", kind="stable").groupby("driver").head(1).index
+    hit.loc[first] = True
+    return hit
 
 
 def _flag_deleted(
