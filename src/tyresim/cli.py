@@ -34,6 +34,9 @@ from tyresim.logging import configure_logging, get_logger, log_run_start
 if TYPE_CHECKING:
     import structlog
 
+    from tyresim.models.degradation import DegFit
+    from tyresim.models.season import SeasonFitResult
+
 app = typer.Typer(
     name="tyresim",
     help="F1 Tyre Strategy Simulator: fit, simulate and optimise pit strategies.",
@@ -225,6 +228,18 @@ def inspect(
 # ---------------------------------------------------------------------------
 
 
+FIT_MODELS = ("race", "deg", "pit")
+
+
+def _parse_models(value: str) -> set[str]:
+    wanted = {part.strip().lower() for part in value.split(",") if part.strip()}
+    unknown = sorted(wanted - set(FIT_MODELS))
+    if not wanted or unknown:
+        msg = f"--models takes a comma-separated subset of {', '.join(FIT_MODELS)}; got {value!r}"
+        raise typer.BadParameter(msg)
+    return wanted
+
+
 @app.command()
 def fit(
     season: Annotated[int, typer.Option("--season", help="Season year to fit.")],
@@ -235,19 +250,147 @@ def fit(
     skip_validation: Annotated[
         bool, typer.Option("--skip-validation", help="Fit and save, but skip held-out scoring.")
     ] = False,
+    models: Annotated[
+        str,
+        typer.Option(
+            "--models",
+            help="Comma-separated: race (race facts), deg (degradation), pit (pit loss).",
+        ),
+    ] = ",".join(FIT_MODELS),
 ) -> None:
-    """Fit the tyre-degradation model per race; save artifacts and a report.
+    """Fit the per-race models; save artifacts and season reports.
 
-    Builds features from the clean layer, fits every race that cleaning
-    kept, bootstraps uncertainty, pools slopes by C-number, flags physically
-    odd results, then scores the model on held-out stints against naive
-    baselines. With --circuit (a round number or part of the race name) only
-    that race is fitted; pooling and validation need the whole season, so
-    the season report and pooled artifact are removed until the next full
-    run, and if that race no longer fits its old artifact is removed too.
-    (Planned, Phase 3: pit-loss and Safety Car models.)
+    Runs, in order: race (race facts: distance, real strategies, baseline,
+    stint caps, Safety Car periods), deg (the tyre-degradation model) and
+    pit (pit loss, measured against the degradation model). `--models pit`
+    reuses the saved degradation artifacts, so the pit and Safety Car
+    inputs can be refreshed without the several-minute degradation fit.
+
+    deg: builds features from the clean layer, fits every race that
+    cleaning kept, bootstraps uncertainty, pools slopes by C-number, flags
+    physically odd results, then scores the model on held-out stints
+    against naive baselines. With --circuit (a round number or part of the
+    race name) only that race is fitted; pooling and validation need the
+    whole season, so the season report and pooled artifact are removed
+    until the next full run, and if that race no longer fits its old
+    artifact is removed too.
     """
+    wanted = _parse_models(models)
+    cfg, log = _start("fit")
+    failed = False
+    if "race" in wanted:
+        failed |= _fit_race_facts(season, circuit, cfg, log)
+    deg_result = None
+    if "deg" in wanted:
+        deg_result = _fit_degradation(season, circuit, skip_validation, cfg, log)
+        failed |= not deg_result.fitted
+    if "pit" in wanted:
+        fits = {f.round: f for f in deg_result.fitted} if deg_result is not None else None
+        failed |= _fit_pit_loss(season, circuit, fits, cfg, log)
+    if circuit is None and wanted & {"race", "pit"}:
+        _write_strategy_report(season, cfg)
+    if failed:
+        raise typer.Exit(EXIT_FAILURE)
 
+
+def _fit_race_facts(
+    season: int, circuit: str | None, cfg: Settings, log: structlog.BoundLogger
+) -> bool:
+    """Build race facts; True if nothing could be built."""
+    from tyresim.data.circuits import CircuitsError
+    from tyresim.models.season import SeasonFitError
+    from tyresim.models.season_strategy import fit_race_facts
+
+    try:
+        result = fit_race_facts(season, cfg, log, circuit=circuit)
+    except (SeasonFitError, CircuitsError) as exc:
+        _fail(str(exc))
+    for f in result.facts:
+        base = (
+            "-".join(
+                [f.baseline.compounds[0][0]]
+                + [
+                    f"{lap}-{c[0]}"
+                    for lap, c in zip(f.baseline.pit_laps, f.baseline.compounds[1:], strict=True)
+                ]
+            )
+            if f.baseline
+            else "none"
+        )
+        events = ", ".join(f"{e.kind} {e.start_lap}-{e.end_lap}" for e in f.sc_events) or "none"
+        wet = " WET" if not f.dry else ""
+        typer.echo(
+            f"[{season} R{f.round:02d}] {_ascii(f.race_name)[:26]:<26} race facts: "
+            f"{f.n_laps} laps{wet}, baseline {base}, SC/VSC: {events}"
+        )
+    for round_num, reason in sorted(result.facts_failed.items()):
+        typer.echo(f"[{season} R{round_num:02d}] race facts FAILED  {_ascii(reason)}")
+    typer.echo(f"Race facts for {len(result.facts)} race(s), {len(result.facts_failed)} failed.")
+    return not result.facts
+
+
+def _fit_pit_loss(
+    season: int,
+    circuit: str | None,
+    fits: dict[int, DegFit] | None,
+    cfg: Settings,
+    log: structlog.BoundLogger,
+) -> bool:
+    """Measure pit loss; True if no race got a usable pit-loss model."""
+    from tyresim.models.season import SeasonFitError
+    from tyresim.models.season_strategy import fit_pit_season
+
+    try:
+        result = fit_pit_season(season, cfg, log, circuit=circuit, deg_fits=fits)
+    except SeasonFitError as exc:
+        _fail(str(exc))
+    for m in result.pit:
+        q1, q3 = m.green_quartiles
+        flags = f"  FLAGS: {', '.join(f.code for f in m.flags)}" if m.flags else ""
+        typer.echo(
+            f"[{season} R{m.round:02d}] {_ascii(m.race_name)[:26]:<26} pit loss "
+            f"{m.green_median:.1f} s [{q1:.1f}, {q3:.1f}] from {m.n_green} green stops{flags}"
+        )
+    for round_num, reason in sorted(result.pit_skipped.items()):
+        typer.echo(f"[{season} R{round_num:02d}] pit loss SKIPPED  {_ascii(reason)}")
+    usable = sum(m.usable for m in result.pit)
+    typer.echo(
+        f"Pit loss for {len(result.pit)} race(s) ({usable} usable), "
+        f"{len(result.pit_skipped)} skipped."
+    )
+    return usable == 0
+
+
+def _write_strategy_report(season: int, cfg: Settings) -> None:
+    from tyresim.data.io import write_text
+    from tyresim.eval.strategy_report import (
+        build_report,
+        report_dir,
+        report_json,
+        report_markdown,
+    )
+    from tyresim.models.season_strategy import load_all_race_facts, load_pit_models
+
+    data = build_report(
+        season,
+        load_all_race_facts(cfg.artifacts_dir),
+        load_pit_models(cfg.artifacts_dir, season),
+        cfg,
+    )
+    out = report_dir(cfg.reports_dir, season)
+    write_text(report_json(data), out / "report.json")
+    write_text(report_markdown(data), out / "report.md")
+    typer.echo(f"Strategy inputs report: {out / 'report.md'}")
+
+
+def _fit_degradation(
+    season: int,
+    circuit: str | None,
+    skip_validation: bool,
+    cfg: Settings,
+    log: structlog.BoundLogger,
+) -> SeasonFitResult:
+    """The degradation fit, validation and season report (Phase 2)."""
     from tyresim.data.io import write_text
     from tyresim.data.nominations import NominationsError
     from tyresim.eval.deg_report import fits_json, report_dir, report_markdown
@@ -255,7 +398,6 @@ def fit(
     from tyresim.models.season import SeasonFitError, fit_season
     from tyresim.viz.plots import deg_curve_figure, figures_html
 
-    cfg, log = _start("fit")
     try:
         result = fit_season(season, cfg, log, circuit=circuit)
     except (SeasonFitError, NominationsError) as exc:
@@ -334,8 +476,7 @@ def fit(
     if circuit is None:
         summary += f" Report: {out_dir / 'report.md'}"
     typer.echo(summary)
-    if n_fit == 0:
-        raise typer.Exit(EXIT_FAILURE)
+    return result
 
 
 @app.command()
