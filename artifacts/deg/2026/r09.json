@@ -1,12 +1,12 @@
 {
-  "config_hash": "f0074578ac22cac6",
+  "config_hash": "f1d6657c2e0bb35e",
   "data_hash": "aa6ea68ef1c1a93b",
   "flags": [
     "softer_degrades_slower:MEDIUM<HARD",
     "thin_data:SOFT",
     "sigma_fallback"
   ],
-  "git_sha": "2092cf36",
+  "git_sha": "c8b759c2",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.060939,

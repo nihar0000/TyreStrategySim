@@ -207,7 +207,7 @@ Plan approved 2026-11-23 (owner decisions: curated C-number file; build on 2024,
 | Within race: beats previous race (≥ 5 stints) | 15/15 | 11/15 | 11/14 |
 | GBM on residuals beats structured | 10/20 | 10/20 | 6/17 |
 | Across races: LORO / forward chaining beat constant pace | 6/20, 6/18 | 5/20, 8/19 | 6/17, 7/16 |
-| Predictive interval coverage (target 80 %) | 68 % | 68 % | 77 % |
+| Predictive interval coverage (target 80 %) | 68 % | 68 % | 75 % (77 % before the 2026 restart-lap fix, see Phase 3) |
 | Softer degrades faster (compound pairs) | 19/25 | 17/23 | 13/26 |
 
 - **2024 Monaco is now not fitted:** only 178 of 1,000 bootstrap resamples could separate

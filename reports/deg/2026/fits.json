@@ -1,6 +1,6 @@
 {
-  "config_hash": "f0074578ac22cac6",
-  "gamma_mean": -0.048864,
+  "config_hash": "f1d6657c2e0bb35e",
+  "gamma_mean": -0.048952,
   "interval_level": 0.8,
   "not_ingested": {
     "22": "skipped: race not finished",
@@ -16,7 +16,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 336,
-          "pooled_beta": 0.040341,
+          "pooled_beta": 0.040367,
           "stints": 22
         },
         "MEDIUM": {
@@ -26,7 +26,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 109,
-          "pooled_beta": 0.028846,
+          "pooled_beta": 0.028907,
           "stints": 15
         },
         "SOFT": {
@@ -36,7 +36,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 64,
-          "pooled_beta": 0.057802,
+          "pooled_beta": 0.057477,
           "stints": 9
         }
       },
@@ -84,7 +84,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 85,
-          "pooled_beta": 0.109033,
+          "pooled_beta": 0.109057,
           "stints": 10
         }
       },
@@ -168,7 +168,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 320,
-          "pooled_beta": 0.030849,
+          "pooled_beta": 0.030942,
           "stints": 15
         },
         "MEDIUM": {
@@ -178,7 +178,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 179,
-          "pooled_beta": 0.033077,
+          "pooled_beta": 0.033133,
           "stints": 21
         },
         "SOFT": {
@@ -188,7 +188,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 37,
-          "pooled_beta": 0.013506,
+          "pooled_beta": 0.013483,
           "stints": 4
         }
       },
@@ -231,42 +231,42 @@
     {
       "compounds": {
         "HARD": {
-          "beta": 0.024525,
-          "beta_hi": 0.053295,
-          "beta_lo": 0.00345,
+          "beta": 0.025325,
+          "beta_hi": 0.056247,
+          "beta_lo": 0.001137,
           "c_number": 3,
           "form": "linear",
           "laps": 204,
-          "pooled_beta": 0.035362,
+          "pooled_beta": 0.037848,
           "stints": 12
         },
         "MEDIUM": {
-          "beta": 0.028536,
-          "beta_hi": 0.056995,
-          "beta_lo": 0.009505,
+          "beta": 0.029222,
+          "beta_hi": 0.060277,
+          "beta_lo": 0.010097,
           "c_number": 4,
           "form": "linear + cliff@13",
           "laps": 424,
-          "pooled_beta": 0.036193,
+          "pooled_beta": 0.036968,
           "stints": 19
         },
         "SOFT": {
-          "beta": 0.023496,
-          "beta_hi": 0.043339,
-          "beta_lo": -0.097851,
+          "beta": 0.025868,
+          "beta_hi": 0.048324,
+          "beta_lo": -0.015621,
           "c_number": 5,
           "form": "linear",
-          "laps": 175,
-          "pooled_beta": 0.037627,
-          "stints": 21
+          "laps": 170,
+          "pooled_beta": 0.033833,
+          "stints": 17
         }
       },
-      "cv_mae": 1.644448,
-      "cv_mae_linear": 1.661801,
+      "cv_mae": 1.152499,
+      "cv_mae_linear": 1.171592,
       "flags": [
         {
           "code": "softer_degrades_slower:SOFT<MEDIUM",
-          "message": "SOFT beta = 0.023 below MEDIUM beta = 0.029 s/lap (bootstrap P = 0.70)"
+          "message": "SOFT beta = 0.026 below MEDIUM beta = 0.029 s/lap (bootstrap P = 0.72)"
         },
         {
           "code": "sigma_fallback",
@@ -274,15 +274,15 @@
         }
       ],
       "gamma": {
-        "estimate": -0.024299,
-        "hi": -0.00515,
-        "lo": -0.050326
+        "estimate": -0.025802,
+        "hi": -0.005707,
+        "lo": -0.049737
       },
-      "model_ready_laps": 803,
+      "model_ready_laps": 798,
       "multi_stint_drivers": 18,
       "race_name": "Monaco Grand Prix",
       "round": 6,
-      "sigma_pooled": 0.48187,
+      "sigma_pooled": 0.472882,
       "skipped": null,
       "thin_compounds": []
     },
@@ -305,7 +305,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 156,
-          "pooled_beta": 0.163821,
+          "pooled_beta": 0.163798,
           "stints": 18
         },
         "SOFT": {
@@ -315,7 +315,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 64,
-          "pooled_beta": 0.044891,
+          "pooled_beta": 0.044995,
           "stints": 13
         }
       },
@@ -353,7 +353,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 420,
-          "pooled_beta": 0.074161,
+          "pooled_beta": 0.074164,
           "stints": 24
         },
         "MEDIUM": {
@@ -363,7 +363,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 304,
-          "pooled_beta": 0.074647,
+          "pooled_beta": 0.074651,
           "stints": 28
         },
         "SOFT": {
@@ -373,7 +373,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 81,
-          "pooled_beta": 0.049592,
+          "pooled_beta": 0.049157,
           "stints": 7
         }
       },
@@ -475,7 +475,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 59,
-          "pooled_beta": 0.071116,
+          "pooled_beta": 0.071279,
           "stints": 11
         }
       },
@@ -515,7 +515,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 450,
-          "pooled_beta": 0.083568,
+          "pooled_beta": 0.083578,
           "stints": 28
         },
         "MEDIUM": {
@@ -525,7 +525,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 245,
-          "pooled_beta": 0.049388,
+          "pooled_beta": 0.04944,
           "stints": 19
         },
         "SOFT": {
@@ -535,7 +535,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 174,
-          "pooled_beta": 0.053762,
+          "pooled_beta": 0.053526,
           "stints": 16
         }
       },
@@ -580,7 +580,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 238,
-          "pooled_beta": 0.052819,
+          "pooled_beta": 0.05305,
           "stints": 14
         },
         "MEDIUM": {
@@ -590,7 +590,7 @@
           "c_number": 4,
           "form": "warm-up + linear + cliff@28",
           "laps": 241,
-          "pooled_beta": 0.040301,
+          "pooled_beta": 0.040408,
           "stints": 12
         },
         "SOFT": {
@@ -600,7 +600,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 42,
-          "pooled_beta": 0.037894,
+          "pooled_beta": 0.037468,
           "stints": 4
         }
       },
@@ -648,7 +648,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 104,
-          "pooled_beta": 0.053305,
+          "pooled_beta": 0.053425,
           "stints": 12
         },
         "SOFT": {
@@ -658,7 +658,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 48,
-          "pooled_beta": 0.041464,
+          "pooled_beta": 0.041581,
           "stints": 6
         }
       },
@@ -704,7 +704,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 215,
-          "pooled_beta": 0.033308,
+          "pooled_beta": 0.033332,
           "stints": 16
         },
         "SOFT": {
@@ -714,7 +714,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 154,
-          "pooled_beta": 0.018688,
+          "pooled_beta": 0.018674,
           "stints": 14
         }
       },
@@ -759,7 +759,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 334,
-          "pooled_beta": 0.046399,
+          "pooled_beta": 0.04643,
           "stints": 20
         },
         "SOFT": {
@@ -769,7 +769,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 374,
-          "pooled_beta": 0.058833,
+          "pooled_beta": 0.058638,
           "stints": 23
         }
       },
@@ -808,7 +808,7 @@
           "c_number": 3,
           "form": "linear",
           "laps": 117,
-          "pooled_beta": 0.076335,
+          "pooled_beta": 0.07635,
           "stints": 9
         },
         "SOFT": {
@@ -818,7 +818,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 254,
-          "pooled_beta": 0.050346,
+          "pooled_beta": 0.050383,
           "stints": 25
         }
       },
@@ -856,7 +856,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 195,
-          "pooled_beta": 0.041904,
+          "pooled_beta": 0.041924,
           "stints": 16
         },
         "SOFT": {
@@ -866,7 +866,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 371,
-          "pooled_beta": 0.035779,
+          "pooled_beta": 0.035734,
           "stints": 32
         }
       },
@@ -911,7 +911,7 @@
           "c_number": 4,
           "form": "linear",
           "laps": 88,
-          "pooled_beta": 0.038334,
+          "pooled_beta": 0.038453,
           "stints": 10
         },
         "SOFT": {
@@ -921,7 +921,7 @@
           "c_number": 5,
           "form": "linear",
           "laps": 131,
-          "pooled_beta": 0.03174,
+          "pooled_beta": 0.031361,
           "stints": 17
         }
       },
