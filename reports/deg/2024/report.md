@@ -17,7 +17,7 @@ gamma = race-progress slope (fuel burn + track evolution, s/lap; negative = car 
 | 5 | Chinese Grand Prix | -0.083 [-0.099, -0.075] | C2 0.116 [0.104, 0.142] | C3 0.149 [0.138, 0.184] | - | 0.30 | thin_data:SOFT, sigma_fallback |
 | 6 | Miami Grand Prix | -0.061 [-0.067, -0.053] | C2 0.040 [0.028, 0.051] | C3 0.026 [0.011, 0.043] | - | 0.26 | softer_degrades_slower:MEDIUM<HARD, thin_data:SOFT, sigma_fallback |
 | 7 | Emilia Romagna Grand Prix | -0.039 [-0.043, -0.035] | C3 0.046 [0.039, 0.052] | C4 0.067 [0.059, 0.074] | - | 0.28 | thin_data:SOFT, sigma_fallback |
-| 8 | Monaco Grand Prix | - | - | - | - | - | not fitted: only 178 of 1000 bootstrap resamples could separate fuel/track from tyre age; too weakly identified for an honest interval |
+| 8 | Monaco Grand Prix | - | - | - | - | - | not fitted: only 178 of 1000 bootstrap resamples could separate fuel/track from tyre age (or be fitted at all); too weakly identified for an honest interval |
 | 9 | Canadian Grand Prix | - | - | - | - | - | not fitted: race excluded by cleaning (wet or disrupted) |
 | 10 | Spanish Grand Prix | -0.058 [-0.060, -0.056] | C1 0.076 [0.068, 0.083] | C2 0.079 [0.072, 0.089] | C3 0.080 [0.068, 0.093] (linear + cliff@12) | 0.30 | - |
 | 11 | Austrian Grand Prix | -0.027 [-0.030, -0.025] | C3 0.061 [0.056, 0.065] | C4 0.089 [0.080, 0.097] | - | 0.24 | thin_data:SOFT |
@@ -100,7 +100,7 @@ Across races (spec section 9: slopes learned from other races, applied to this o
 - leave-one-race-out: 6 of 20
 - forward chaining (earlier races only): 6 of 18
 
-Stint-slope interval coverage (target 80%): parameter 18%, predictive 68% over 721 stints. CV folds skipped as unidentifiable: 0; fold fits that hit max_iter: 0.
+Stint-slope interval coverage (target 80%): parameter 18%, predictive 68% over 721 stints. CV folds skipped (unidentifiable or optimiser failure): 0; scored folds left out of the coverage (no bootstrap interval): 0; fold and calibration fits that hit max_iter: 0.
 
 LORO and Fwd columns show the transferred curve's MAE with constant pace on the same stints in brackets.
 

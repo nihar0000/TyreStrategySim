@@ -4,7 +4,7 @@
   "flags": [
     "thin_data:SOFT"
   ],
-  "git_sha": "a1355942",
+  "git_sha": "2092cf36",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.061004,

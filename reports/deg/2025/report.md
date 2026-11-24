@@ -98,7 +98,7 @@ Across races (spec section 9: slopes learned from other races, applied to this o
 - leave-one-race-out: 5 of 20
 - forward chaining (earlier races only): 8 of 19
 
-Stint-slope interval coverage (target 80%): parameter 22%, predictive 68% over 659 stints. CV folds skipped as unidentifiable: 0; fold fits that hit max_iter: 0.
+Stint-slope interval coverage (target 80%): parameter 22%, predictive 68% over 659 stints. CV folds skipped (unidentifiable or optimiser failure): 0; scored folds left out of the coverage (no bootstrap interval): 0; fold and calibration fits that hit max_iter: 0.
 
 LORO and Fwd columns show the transferred curve's MAE with constant pace on the same stints in brackets.
 

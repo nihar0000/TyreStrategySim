@@ -5,7 +5,7 @@
     "softer_degrades_slower:SOFT<MEDIUM",
     "thin_data:HARD"
   ],
-  "git_sha": "a1355942",
+  "git_sha": "2092cf36",
   "kind": "deg_race",
   "metrics": {
     "beta:MEDIUM": 0.055178,

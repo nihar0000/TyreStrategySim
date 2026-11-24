@@ -184,9 +184,17 @@ Plan approved 2026-11-23 (owner decisions: curated C-number file; build on 2024,
   - `/pr-review-toolkit:review-pr` (code, tests, silent failures, comments; the type-design
     reviewer was stopped). 1 critical (unweighted τ² turned partial pooling into full pooling)
     and 13 important issues, all fixed in 8f833eb, ad3b429 and a135594.
+  - Final re-review of those fixes: 2 important and 2 minor issues, plus QA minors.
+    All fixed in 2092cf3:
+    - optimiser failures no longer crash validation or lose a race in the bootstrap;
+    - a failed `--circuit` refit removes the old model;
+    - calibration skips are counted;
+    - the pooling se level comes from config.
+    qa-engineer: PASS WITH ISSUES (minor only, addressed).
 - ✅ Data: 2025 ingested and cleaned (23/24 rounds) and 2026 (21 rounds; Qatar and Abu Dhabi not
   yet raced).
-- ✅ Final fits of 2024, 2025 and 2026 at a135594 (every artifact sidecar: git_sha a1355942).
+- ✅ Final fits of 2024, 2025 and 2026 at 2092cf3 (every artifact sidecar: git_sha 2092cf36).
+  The headline numbers are unchanged from a135594, and the model payloads are byte-identical.
   Reports: `reports/deg/{2024,2025,2026}/report.md`.
 
 ### Results (from the final reports)
@@ -215,7 +223,7 @@ Plan approved 2026-11-23 (owner decisions: curated C-number file; build on 2024,
   Pirelli engineer's quote (methodology §2.8). Exceptions are flagged in every report.
 
 ### Next
-- Final re-review of the PR fixes, then open the Phase 2 PR (merge to `main`).
+- Open the Phase 2 PR (`feat/phase2-degradation` → `main`) and merge it after review.
 - Then plan Phase 3 (pit loss, Safety Car model, simulator) in plan mode.
 
 ### Decisions

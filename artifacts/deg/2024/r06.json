@@ -6,7 +6,7 @@
     "thin_data:SOFT",
     "sigma_fallback"
   ],
-  "git_sha": "a1355942",
+  "git_sha": "2092cf36",
   "kind": "deg_race",
   "metrics": {
     "beta:HARD": 0.040099,

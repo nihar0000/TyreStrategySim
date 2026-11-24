@@ -1,6 +1,7 @@
 {
   "races": [
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.133333,
       "coverage_predictive": 0.755556,
       "fits_not_converged": 0,
@@ -35,6 +36,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.272727,
       "coverage_predictive": 0.636364,
       "fits_not_converged": 0,
@@ -69,6 +71,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.081081,
       "coverage_predictive": 0.567568,
       "fits_not_converged": 0,
@@ -103,6 +106,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.171429,
       "coverage_predictive": 0.685714,
       "fits_not_converged": 0,
@@ -137,6 +141,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.166667,
       "coverage_predictive": 0.9,
       "fits_not_converged": 0,
@@ -171,6 +176,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.15625,
       "coverage_predictive": 0.59375,
       "fits_not_converged": 0,
@@ -205,6 +211,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.114286,
       "coverage_predictive": 0.6,
       "fits_not_converged": 0,
@@ -239,6 +246,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": null,
       "coverage_predictive": null,
       "fits_not_converged": 0,
@@ -263,6 +271,7 @@
       "slope_error": {}
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": null,
       "coverage_predictive": null,
       "fits_not_converged": 0,
@@ -287,6 +296,7 @@
       "slope_error": {}
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.211538,
       "coverage_predictive": 0.75,
       "fits_not_converged": 0,
@@ -321,6 +331,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.134615,
       "coverage_predictive": 0.557692,
       "fits_not_converged": 0,
@@ -355,6 +366,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": null,
       "coverage_predictive": null,
       "fits_not_converged": 0,
@@ -379,6 +391,7 @@
       "slope_error": {}
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.222222,
       "coverage_predictive": 0.6,
       "fits_not_converged": 0,
@@ -413,6 +426,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.125,
       "coverage_predictive": 0.96875,
       "fits_not_converged": 0,
@@ -447,6 +461,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.153846,
       "coverage_predictive": 0.641026,
       "fits_not_converged": 0,
@@ -481,6 +496,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.184211,
       "coverage_predictive": 0.578947,
       "fits_not_converged": 0,
@@ -515,6 +531,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.066667,
       "coverage_predictive": 0.733333,
       "fits_not_converged": 0,
@@ -549,6 +566,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.411765,
       "coverage_predictive": 0.882353,
       "fits_not_converged": 0,
@@ -583,6 +601,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.194444,
       "coverage_predictive": 0.527778,
       "fits_not_converged": 0,
@@ -617,6 +636,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.235294,
       "coverage_predictive": 0.617647,
       "fits_not_converged": 0,
@@ -651,6 +671,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": null,
       "coverage_predictive": null,
       "fits_not_converged": 0,
@@ -675,6 +696,7 @@
       "slope_error": {}
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.2,
       "coverage_predictive": 0.628571,
       "fits_not_converged": 0,
@@ -709,6 +731,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.153846,
       "coverage_predictive": 0.769231,
       "fits_not_converged": 0,
@@ -743,6 +766,7 @@
       }
     },
     {
+      "calibration_folds_skipped": 0,
       "coverage_param": 0.28125,
       "coverage_predictive": 0.6875,
       "fits_not_converged": 0,
@@ -782,6 +806,7 @@
     "beats_constant": 19,
     "beats_no_progress": 20,
     "beats_prev_race": 15,
+    "calibration_folds_skipped": 0,
     "compared_constant": 20,
     "compared_fwd": 18,
     "compared_gbm": 20,

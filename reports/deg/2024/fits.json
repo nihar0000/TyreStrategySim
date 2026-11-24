@@ -362,7 +362,7 @@
       "model_ready_laps": 615,
       "race_name": "Monaco Grand Prix",
       "round": 8,
-      "skipped": "only 178 of 1000 bootstrap resamples could separate fuel/track from tyre age; too weakly identified for an honest interval"
+      "skipped": "only 178 of 1000 bootstrap resamples could separate fuel/track from tyre age (or be fitted at all); too weakly identified for an honest interval"
     },
     {
       "flags": [],
