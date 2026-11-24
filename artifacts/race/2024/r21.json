@@ -1,0 +1,25 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "b13cac116466dfc6",
+  "flags": [
+    "no_baseline: no finisher ran an all-dry, two-compound plan",
+    "red_flag: simulated as a Safety Car (free tyre change not modelled)"
+  ],
+  "git_sha": "d99726cf",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 58.0,
+    "n_laps": 69.0
+  },
+  "model_version": "race-facts-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "f2d70d2c6a52b81c44e4e9d4ef2b6ad36b6894efa23fc8fb76f62b97995ce67a",
+  "race_name": "S\u00e3o Paulo Grand Prix",
+  "round": 21,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    21
+  ]
+}

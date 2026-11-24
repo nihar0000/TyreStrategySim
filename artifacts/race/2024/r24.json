@@ -1,0 +1,22 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "b13cac116466dfc6",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 55.0,
+    "n_laps": 58.0
+  },
+  "model_version": "race-facts-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "41089ac12870c40af913f64ece4e5aaf4f393d0218f980b4b11597567ebe8283",
+  "race_name": "Abu Dhabi Grand Prix",
+  "round": 24,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    24
+  ]
+}

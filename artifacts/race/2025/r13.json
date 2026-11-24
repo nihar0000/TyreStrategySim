@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "f5bd3e09159275c0",
+  "flags": [
+    "no_baseline: no finisher ran an all-dry, two-compound plan"
+  ],
+  "git_sha": "d99726cf",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 43.0,
+    "n_laps": 44.0
+  },
+  "model_version": "race-facts-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "b695b8195ec3eb5f325afa58e99887af2bcb3b6215805d6195d8830d5506cb88",
+  "race_name": "Belgian Grand Prix",
+  "round": 13,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    13
+  ]
+}

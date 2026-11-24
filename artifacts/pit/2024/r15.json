@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "0f290819f008ae14",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 23.291173,
+    "green_q1_s": 22.837898,
+    "green_q3_s": 24.318457,
+    "n_green": 26.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "a6f14837fca0384582fe60e307d8e22ee7087fc29804a61ada37517eff5b2779",
+  "race_name": "Dutch Grand Prix",
+  "round": 15,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    15
+  ]
+}

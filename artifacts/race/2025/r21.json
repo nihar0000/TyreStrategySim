@@ -1,0 +1,22 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "f5bd3e09159275c0",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 64.0,
+    "n_laps": 71.0
+  },
+  "model_version": "race-facts-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "2c812171fe8b4d295c814853cc0b0fb9718fcabe08216cfa34cdcb74f63f392e",
+  "race_name": "S\u00e3o Paulo Grand Prix",
+  "round": 21,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    21
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "b13cac116466dfc6",
+  "flags": [
+    "no_baseline: no finisher ran an all-dry, two-compound plan"
+  ],
+  "git_sha": "d99726cf",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 59.0,
+    "n_laps": 70.0
+  },
+  "model_version": "race-facts-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "4586a83fca08c5b401d9d7de92f16b219edd3646451b6a2e52e6e643f885f904",
+  "race_name": "Canadian Grand Prix",
+  "round": 9,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    9
+  ]
+}

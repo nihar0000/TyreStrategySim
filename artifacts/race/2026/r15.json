@@ -1,0 +1,22 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "b185f57085390ca9",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 42.0,
+    "n_laps": 51.0
+  },
+  "model_version": "race-facts-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "44c7294dac2d8faf591a9681eaaf4d7d78007a104580f03e9dd75784aaf7986e",
+  "race_name": "Azerbaijan Grand Prix",
+  "round": 15,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    15
+  ]
+}

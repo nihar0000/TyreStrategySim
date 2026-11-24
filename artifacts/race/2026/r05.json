@@ -1,0 +1,22 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "b185f57085390ca9",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 62.0,
+    "n_laps": 68.0
+  },
+  "model_version": "race-facts-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "00a183db760ae780fbd16e0599055f0bc9a110f35197fd2064e2c4e91978bf1a",
+  "race_name": "Canadian Grand Prix",
+  "round": 5,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    5
+  ]
+}

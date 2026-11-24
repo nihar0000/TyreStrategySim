@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "61d44ccddaf4e6f3",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 22.202214,
+    "green_q1_s": 21.011553,
+    "green_q3_s": 24.159421,
+    "n_green": 5.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "5b2666061636ade99842ba9eec0863b6bf5756de943f3f117fa58d4c98d65661",
+  "race_name": "Saudi Arabian Grand Prix",
+  "round": 2,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    2
+  ]
+}

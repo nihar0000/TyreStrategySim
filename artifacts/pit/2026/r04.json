@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "fe46d32dbd80b9b9",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 19.89765,
+    "green_q1_s": 19.457728,
+    "green_q3_s": 20.220974,
+    "n_green": 18.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "13657dc555b36e0ded336ac0446d69e6b4b1de886e8c10ba80c5f6fada738ded",
+  "race_name": "Miami Grand Prix",
+  "round": 4,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    4
+  ]
+}

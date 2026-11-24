@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "9398c6b34997cea4",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 23.638254,
+    "green_q1_s": 22.85909,
+    "green_q3_s": 25.476654,
+    "n_green": 18.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "7987d0bdabe047e90b7bd2339d608f159a486b1fa9a280f104d425594c637404",
+  "race_name": "Mexico City Grand Prix",
+  "round": 20,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    20
+  ]
+}

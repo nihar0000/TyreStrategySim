@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "828c66e74f52f72e",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 20.038806,
+    "green_q1_s": 19.446233,
+    "green_q3_s": 20.979567,
+    "n_green": 29.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "cf87be04ff29027078ebf9caac089ffd58debbd01b5e0916cf8b5a30813f6c00",
+  "race_name": "Canadian Grand Prix",
+  "round": 10,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    10
+  ]
+}

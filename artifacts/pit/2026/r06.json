@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "b9ac814e8df6f600",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 23.722476,
+    "green_q1_s": 22.699937,
+    "green_q3_s": 24.387965,
+    "n_green": 17.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "3d35da71f2892947c05b4599aaeb91bc56f528714b08899ea661617c9fb7530d",
+  "race_name": "Monaco Grand Prix",
+  "round": 6,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    6
+  ]
+}

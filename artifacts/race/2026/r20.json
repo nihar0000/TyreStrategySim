@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "b185f57085390ca9",
+  "flags": [
+    "no_baseline: no finisher ran an all-dry, two-compound plan"
+  ],
+  "git_sha": "d99726cf",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 70.0,
+    "n_laps": 71.0
+  },
+  "model_version": "race-facts-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "c6ab2a142337fdf1952929c07288e274cb963674094a024e583534515a099bf4",
+  "race_name": "Brazilian Grand Prix",
+  "round": 20,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    20
+  ]
+}

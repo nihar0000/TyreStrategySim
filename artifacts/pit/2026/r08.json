@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "c269b96cdb45661e",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 22.052031,
+    "green_q1_s": 21.55289,
+    "green_q3_s": 22.792742,
+    "n_green": 33.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "3e45906a04f98f221abc776c0eda143506f512e9ce43a2e05872c0bbfab0cc09",
+  "race_name": "Austrian Grand Prix",
+  "round": 8,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    8
+  ]
+}

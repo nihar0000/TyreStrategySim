@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "b185f57085390ca9",
+  "flags": [
+    "red_flag: simulated as a Safety Car (free tyre change not modelled)"
+  ],
+  "git_sha": "d99726cf",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 68.0,
+    "n_laps": 78.0
+  },
+  "model_version": "race-facts-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "cd238805affe9746257280df3c1565a25505a2314177e22fbf5000c1e47c7cf8",
+  "race_name": "Monaco Grand Prix",
+  "round": 6,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    6
+  ]
+}

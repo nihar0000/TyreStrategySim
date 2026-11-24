@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "f3c5333a000537ef",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 23.82352,
+    "green_q1_s": 23.13461,
+    "green_q3_s": 23.989055,
+    "n_green": 9.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "f670c9f33ab80beaf2cdf8a26d4e99d321116e7564cccd42abd945f34a0e3719",
+  "race_name": "Japanese Grand Prix",
+  "round": 3,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    3
+  ]
+}

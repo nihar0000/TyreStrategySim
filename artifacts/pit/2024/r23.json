@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "d6ac90c58d063b42",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 26.960488,
+    "green_q1_s": 26.936105,
+    "green_q3_s": 32.056467,
+    "n_green": 5.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "64eda72f9cb189fed4b6baac8de9fb59c4a9aff3c00509c5464ffc37b3e9f98f",
+  "race_name": "Qatar Grand Prix",
+  "round": 23,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    23
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "851d9d2a53d5b289",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 21.311118,
+    "green_q1_s": 20.565945,
+    "green_q3_s": 23.381837,
+    "n_green": 24.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "3fbc4b8dfa3342fb18bc79eba1729eed800a1ab495bf95c0bd7f84c3a19255c9",
+  "race_name": "Hungarian Grand Prix",
+  "round": 14,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    14
+  ]
+}

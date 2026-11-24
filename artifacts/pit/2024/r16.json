@@ -1,0 +1,24 @@
+{
+  "config_hash": "16e801ddd12c91ba",
+  "data_hash": "96d26da8593106d0",
+  "flags": [],
+  "git_sha": "d99726cf",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 26.183009,
+    "green_q1_s": 25.294832,
+    "green_q3_s": 26.941809,
+    "n_green": 29.0
+  },
+  "model_version": "pit-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "94ef417a71e43a9ae0369d4cae725c0c7516fc49a7ba7e8a566c2d3014034ca6",
+  "race_name": "Italian Grand Prix",
+  "round": 16,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    16
+  ]
+}
