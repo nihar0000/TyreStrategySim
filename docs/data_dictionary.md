@@ -130,10 +130,21 @@ Message patterns the cleaner relies on (exact text observed):
 | Event | Messages |
 |---|---|
 | Safety Car | `SAFETY CAR DEPLOYED` → `SAFETY CAR IN THIS LAP` → `TRACK CLEAR` (scope Track, flag CLEAR) |
-| Virtual Safety Car | `VIRTUAL SAFETY CAR DEPLOYED` → `VIRTUAL SAFETY CAR ENDING` → `TRACK CLEAR` |
+| Virtual Safety Car | 2024–2025: `VIRTUAL SAFETY CAR DEPLOYED` → `VIRTUAL SAFETY CAR ENDING` → `TRACK CLEAR`. **2026: `VSC DEPLOYED` → `VSC ENDING` → `TRACK CLEAR`** (every 2026 VSC; checked 2026-11-24 on all 21 ingested races). Both wordings are classified as VSC. |
 | Red flag | `RED FLAG` (flag RED) → `TRACK CLEAR` → `SESSION STARTED` |
 | Local yellow | `YELLOW IN TRACK SECTOR 4` / `DOUBLE YELLOW IN TRACK SECTOR 4` → `CLEAR IN TRACK SECTOR 4` |
 | Deleted lap | `CAR 4 (NOR) TIME 1:37.787 DELETED - TRACK LIMITS AT TURN 15 LAP 3 18:08:35`, or `... AT TURN 15 (NEXT LAP)` (no lap number) |
+
+**Typed neutralisations** (`data/clean.py: neutralisations`). Each SC / VSC / red-flag window from
+the table above gets a kind and race control's `lap_number` (the leader's lap) at its opening and
+closing messages. A period that escalates takes its most severe kind (VSC → SC counts as SC,
+SC → red as RED). Counts over all ingested races, wet ones included:
+
+| Season | SC | VSC | Red |
+|---|---|---|---|
+| 2024 | 12 | 7 | 3 |
+| 2025 | 14 | 13 | 0 |
+| 2026 | 15 | 24 | 0 |
 
 ### `weather.parquet`
 
