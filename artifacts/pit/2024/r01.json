@@ -1,18 +1,18 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "ac72b2cf4a8d39a3",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
-    "green_median_s": 24.53961,
-    "green_q1_s": 24.050124,
-    "green_q3_s": 25.37642,
-    "n_green": 42.0
+    "green_median_s": 24.466611,
+    "green_q1_s": 23.985476,
+    "green_q3_s": 25.037259,
+    "n_green": 40.0
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "61765d51df0093d3089fdc6ae40633874ca965f823c0e4aa3354dffcf3797d88",
+  "payload_sha256": "a5301b0b9b9cece853133b89b589b578165790f05798043e081b900431af8b71",
   "race_name": "Bahrain Grand Prix",
   "round": 1,
   "schema_version": 1,

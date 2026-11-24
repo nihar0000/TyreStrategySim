@@ -1,18 +1,18 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "6601dba2bec1633b",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
-    "green_median_s": 30.389914,
-    "green_q1_s": 29.394735,
-    "green_q3_s": 31.985271,
-    "n_green": 23.0
+    "green_median_s": 30.33213,
+    "green_q1_s": 29.344095,
+    "green_q3_s": 31.638682,
+    "n_green": 22.0
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "7bdb23e9f4c67fa06941069d4fe5ce4965978312091524f3b131b1c144281b0c",
+  "payload_sha256": "37508fcb32a1b74e8963d643f06ed4df4622220aba171cee7f2f390908c3310e",
   "race_name": "Singapore Grand Prix",
   "round": 18,
   "schema_version": 1,

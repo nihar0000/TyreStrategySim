@@ -1,10 +1,10 @@
 # Strategy inputs 2026: pit loss and Safety Car risk
 
-Config hash `16e801ddd12c91ba`. Built from the saved race-facts and pit-loss artifacts: exactly what `tyresim simulate` / `optimise` use. Each race's Safety Car risk leaves that race out.
+Config hash `f69d82594525741a`. Built from the saved race-facts and pit-loss artifacts: exactly what `tyresim simulate` / `optimise` use. Each race's Safety Car risk leaves that race out.
 
 ## Season numbers
 
-- Slow-stop tail: P(slow) = 0.118, excess beyond 3 s ~ exponential, mean 4.6 s (data (n=271 stops, 32 slow)).
+- Slow-stop tail: P(slow) = 0.105, excess beyond 3 s ~ exponential, mean 3.7 s (data (n=266 stops, 28 slow)).
 - Pit loss under SC: x0.40 (config (SC not estimated from lap times; measured median 0.90, n=39)).
 - Pit loss under VSC: x0.82 (data (n=70)).
 - Deployments per 100 green laps: SC 1.34, VSC 2.12 (2026: 12 deployments in 895 laps (17 races); 2026: 19 deployments in 895 laps (17 races)).
@@ -16,22 +16,22 @@ Green stop: (in-lap + out-lap) minus the degradation model's laps for that car. 
 
 | R | Race | Venue | Green stops | Median [IQR] | SE | Lane | SC / VSC stops | Flags |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Australian Grand Prix | albert_park | 9 | 25.0 [22.3, 39.3] | 5.27 | 19.0 | 0 / 20 | - |
-| 2 | Chinese Grand Prix | shanghai | 5 | 32.1 [27.8, 36.1] | 3.43 | 23.3 | 9 / 0 | - |
+| 1 | Australian Grand Prix | albert_park | 8 | 24.6 [21.9, 30.0] | 1.22 | 19.0 | 0 / 20 | - |
+| 2 | Chinese Grand Prix | shanghai | 5 | 32.1 [27.8, 36.1] | 1.17 | 23.3 | 9 / 0 | - |
 | 3 | Japanese Grand Prix | suzuka | 9 | 23.8 [23.1, 24.0] | 0.26 | 23.7 | 14 / 0 | - |
 | 4 | Miami Grand Prix | miami | 18 | 19.9 [19.5, 20.2] | 0.17 | 23.1 | 2 / 0 | - |
 | 6 | Monaco Grand Prix | monaco | 17 | 23.7 [22.7, 24.4] | 0.38 | 25.0 | 2 / 0 | - |
-| 7 | Barcelona Grand Prix | barcelona | 40 | 24.7 [23.5, 25.3] | 0.26 | 22.6 | 0 / 4 | - |
+| 7 | Barcelona Grand Prix | barcelona | 40 | 24.7 [23.5, 25.3] | 0.25 | 22.6 | 0 / 4 | - |
 | 8 | Austrian Grand Prix | red_bull_ring | 33 | 22.1 [21.6, 22.8] | 0.20 | 21.6 | 0 / 5 | - |
-| 9 | British Grand Prix | silverstone | 19 | 20.9 [19.8, 24.8] | 1.05 | 29.0 | 9 / 6 | - |
-| 10 | Belgian Grand Prix | spa | 5 | 20.6 [19.6, 22.0] | 0.99 | 24.2 | 1 / 11 | - |
+| 9 | British Grand Prix | silverstone | 17 | 20.7 [19.8, 21.6] | 0.30 | 28.9 | 9 / 6 | - |
+| 10 | Belgian Grand Prix | spa | 5 | 20.6 [19.6, 22.0] | 0.69 | 24.2 | 1 / 11 | - |
 | 11 | Hungarian Grand Prix | hungaroring | 36 | 22.8 [21.4, 23.6] | 0.35 | 21.9 | 0 / 7 | - |
 | 13 | Italian Grand Prix | monza | 2 | 32.6 [30.9, 34.3] | 2.23 | 28.8 | 0 / 7 | pit_too_few_green_stops |
-| 14 | Spanish Grand Prix | madrid | 14 | 27.3 [26.6, 28.4] | 0.46 | 31.4 | 0 / 11 | - |
+| 14 | Spanish Grand Prix | madrid | 14 | 27.3 [26.6, 28.4] | 0.39 | 31.4 | 0 / 11 | - |
 | 15 | Azerbaijan Grand Prix | baku | 2 | 26.6 [24.7, 28.6] | 2.60 | 21.8 | 1 / 0 | pit_too_few_green_stops |
-| 17 | Singapore Grand Prix | marina_bay | 17 | 24.6 [23.7, 25.2] | 0.34 | 24.4 | 0 / 4 | - |
-| 18 | United States Grand Prix | cota | 30 | 21.7 [21.3, 23.9] | 0.44 | 24.2 | 0 / 1 | - |
-| 19 | Mexico City Grand Prix | mexico_city | 19 | 23.9 [23.0, 27.2] | 0.89 | 22.8 | 2 / 1 | - |
+| 17 | Singapore Grand Prix | marina_bay | 17 | 24.6 [23.7, 25.2] | 0.31 | 24.4 | 0 / 4 | - |
+| 18 | United States Grand Prix | cota | 29 | 21.6 [21.3, 23.2] | 0.15 | 24.2 | 0 / 1 | - |
+| 19 | Mexico City Grand Prix | mexico_city | 18 | 24.1 [23.1, 27.4] | 0.30 | 22.8 | 2 / 1 | - |
 | 21 | Las Vegas Grand Prix | las_vegas | 1 | 48.1 [48.1, 48.1] | 0.00 | 33.1 | 1 / 0 | pit_too_few_green_stops, pit_loss_out_of_range |
 
 ## Safety Car risk and race facts

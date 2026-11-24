@@ -1,8 +1,8 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "bf45b7028eace02b",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 18.809876,
@@ -12,7 +12,7 @@
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "63aa660202979fbc1a08d9ac4c4dfd9778d92e6e55c2df5f2c69a95d0de91349",
+  "payload_sha256": "b97a540be14023f710a2e01677d3e83e69cb303c7deab73d5b351b43a989cac2",
   "race_name": "Belgian Grand Prix",
   "round": 14,
   "schema_version": 1,

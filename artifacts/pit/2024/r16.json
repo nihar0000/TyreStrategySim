@@ -1,8 +1,8 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "96d26da8593106d0",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 26.183009,
@@ -12,7 +12,7 @@
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "94ef417a71e43a9ae0369d4cae725c0c7516fc49a7ba7e8a566c2d3014034ca6",
+  "payload_sha256": "2b370caa2a2c29b8f81738ac914573cd7aa6bd7abedeed785084eda89d95a784",
   "race_name": "Italian Grand Prix",
   "round": 16,
   "schema_version": 1,

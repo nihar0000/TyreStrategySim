@@ -1,8 +1,8 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "4f52b67bb84efeb2",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 22.36155,
@@ -12,7 +12,7 @@
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "ecf421d443e6ccff9c835fcd9c68767321cd8b4617cde7319b4c96a38fbd7f18",
+  "payload_sha256": "7d9bdf170b9d76327d99c8d9f87936fc7bb3089e57dc3196194b029e912aed51",
   "race_name": "Azerbaijan Grand Prix",
   "round": 17,
   "schema_version": 1,

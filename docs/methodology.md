@@ -346,9 +346,9 @@ the stops that aren't slow, a robust σ) and the median's standard error (√(π
 are left out of that spread because the simulator draws them from the season's slow-stop tail;
 counting them twice would make a race with few stops look wildly variable. A green stop below
 10 s or more than 20 s above its race's median is left out altogether (a garage visit or repair,
-not a stop anyone plans: 2026 Australia had one at 1,091 s). A race needs at least 5 measurable green stops. Three 2026
-races don't have them (Monza, Baku, Las Vegas: nearly everyone stopped under a red flag or Safety
-Car), so they can't be optimised. The simulator samples the race's median from its standard error
+not a stop anyone plans: 2026 Australia had one at 1,091 s). A race needs at least 5 measurable green stops. Five races
+don't have them (2024 Saudi Arabia and Qatar, 2026 Monza, Baku and Las Vegas: nearly everyone
+stopped under a Safety Car or red flag), so they can't be optimised. The simulator samples the race's median from its standard error
 once per simulated race, so a race measured from few stops gets a wider, honest spread.
 
 Per season, always leaving out the race being simulated:

@@ -1,18 +1,18 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "74a5a7f1e02a7d8c",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
-    "green_median_s": 20.863764,
-    "green_q1_s": 19.841895,
-    "green_q3_s": 24.76842,
-    "n_green": 19.0
+    "green_median_s": 20.667844,
+    "green_q1_s": 19.791985,
+    "green_q3_s": 21.636149,
+    "n_green": 17.0
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "5cef1921ad32080938557efa58c78752975a2f755f892a6d68fd0f0c5d57e9ef",
+  "payload_sha256": "569b4f1c979ea789e94edeea20f8616d50b67a8e65ccf6f67de12fd3f91a0e27",
   "race_name": "British Grand Prix",
   "round": 9,
   "schema_version": 1,

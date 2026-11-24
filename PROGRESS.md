@@ -282,8 +282,9 @@ is fixed with a full 2026 degradation refit.
   CVaR-90, P(beats baseline), SC sensitivity and pit windows (7 s end to end).
 
 ### Results (from the pipeline runs)
-- Pit loss: models for 20/20 races (2024), 20/20 (2025), 14/17 (2026; Monza, Baku, Las Vegas had
-  < 5 measurable green stops). Same venue across seasons agrees within ~1 s (Bahrain 24.5/24.2 s,
+- Pit loss: usable models for 18/20 races (2024; Saudi Arabia and Qatar), 20/20 (2025), 14/17
+  (2026; Monza, Baku, Las Vegas): the others had < 5 measurable green stops. 20 implausible green
+  stops (garage visits, mis-timed laps) were dropped after QA. Same venue across seasons agrees within ~1 s (Bahrain 24.5/24.2 s,
   COTA 21.5/21.5/21.7 s); correlation with OpenF1 lane time 0.79 (2024), 0.81 (2025), 0.05 (2026:
   a few odd lane values). Slow stops ~11 % per season. VSC multiplier from data 0.70 / 0.56 / 0.82;
   SC multiplier on config 0.4 (lap-time measurement unstable: season medians 0.11 / 0.65 / 0.90).
@@ -316,8 +317,15 @@ is fixed with a full 2026 degradation refit.
 - 📝 The table adds the paired gap to the best plan (P10..P90) and P(beats best), because absolute
   race-time spread is dominated by Safety Cars that hit every plan alike.
 
+### QA
+- qa-engineer: PASS WITH ISSUES. 1 MAJOR (implausible single green stops, e.g. a 1091 s garage visit
+  at 2026 Australia, entered the pit-loss spread; 3.4 % of its simulated stops cost 0 s) fixed with
+  a per-stop plausibility gate and a core spread from non-slow stops. Minors fixed: > 3-stop plans
+  rejected, stale pit artifacts refused, one P(any SC) formula, windows labelled per stop; the
+  pooled-slope offset and timeline overlap documented. The benchmark regression gate stays open.
+
 ### Next
-- QA and `/pr-review-toolkit:review-pr`, then open the Phase 2 PR, then the Phase 3 PR.
+- `/pr-review-toolkit:review-pr`, then open the Phase 2 PR, then the Phase 3 PR.
 - Plan Phase 4 (backtest, finishing order, soft-bias fix) in plan mode.
 
 ## Phases 4–6

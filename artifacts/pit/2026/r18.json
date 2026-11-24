@@ -1,18 +1,18 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "6a5551c39a4a7fb7",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
-    "green_median_s": 21.666492,
-    "green_q1_s": 21.298013,
-    "green_q3_s": 23.914729,
-    "n_green": 30.0
+    "green_median_s": 21.585564,
+    "green_q1_s": 21.26689,
+    "green_q3_s": 23.231341,
+    "n_green": 29.0
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "3e7a1d4195bb276ddf6a7e1207c3daa5e8d031675c4fdd493f8e6ed0227e4521",
+  "payload_sha256": "6ac917c9564d0c042d92986d2f1b9affed03c09837b2eed3de1b51a5a98f8fc8",
   "race_name": "United States Grand Prix",
   "round": 18,
   "schema_version": 1,

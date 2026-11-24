@@ -1,18 +1,18 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "2ce94632bdc63cf7",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
-    "green_median_s": 25.046911,
-    "green_q1_s": 22.281669,
-    "green_q3_s": 39.292703,
-    "n_green": 9.0
+    "green_median_s": 24.567028,
+    "green_q1_s": 21.88234,
+    "green_q3_s": 30.023121,
+    "n_green": 8.0
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "3795f94d7da3d940ebb6260de6acf3fcd62cc88965a3cbcbf0d095dd19c2af10",
+  "payload_sha256": "622f170278432bc82d21d342189b6c889b5fb1fd1f9d226b59d3c312eea49b78",
   "race_name": "Australian Grand Prix",
   "round": 1,
   "schema_version": 1,

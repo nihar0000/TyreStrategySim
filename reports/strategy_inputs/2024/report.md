@@ -1,11 +1,11 @@
 # Strategy inputs 2024: pit loss and Safety Car risk
 
-Config hash `16e801ddd12c91ba`. Built from the saved race-facts and pit-loss artifacts: exactly what `tyresim simulate` / `optimise` use. Each race's Safety Car risk leaves that race out.
+Config hash `f69d82594525741a`. Built from the saved race-facts and pit-loss artifacts: exactly what `tyresim simulate` / `optimise` use. Each race's Safety Car risk leaves that race out.
 
 ## Season numbers
 
-- Slow-stop tail: P(slow) = 0.109, excess beyond 3 s ~ exponential, mean 6.3 s (data (n=505 stops, 55 slow)).
-- Pit loss under SC: x0.40 (config (SC not estimated from lap times; measured median 0.11, n=44)).
+- Slow-stop tail: P(slow) = 0.094, excess beyond 3 s ~ exponential, mean 4.8 s (data (n=487 stops, 46 slow)).
+- Pit loss under SC: x0.40 (config (SC not estimated from lap times; measured median 0.28, n=28)).
 - Pit loss under VSC: x0.70 (data (n=11)).
 - Deployments per 100 green laps: SC 0.59, VSC 0.51 (2024: 7 deployments in 1188 laps (21 races); 2024: 6 deployments in 1188 laps (21 races)).
 - Lap time under SC x1.46, under VSC x1.21; 8 of 58 races had a lap-1 deployment (all seasons).
@@ -16,26 +16,26 @@ Green stop: (in-lap + out-lap) minus the degradation model's laps for that car. 
 
 | R | Race | Venue | Green stops | Median [IQR] | SE | Lane | SC / VSC stops | Flags |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Bahrain Grand Prix | bahrain | 42 | 24.5 [24.1, 25.4] | 0.19 | 24.8 | 0 / 0 | - |
-| 2 | Saudi Arabian Grand Prix | jeddah | 5 | 22.2 [21.0, 24.2] | 1.31 | 22.2 | 14 / 0 | - |
-| 3 | Australian Grand Prix | albert_park | 28 | 21.2 [20.0, 21.9] | 0.33 | 17.9 | 0 / 4 | - |
-| 4 | Japanese Grand Prix | suzuka | 35 | 22.7 [21.6, 24.0] | 0.37 | 23.3 | 0 / 0 | - |
-| 5 | Chinese Grand Prix | shanghai | 16 | 24.0 [23.6, 24.9] | 0.29 | 22.9 | 18 / 0 | - |
-| 6 | Miami Grand Prix | miami | 10 | 20.0 [19.7, 20.8] | 0.34 | 22.7 | 9 / 4 | - |
-| 7 | Emilia Romagna Grand Prix | imola | 23 | 28.6 [27.5, 29.4] | 0.37 | 30.1 | 0 / 0 | - |
-| 10 | Spanish Grand Prix | barcelona | 42 | 22.8 [22.2, 23.6] | 0.21 | 22.2 | 0 / 0 | - |
-| 11 | Austrian Grand Prix | red_bull_ring | 41 | 21.0 [20.2, 22.5] | 0.33 | 21.6 | 0 / 0 | - |
+| 1 | Bahrain Grand Prix | bahrain | 40 | 24.5 [24.0, 25.0] | 0.13 | 24.7 | 0 / 0 | - |
+| 2 | Saudi Arabian Grand Prix | jeddah | 4 | 21.6 [20.8, 22.7] | 0.90 | 21.6 | 14 / 0 | pit_too_few_green_stops |
+| 3 | Australian Grand Prix | albert_park | 27 | 21.2 [19.9, 21.8] | 0.34 | 17.9 | 0 / 4 | - |
+| 4 | Japanese Grand Prix | suzuka | 34 | 22.6 [21.6, 23.6] | 0.25 | 23.3 | 0 / 0 | - |
+| 5 | Chinese Grand Prix | shanghai | 16 | 24.0 [23.6, 24.9] | 0.28 | 22.9 | 18 / 0 | - |
+| 6 | Miami Grand Prix | miami | 10 | 20.0 [19.7, 20.8] | 0.16 | 22.7 | 9 / 4 | - |
+| 7 | Emilia Romagna Grand Prix | imola | 21 | 28.4 [27.4, 29.0] | 0.32 | 30.1 | 0 / 0 | - |
+| 10 | Spanish Grand Prix | barcelona | 42 | 22.8 [22.2, 23.6] | 0.17 | 22.2 | 0 / 0 | - |
+| 11 | Austrian Grand Prix | red_bull_ring | 41 | 21.0 [20.2, 22.5] | 0.22 | 21.6 | 0 / 0 | - |
 | 13 | Hungarian Grand Prix | hungaroring | 34 | 20.9 [20.1, 21.5] | 0.22 | 21.7 | 0 / 0 | - |
 | 14 | Belgian Grand Prix | spa | 32 | 18.8 [18.3, 19.3] | 0.17 | 23.0 | 0 / 0 | - |
-| 15 | Dutch Grand Prix | zandvoort | 26 | 23.3 [22.8, 24.3] | 0.27 | 21.2 | 0 / 0 | - |
-| 16 | Italian Grand Prix | monza | 29 | 26.2 [25.3, 26.9] | 0.28 | 24.6 | 0 / 0 | - |
-| 17 | Azerbaijan Grand Prix | baku | 17 | 22.4 [21.0, 23.5] | 0.57 | 20.5 | 0 / 2 | - |
-| 18 | Singapore Grand Prix | marina_bay | 23 | 30.4 [29.4, 32.0] | 0.50 | 29.6 | 0 / 0 | - |
-| 19 | United States Grand Prix | cota | 21 | 21.5 [21.0, 23.3] | 0.47 | 24.2 | 1 / 0 | - |
-| 20 | Mexico City Grand Prix | mexico_city | 18 | 23.6 [22.9, 25.5] | 0.57 | 22.7 | 0 / 0 | - |
-| 22 | Las Vegas Grand Prix | las_vegas | 35 | 23.4 [22.1, 24.9] | 0.44 | 21.3 | 0 / 0 | - |
-| 23 | Qatar Grand Prix | lusail | 5 | 27.0 [26.9, 32.1] | 2.13 | 29.0 | 2 / 0 | - |
-| 24 | Abu Dhabi Grand Prix | yas_marina | 23 | 23.5 [22.3, 27.3] | 0.98 | 22.1 | 0 / 1 | - |
+| 15 | Dutch Grand Prix | zandvoort | 26 | 23.3 [22.8, 24.3] | 0.18 | 21.2 | 0 / 0 | - |
+| 16 | Italian Grand Prix | monza | 29 | 26.2 [25.3, 26.9] | 0.25 | 24.6 | 0 / 0 | - |
+| 17 | Azerbaijan Grand Prix | baku | 17 | 22.4 [21.0, 23.5] | 0.53 | 20.5 | 0 / 2 | - |
+| 18 | Singapore Grand Prix | marina_bay | 22 | 30.3 [29.3, 31.6] | 0.39 | 29.4 | 0 / 0 | - |
+| 19 | United States Grand Prix | cota | 21 | 21.5 [21.0, 23.3] | 0.38 | 24.2 | 1 / 0 | - |
+| 20 | Mexico City Grand Prix | mexico_city | 18 | 23.6 [22.9, 25.5] | 0.42 | 22.7 | 0 / 0 | - |
+| 22 | Las Vegas Grand Prix | las_vegas | 35 | 23.4 [22.1, 24.9] | 0.27 | 21.3 | 0 / 0 | - |
+| 23 | Qatar Grand Prix | lusail | 4 | 26.9 [26.4, 28.2] | 0.54 | 28.8 | 2 / 0 | pit_too_few_green_stops |
+| 24 | Abu Dhabi Grand Prix | yas_marina | 22 | 23.4 [22.3, 24.9] | 0.30 | 22.1 | 0 / 1 | - |
 
 ## Safety Car risk and race facts
 

@@ -1,8 +1,8 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "639bd6441bbcb3b4",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 19.80498,
@@ -12,7 +12,7 @@
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "2b88132f4c1318316b426d77ddc46206e3d3064855c1667c4746f942de4c17c9",
+  "payload_sha256": "a1662443ee2c21cd2b0b3f2c1c32c45d908b08050a35ff008c0e377756f694d2",
   "race_name": "Monaco Grand Prix",
   "round": 8,
   "schema_version": 1,

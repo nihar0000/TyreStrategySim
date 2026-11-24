@@ -1,8 +1,8 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "fe46d32dbd80b9b9",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 19.89765,
@@ -12,7 +12,7 @@
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "13657dc555b36e0ded336ac0446d69e6b4b1de886e8c10ba80c5f6fada738ded",
+  "payload_sha256": "1dd6d4232366561f34709bfc742a88fea2e83b5fa78539d4f851922d553950de",
   "race_name": "Miami Grand Prix",
   "round": 4,
   "schema_version": 1,

@@ -1,8 +1,8 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "8c36b27727bbd7d0",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 27.273733,
@@ -12,7 +12,7 @@
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "986a940c577750440549ca46bfa0316575eb668dc8d9a9177c7f6412096cf491",
+  "payload_sha256": "1af11852ce4cf0dae0b64684e65b5ea108b2636070b269f15f82944bc4a1a11c",
   "race_name": "Spanish Grand Prix",
   "round": 14,
   "schema_version": 1,

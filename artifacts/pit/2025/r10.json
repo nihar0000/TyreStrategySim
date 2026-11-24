@@ -1,8 +1,8 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "828c66e74f52f72e",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 20.038806,
@@ -12,7 +12,7 @@
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "cf87be04ff29027078ebf9caac089ffd58debbd01b5e0916cf8b5a30813f6c00",
+  "payload_sha256": "9f56cfb0f3ef1cf8046fafcd10810469cea89e413ba28d22202c1f44c7ea3568",
   "race_name": "Canadian Grand Prix",
   "round": 10,
   "schema_version": 1,

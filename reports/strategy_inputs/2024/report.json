@@ -1,8 +1,8 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "pit_multipliers": {
     "SC": {
-      "source": "config (SC not estimated from lap times; measured median 0.11, n=44)",
+      "source": "config (SC not estimated from lap times; measured median 0.28, n=28)",
       "value": 0.4
     },
     "VSC": {
@@ -22,8 +22,9 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 2,
           "lap1": 1,
-          "measured": 42,
+          "measured": 40,
           "missing_time": 0,
           "mixed_status": 0,
           "no_reference": 0,
@@ -34,13 +35,13 @@
         },
         "flags": [],
         "green_iqr_s": [
-          24.050124,
-          25.37642
+          23.985476,
+          25.037259
         ],
-        "green_median_s": 24.53961,
-        "lane_median_s": 24.75,
-        "median_se_s": 0.190136,
-        "n_green": 42,
+        "green_median_s": 24.466611,
+        "lane_median_s": 24.7,
+        "median_se_s": 0.134432,
+        "n_green": 40,
         "n_sc": 0,
         "n_vsc": 0,
         "usable": true
@@ -82,8 +83,9 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 1,
           "lap1": 0,
-          "measured": 19,
+          "measured": 18,
           "missing_time": 0,
           "mixed_status": 0,
           "no_reference": 0,
@@ -92,18 +94,20 @@
           "total": 19,
           "unconfirmed": 0
         },
-        "flags": [],
-        "green_iqr_s": [
-          21.011553,
-          24.159421
+        "flags": [
+          "pit_too_few_green_stops"
         ],
-        "green_median_s": 22.202214,
-        "lane_median_s": 22.2,
-        "median_se_s": 1.307915,
-        "n_green": 5,
+        "green_iqr_s": [
+          20.750419,
+          22.691516
+        ],
+        "green_median_s": 21.606884,
+        "lane_median_s": 21.6,
+        "median_se_s": 0.901706,
+        "n_green": 4,
         "n_sc": 14,
         "n_vsc": 0,
-        "usable": true
+        "usable": false
       },
       "race_name": "Saudi Arabian Grand Prix",
       "round": 2,
@@ -149,8 +153,9 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 1,
           "lap1": 0,
-          "measured": 32,
+          "measured": 31,
           "missing_time": 0,
           "mixed_status": 1,
           "no_reference": 0,
@@ -161,13 +166,13 @@
         },
         "flags": [],
         "green_iqr_s": [
-          20.000764,
-          21.908187
+          19.891616,
+          21.769738
         ],
-        "green_median_s": 21.230849,
+        "green_median_s": 21.173583,
         "lane_median_s": 17.9,
-        "median_se_s": 0.334901,
-        "n_green": 28,
+        "median_se_s": 0.342319,
+        "n_green": 27,
         "n_sc": 0,
         "n_vsc": 4,
         "usable": true
@@ -223,8 +228,9 @@
       ],
       "pit": {
         "counts": {
+          "implausible": 1,
           "lap1": 7,
-          "measured": 35,
+          "measured": 34,
           "missing_time": 0,
           "mixed_status": 0,
           "no_reference": 0,
@@ -235,13 +241,13 @@
         },
         "flags": [],
         "green_iqr_s": [
-          21.573578,
-          23.950786
+          21.572291,
+          23.645099
         ],
-        "green_median_s": 22.696172,
+        "green_median_s": 22.62605,
         "lane_median_s": 23.3,
-        "median_se_s": 0.37332,
-        "n_green": 35,
+        "median_se_s": 0.245084,
+        "n_green": 34,
         "n_sc": 0,
         "n_vsc": 0,
         "usable": true
@@ -290,6 +296,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 0,
           "measured": 34,
           "missing_time": 0,
@@ -307,7 +314,7 @@
         ],
         "green_median_s": 23.951012,
         "lane_median_s": 22.9,
-        "median_se_s": 0.294922,
+        "median_se_s": 0.281749,
         "n_green": 16,
         "n_sc": 18,
         "n_vsc": 0,
@@ -362,6 +369,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 0,
           "measured": 23,
           "missing_time": 0,
@@ -379,7 +387,7 @@
         ],
         "green_median_s": 19.995264,
         "lane_median_s": 22.7,
-        "median_se_s": 0.340756,
+        "median_se_s": 0.161037,
         "n_green": 10,
         "n_sc": 9,
         "n_vsc": 4,
@@ -434,8 +442,9 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 2,
           "lap1": 0,
-          "measured": 23,
+          "measured": 21,
           "missing_time": 0,
           "mixed_status": 0,
           "no_reference": 0,
@@ -446,13 +455,13 @@
         },
         "flags": [],
         "green_iqr_s": [
-          27.529652,
-          29.418556
+          27.408059,
+          29.011456
         ],
-        "green_median_s": 28.584386,
+        "green_median_s": 28.355863,
         "lane_median_s": 30.1,
-        "median_se_s": 0.365926,
-        "n_green": 23,
+        "median_se_s": 0.31793,
+        "n_green": 21,
         "n_sc": 0,
         "n_vsc": 0,
         "usable": true
@@ -585,6 +594,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 0,
           "measured": 42,
           "missing_time": 0,
@@ -602,7 +612,7 @@
         ],
         "green_median_s": 22.849575,
         "lane_median_s": 22.25,
-        "median_se_s": 0.206824,
+        "median_se_s": 0.165834,
         "n_green": 42,
         "n_sc": 0,
         "n_vsc": 0,
@@ -646,6 +656,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 1,
           "measured": 41,
           "missing_time": 0,
@@ -663,7 +674,7 @@
         ],
         "green_median_s": 21.006891,
         "lane_median_s": 21.6,
-        "median_se_s": 0.331431,
+        "median_se_s": 0.223321,
         "n_green": 41,
         "n_sc": 0,
         "n_vsc": 0,
@@ -748,6 +759,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 0,
           "measured": 34,
           "missing_time": 0,
@@ -809,6 +821,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 0,
           "measured": 32,
           "missing_time": 0,
@@ -870,6 +883,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 0,
           "measured": 26,
           "missing_time": 0,
@@ -887,7 +901,7 @@
         ],
         "green_median_s": 23.291173,
         "lane_median_s": 21.2,
-        "median_se_s": 0.269766,
+        "median_se_s": 0.181935,
         "n_green": 26,
         "n_sc": 0,
         "n_vsc": 0,
@@ -931,6 +945,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 0,
           "measured": 29,
           "missing_time": 0,
@@ -948,7 +963,7 @@
         ],
         "green_median_s": 26.183009,
         "lane_median_s": 24.6,
-        "median_se_s": 0.284143,
+        "median_se_s": 0.25286,
         "n_green": 29,
         "n_sc": 0,
         "n_vsc": 0,
@@ -992,6 +1007,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 1,
           "measured": 19,
           "missing_time": 0,
@@ -1009,7 +1025,7 @@
         ],
         "green_median_s": 22.36155,
         "lane_median_s": 20.5,
-        "median_se_s": 0.573775,
+        "median_se_s": 0.529556,
         "n_green": 17,
         "n_sc": 0,
         "n_vsc": 2,
@@ -1059,8 +1075,9 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 1,
           "lap1": 0,
-          "measured": 23,
+          "measured": 22,
           "missing_time": 0,
           "mixed_status": 0,
           "no_reference": 0,
@@ -1071,13 +1088,13 @@
         },
         "flags": [],
         "green_iqr_s": [
-          29.394735,
-          31.985271
+          29.344095,
+          31.638682
         ],
-        "green_median_s": 30.389914,
-        "lane_median_s": 29.6,
-        "median_se_s": 0.50185,
-        "n_green": 23,
+        "green_median_s": 30.33213,
+        "lane_median_s": 29.45,
+        "median_se_s": 0.389624,
+        "n_green": 22,
         "n_sc": 0,
         "n_vsc": 0,
         "usable": true
@@ -1120,6 +1137,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 0,
           "measured": 22,
           "missing_time": 0,
@@ -1137,7 +1155,7 @@
         ],
         "green_median_s": 21.457966,
         "lane_median_s": 24.193,
-        "median_se_s": 0.46792,
+        "median_se_s": 0.377605,
         "n_green": 21,
         "n_sc": 1,
         "n_vsc": 0,
@@ -1187,6 +1205,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 0,
           "measured": 18,
           "missing_time": 0,
@@ -1204,7 +1223,7 @@
         ],
         "green_median_s": 23.638254,
         "lane_median_s": 22.726,
-        "median_se_s": 0.573204,
+        "median_se_s": 0.417705,
         "n_green": 18,
         "n_sc": 0,
         "n_vsc": 0,
@@ -1302,6 +1321,7 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 0,
           "lap1": 0,
           "measured": 35,
           "missing_time": 0,
@@ -1319,7 +1339,7 @@
         ],
         "green_median_s": 23.411202,
         "lane_median_s": 21.294,
-        "median_se_s": 0.43942,
+        "median_se_s": 0.274729,
         "n_green": 35,
         "n_sc": 0,
         "n_vsc": 0,
@@ -1363,8 +1383,9 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 1,
           "lap1": 1,
-          "measured": 7,
+          "measured": 6,
           "missing_time": 0,
           "mixed_status": 2,
           "no_reference": 14,
@@ -1373,18 +1394,20 @@
           "total": 27,
           "unconfirmed": 2
         },
-        "flags": [],
-        "green_iqr_s": [
-          26.936105,
-          32.056467
+        "flags": [
+          "pit_too_few_green_stops"
         ],
-        "green_median_s": 26.960488,
-        "lane_median_s": 29.034,
-        "median_se_s": 2.127471,
-        "n_green": 5,
+        "green_iqr_s": [
+          26.360041,
+          28.234483
+        ],
+        "green_median_s": 26.948297,
+        "lane_median_s": 28.7885,
+        "median_se_s": 0.540866,
+        "n_green": 4,
         "n_sc": 2,
         "n_vsc": 0,
-        "usable": true
+        "usable": false
       },
       "race_name": "Qatar Grand Prix",
       "round": 23,
@@ -1440,8 +1463,9 @@
       "notes": [],
       "pit": {
         "counts": {
+          "implausible": 1,
           "lap1": 0,
-          "measured": 24,
+          "measured": 23,
           "missing_time": 0,
           "mixed_status": 0,
           "no_reference": 0,
@@ -1452,13 +1476,13 @@
         },
         "flags": [],
         "green_iqr_s": [
-          22.274492,
-          27.337522
+          22.266792,
+          24.864318
         ],
-        "green_median_s": 23.474933,
-        "lane_median_s": 22.08,
-        "median_se_s": 0.980832,
-        "n_green": 23,
+        "green_median_s": 23.391597,
+        "lane_median_s": 22.0725,
+        "median_se_s": 0.304766,
+        "n_green": 22,
         "n_sc": 0,
         "n_vsc": 1,
         "usable": true
@@ -1592,9 +1616,9 @@
     }
   },
   "slow_stop_tail": {
-    "mean_excess_s": 6.312283,
-    "p_slow": 0.108911,
-    "source": "data (n=505 stops, 55 slow)",
+    "mean_excess_s": 4.821602,
+    "p_slow": 0.094456,
+    "source": "data (n=487 stops, 46 slow)",
     "threshold_s": 3.0
   }
 }

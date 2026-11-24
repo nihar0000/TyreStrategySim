@@ -1,18 +1,20 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "61d44ccddaf4e6f3",
-  "flags": [],
-  "git_sha": "d99726cf",
+  "flags": [
+    "pit_too_few_green_stops"
+  ],
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
-    "green_median_s": 22.202214,
-    "green_q1_s": 21.011553,
-    "green_q3_s": 24.159421,
-    "n_green": 5.0
+    "green_median_s": 21.606884,
+    "green_q1_s": 20.750419,
+    "green_q3_s": 22.691516,
+    "n_green": 4.0
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "5b2666061636ade99842ba9eec0863b6bf5756de943f3f117fa58d4c98d65661",
+  "payload_sha256": "a419b71620507b6661512ec27b18e7a4578dee983b76614acd30944bf9faf076",
   "race_name": "Saudi Arabian Grand Prix",
   "round": 2,
   "schema_version": 1,

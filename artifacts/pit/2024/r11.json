@@ -1,8 +1,8 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "9a104ecd04380d25",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 21.006891,
@@ -12,7 +12,7 @@
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "ab0e8a07de7f468219f222bbc10139b19482f885fac10b0887278b1705193eb8",
+  "payload_sha256": "b6905bda58b69a1dcfe0072eeebc5fa4a258f84f12c91526b21a1e37fbe30d85",
   "race_name": "Austrian Grand Prix",
   "round": 11,
   "schema_version": 1,

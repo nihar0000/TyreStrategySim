@@ -1,8 +1,8 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "f250bb394beb22d1",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "dca1fe46",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 23.411202,
@@ -12,7 +12,7 @@
   },
   "model_version": "pit-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "3f0361804480c8fc528cf76fe600c2626d234d5e9962742897d00d740d072853",
+  "payload_sha256": "12c1878ce36f47e9edc793f0b42f9c6508f7c4e4bb1e786609f7d9f90e94fc17",
   "race_name": "Las Vegas Grand Prix",
   "round": 22,
   "schema_version": 1,
