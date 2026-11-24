@@ -236,6 +236,12 @@ pit_neutral_min_stops: 5
 # same two laps (their median lap). Fewer than this many such cars and the
 # reference is too thin; the stop is left out (and counted).
 pit_field_ref_min_cars: 3
+# A measured green stop below pit_loss_min_s, or more than this many seconds
+# above its race's median, is left out (counted as implausible): a garage
+# visit, a repair or a mis-timed lap, not a stop anyone plans (2026
+# Australia: one at 1091 s). 20 s keeps served penalties and slow stops,
+# which form the slow-stop tail.
+pit_sample_max_excess_s: 20.0
 # Slow-stop tail: a green stop more than this many seconds slower than its
 # race's median counts as slow (a wheel-gun problem, an unsafe-release hold,
 # a served time penalty). The season's slow-stop share and mean excess

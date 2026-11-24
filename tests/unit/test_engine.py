@@ -132,6 +132,32 @@ class TestStageOne:
         sim = simulate(race, pick, _quiet_draws(race))[:, 0]
         assert expected_times(race, pick) == pytest.approx(sim, abs=1e-9)
 
+    def test_expected_times_equal_the_mean_of_simulate_over_every_draw(self) -> None:
+        """With varying bootstrap draws and driver effects, the stage-1 score is
+        the average of `simulate` over all draws (the model is linear in the
+        parameters), not just its value at one draw."""
+        fit = make_fit(
+            compounds=(H, M, S),
+            offsets={M: -0.4, S: -0.9},
+            betas={H: 0.03, M: 0.05, S: 0.11},
+            warmups={M: 0.6},
+            cliffs={S: (12.0, 0.02)},
+            driver_effects={2: 0.3, 3: -0.2, 4: 0.5, 5: 0.1, 6: -0.4},
+            gamma=-0.06,
+            sigma=0.0,
+            n_draws=25,
+            draw_sd=0.05,
+            seed=3,
+        )
+        race = make_race_model(n_laps=40, fit=fit, pit_median=21.5, caps={H: 30, M: 25, S: 15})
+        assert np.ptp(race.lap.beta, axis=0).min() > 0  # the draws really differ
+        plans = generate(40, race.compounds, max_stops=3, min_stint=5, caps=race.caps)
+        pick = plans.subset(np.random.default_rng(1).choice(len(plans), 60, replace=False))
+        n = race.lap.n_draws
+        draws = replace(_quiet_draws(race, n), draw_idx=np.arange(n, dtype=np.int64))
+        sim = simulate(race, pick, draws).mean(axis=1)
+        assert expected_times(race, pick) == pytest.approx(sim, abs=1e-8)
+
     def test_expected_stop_cost_includes_the_slow_tail(self) -> None:
         race = make_race_model(n_laps=40, p_slow=0.1, slow_threshold=3.0, slow_excess=4.0)
         no_tail = make_race_model(n_laps=40)

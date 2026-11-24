@@ -13,7 +13,7 @@ from tyresim.config import Settings
 from tyresim.features.race_facts import Baseline
 from tyresim.models.pit_loss import GREEN, PitLossModel, StopCounts, StopSample
 from tyresim.models.pooling import PooledCompound, RaceSlope
-from tyresim.models.registry import ArtifactMeta, save_artifact
+from tyresim.models.registry import ArtifactMeta, load_meta, save_artifact
 from tyresim.models.season import (
     KIND_RACE,
     KIND_SEASON,
@@ -24,6 +24,7 @@ from tyresim.models.season import (
 from tyresim.models.season_strategy import (
     KIND_PIT_LOSS,
     KIND_RACE_FACTS,
+    combined_hash,
     pit_loss_path,
     race_facts_path,
 )
@@ -121,6 +122,38 @@ class TestPitParams:
         assert p.sources["tail"].startswith("config")
         assert p.multiplier["SC"] == Settings().sc_pit_loss_multiplier
 
+    def test_target_race_never_shapes_its_own_tail_or_multipliers(self) -> None:
+        """The target has many slow stops and cheap SC / VSC stops; removing it
+        from the season list must change nothing but provenance-free numbers."""
+        slow = tuple(StopSample(100 + i, 30, GREEN, 22.0 + 9.0 + i, M, H, None) for i in range(8))
+        cheap = tuple(
+            StopSample(200 + i, 40, k, 3.0, M, H, None) for i in range(8) for k in ("SC", "VSC")
+        )
+        base = _pit(1, n_green=10, green=22.0)
+        target = replace(base, samples=base.samples + slow + cheap)
+        others = [
+            replace(
+                _pit(r, n_green=12, green=20.0),
+                samples=_pit(r, n_green=12, green=20.0).samples
+                + (StopSample(300, 10, GREEN, 26.0, M, H, None),)
+                + tuple(
+                    StopSample(400 + i, 12, k, 10.0, M, H, None)
+                    for i in range(3)
+                    for k in ("SC", "VSC")
+                ),
+            )
+            for r in (2, 3)
+        ]
+        cfg = Settings(
+            sc_pit_loss_from_data=True, pit_tail_min_slow_stops=1, pit_neutral_min_stops=2
+        )
+        with_target = pit_params(target, [target, *others], cfg)
+        without = pit_params(target, others, cfg)
+        assert with_target == without
+        assert with_target.multiplier["SC"] == pytest.approx(
+            10.0 / 20.6
+        )  # others only: median of 20.0..21.1 and 26.0
+
 
 def _build(**overrides: object) -> object:
     fit = overrides.pop("fit", make_fit(compounds=(H, M)))
@@ -189,7 +222,7 @@ class TestBuild:
 # ---------------------------------------------------------------------------
 
 
-def _meta(kind: str, round_num: int, name: str) -> ArtifactMeta:
+def _meta(kind: str, round_num: int, name: str, data_hash: str = "d" * 16) -> ArtifactMeta:
     return ArtifactMeta(
         kind,
         "test",
@@ -197,7 +230,7 @@ def _meta(kind: str, round_num: int, name: str) -> ArtifactMeta:
         round_num,
         name,
         (round_num,),
-        "d" * 16,
+        data_hash,
         "n" * 16,
         "abc12345",
         "c" * 16,
@@ -216,9 +249,16 @@ def _save_race(art: Path, round_num: int, name: str, *, deg: bool = True, pit: b
             fit, _meta(KIND_RACE, round_num, name), race_artifact_path(art, 2024, round_num)
         )
     if pit:
+        # As fit does: the pit model's data hash names the degradation model it used.
+        deg_path = race_artifact_path(art, 2024, round_num)
+        linked = (
+            combined_hash("d" * 16, load_meta(deg_path).payload_sha256)
+            if deg_path.exists()
+            else "x" * 16
+        )
         save_artifact(
             _pit(round_num),
-            _meta(KIND_PIT_LOSS, round_num, name),
+            _meta(KIND_PIT_LOSS, round_num, name, data_hash=linked),
             pit_loss_path(art, 2024, round_num),
         )
 
@@ -244,6 +284,15 @@ class TestLoad:
         save_artifact(season, _meta(KIND_SEASON, 0, "season"), season_artifact_path(art, 2024))
         race = load_race_model(2024, "1", Settings(artifacts_dir=art))
         assert race.beta_source == "race only (nothing to pool)"
+
+    def test_stale_pit_loss_is_refused(self, art: Path) -> None:
+        # A degradation refit (new payload) without `fit --models pit`.
+        refit = make_fit(compounds=(H, M), intercept=91.0, race_name="Bahrain Grand Prix")
+        save_artifact(
+            refit, _meta(KIND_RACE, 1, "Bahrain Grand Prix"), race_artifact_path(art, 2024, 1)
+        )
+        with pytest.raises(RaceModelError, match="stale"):
+            load_race_model(2024, "bahrain", Settings(artifacts_dir=art))
 
     def test_missing_pieces_are_explained(self, art: Path) -> None:
         cfg = Settings(artifacts_dir=art)

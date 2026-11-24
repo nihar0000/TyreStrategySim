@@ -89,6 +89,11 @@ class ScHazard:
     sources: Mapping[str, str]  # where each piece came from (data, fallback)
     flags: tuple[PhysicsFlag, ...] = field(default=())
 
+    def p_any(self, n_laps: int) -> float:
+        """P(at least one SC or VSC in a race of n_laps), ignoring overlaps."""
+        per_lap = sum(self.rate[k] for k in KINDS)
+        return 1.0 - (1.0 - self.p_lap1) * (1.0 - per_lap) ** max(n_laps - 1, 0)
+
     def expected_events(self, n_laps: int) -> float:
         """Mean number of deployments in a race of n_laps (ignoring overlaps)."""
         return self.p_lap1 + sum(self.rate[k] for k in KINDS) * max(n_laps - 1, 0)

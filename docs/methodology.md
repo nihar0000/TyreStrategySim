@@ -341,8 +341,12 @@ a neutralised out-lap (neither a green nor a cheap stop) are counted and left ou
 
 ### 3.3 Per race and per season
 
-Per race: the median green loss, its spread (interquartile range / 1.349, a robust σ) and the
-median's standard error (√(π/2)·σ/√n). A race needs at least 5 measurable green stops. Three 2026
+Per race: the median green loss, the spread of an *ordinary* stop (interquartile range / 1.349 of
+the stops that aren't slow, a robust σ) and the median's standard error (√(π/2)·σ/√n). Slow stops
+are left out of that spread because the simulator draws them from the season's slow-stop tail;
+counting them twice would make a race with few stops look wildly variable. A green stop below
+10 s or more than 20 s above its race's median is left out altogether (a garage visit or repair,
+not a stop anyone plans: 2026 Australia had one at 1,091 s). A race needs at least 5 measurable green stops. Three 2026
 races don't have them (Monza, Baku, Las Vegas: nearly everyone stopped under a red flag or Safety
 Car), so they can't be optimised. The simulator samples the race's median from its standard error
 once per simulated race, so a race measured from few stops gets a wider, honest spread.
@@ -396,7 +400,9 @@ draws its own random Safety Car story.
 
 For every simulated race and lap, a uniform random number below the per-lap risk starts a period
 of a sampled length. Which laps it covers comes from a running maximum of "start lap + length − 1"
-along the race, so there is no loop over laps. A Safety Car overrides a VSC.
+along the race, so there is no loop over laps. A Safety Car overrides a VSC. One approximation:
+the risk is estimated per *green* lap, but starts are drawn on every lap, so a start during a
+running period extends it slightly (a few per cent more neutralised laps than the hazard implies).
 
 ## 5. The race simulator
 

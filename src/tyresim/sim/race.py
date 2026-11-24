@@ -47,6 +47,7 @@ from tyresim.models.season import (
 from tyresim.models.season_strategy import (
     KIND_PIT_LOSS,
     KIND_RACE_FACTS,
+    combined_hash,
     load_all_race_facts,
     load_pit_models,
     pit_loss_path,
@@ -403,14 +404,23 @@ def load_race_model(
         history = load_all_race_facts(art)
         season_pit = load_pit_models(art, season)
         deg_meta = load_meta(deg_path)
+        pit_meta = load_meta(pit_path)
         provenance = {
             "deg": deg_meta.payload_sha256[:12],
-            "pit": load_meta(pit_path).payload_sha256[:12],
+            "pit": pit_meta.payload_sha256[:12],
             "race_facts": load_meta(race_facts_path(art, season, round_num)).payload_sha256[:12],
             "deg_git_sha": deg_meta.git_sha,
         }
     except ArtifactError as exc:
         raise RaceModelError(str(exc)) from exc
+    # Pit loss is measured against the degradation model's laps (ADR 0009):
+    # after a degradation refit the old pit-loss model no longer matches.
+    if pit_meta.data_hash != combined_hash(deg_meta.data_hash, deg_meta.payload_sha256):
+        msg = (
+            f"{label}: the pit-loss model was measured against a different degradation model "
+            f"(stale); run `tyresim fit --season {season} --models pit`"
+        )
+        raise RaceModelError(msg)
     return build_race_model(
         fit=fit,
         facts=facts,

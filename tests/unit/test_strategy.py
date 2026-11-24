@@ -135,3 +135,8 @@ class TestStrategySet:
     def test_shapes_must_match(self) -> None:
         with pytest.raises(StrategyError):
             StrategySet((H, M), np.zeros((2, 4), dtype=np.int64), np.zeros((3, 4), dtype=np.int64))
+
+
+def test_more_than_three_stops_rejected() -> None:
+    with pytest.raises(StrategyError, match="at most 3 stops"):
+        Strategy.parse("H-8-M-16-H-30-M-40-H")

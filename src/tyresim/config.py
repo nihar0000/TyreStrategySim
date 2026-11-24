@@ -263,6 +263,7 @@ class Settings(BaseSettings):
     sc_pit_loss_from_data: bool = False
     pit_neutral_min_stops: int = Field(default=5, ge=1)
     pit_field_ref_min_cars: int = Field(default=3, ge=1)
+    pit_sample_max_excess_s: float = Field(default=20.0, gt=0)
     slow_stop_threshold_s: float = Field(default=3.0, gt=0)
     pit_tail_min_slow_stops: int = Field(default=5, ge=1)
     p_slow_stop: float = Field(default=0.05, ge=0, le=1)

@@ -65,6 +65,29 @@ class TestRates:
         h = _hazard(history, round_num=1, venue=None)
         assert h.season_rate["SC"] == 0.0
 
+    def test_the_target_race_changes_no_part_of_its_own_hazard(self) -> None:
+        """Leave-one-out end to end: the target's Safety Cars (a lap-1 bump, an
+        unusual duration, its venue record, its neutralised lap times) must not
+        move any number of its own hazard."""
+        others = [
+            make_facts(2026, 1, venue="street", events=[("SC", 12, 15)], sc_ratios=[1.4] * 12),
+            make_facts(2026, 2, venue="b", events=[("VSC", 20, 21)], vsc_ratios=[1.2] * 12),
+            make_facts(2025, 9, venue="street", events=[("SC", 30, 33), ("VSC", 40, 41)]),
+            make_facts(2025, 3, venue="c", events=[("SC", 1, 3)]),
+        ]
+        target = make_facts(
+            2026,
+            9,
+            venue="street",
+            events=[("SC", 1, 2), ("SC", 18, 37), ("VSC", 44, 44), ("RED", 46, 47)],
+            sc_ratios=[1.9] * 30,
+            vsc_ratios=[1.05] * 30,
+        )
+        kw = {"season": 2026, "round_num": 9, "venue": "street", "cfg": Settings()}
+        with_target = estimate_hazard([*others, target], **kw)
+        without = estimate_hazard(others, **kw)
+        assert with_target == without
+
     def test_rates_are_per_season(self) -> None:
         history = [
             make_facts(2024, 1, venue="a", events=[("VSC", 10, 11)]),

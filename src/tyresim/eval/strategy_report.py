@@ -33,8 +33,7 @@ def report_dir(reports_dir: Path, season: int) -> Path:
 
 def p_any_neutralisation(hazard: ScHazard, n_laps: int) -> float:
     """P(at least one SC or VSC in the race), ignoring overlaps between periods."""
-    per_lap = sum(hazard.rate[k] for k in KINDS)
-    return 1.0 - (1.0 - hazard.p_lap1) * (1.0 - per_lap) ** max(n_laps - 1, 0)
+    return hazard.p_any(n_laps)
 
 
 def _num(value: float | None, fmt: str = ".1f") -> str:

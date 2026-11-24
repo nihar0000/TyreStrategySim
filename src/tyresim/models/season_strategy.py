@@ -73,7 +73,7 @@ def pit_loss_path(artifacts_dir: Path, season: int, round_num: int) -> Path:
     return artifacts_dir / "pit" / str(season) / f"r{round_num:02d}.joblib"
 
 
-def _combined_hash(*parts: str) -> str:
+def combined_hash(*parts: str) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
 
@@ -152,7 +152,7 @@ def fit_race_facts(
     manifest = _manifest(cfg, season)
     target = matching_round(clean_files, season, circuit) if circuit is not None else None
     venues = load_venues(cfg.circuits_file)
-    data_hash = _combined_hash(manifest.content_hash, file_hash(cfg.circuits_file))
+    data_hash = combined_hash(manifest.content_hash, file_hash(cfg.circuits_file))
     nominations_hash = file_hash(cfg.compound_nominations_file)
     code_version = git_sha()
     result = StrategyFitResult(season)
@@ -268,7 +268,7 @@ def fit_pit_season(
             season,
             round_num,
             model.race_name,
-            _combined_hash(manifest.content_hash, deg_sha),
+            combined_hash(manifest.content_hash, deg_sha),
             nominations_hash,
             code_version,
             {

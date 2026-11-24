@@ -375,3 +375,25 @@ def test_model_with_no_green_stops() -> None:
     assert not m.usable
     assert math.isnan(m.green_median) and math.isnan(m.green_median_se)
     assert math.isnan(m.lane_median)
+
+
+class TestPlausibility:
+    def test_garage_visits_and_impossible_stops_are_dropped(self) -> None:
+        # Tiny race, no neutralisation: model lap 100 s; car 1 lost 1000 s (a
+        # garage visit), car 2 a physically impossible 4 s, car 3 a normal 97 s.
+        clean = _tiny(sc_laps=())
+        clean.loc[(clean["driver_number"] == 1) & (clean["lap_number"] == 6), "lap_time_s"] = 1000.0
+        clean.loc[(clean["driver_number"] == 2) & (clean["lap_number"] == 5), "lap_time_s"] = 52.0
+        clean.loc[(clean["driver_number"] == 2) & (clean["lap_number"] == 6), "lap_time_s"] = 52.0
+        cfg = Settings(pit_loss_min_s=10.0, pit_sample_max_excess_s=20.0)
+        samples, counts = measure_stops(clean, _facts(), _PITS, [], _TINY_FIT, cfg)
+        assert [s.driver_number for s in samples] == [3]
+        assert counts.implausible == 2 and counts.measured == 1
+
+    def test_slow_stops_stay_in_the_tail_but_not_in_the_core_spread(self) -> None:
+        green = [22.0, 22.2, 22.4, 22.6, 22.8, 23.0, 23.2, 35.0, 37.0]
+        model = _model(1, green)
+        core = np.array(green[:7])
+        q1, q3 = np.quantile(core, [0.25, 0.75])
+        assert model.green_sigma == pytest.approx((q3 - q1) / 1.349)
+        assert model.n_green == 9  # slow stops still counted, for the tail

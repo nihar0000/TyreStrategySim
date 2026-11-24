@@ -47,8 +47,7 @@ def header_lines(result: OptimiseResult, race: RaceModel) -> list[str]:
     p, h = race.pit, race.hazard
     excluded = ", ".join(f"{c} ({why})" for c, why in race.excluded_compounds.items())
     car = "median car" if race.driver is None else f"car {race.driver}"
-    per_lap = sum(h.rate.values())
-    p_any = 1.0 - (1.0 - h.p_lap1) * (1.0 - per_lap) ** max(race.n_laps - 1, 0)
+    p_any = h.p_any(race.n_laps)
     lines = [
         f"{result.season} R{result.round:02d} {_ascii(result.race_name)}: {result.n_laps} laps, "
         f"{result.n_sims} simulated races per plan, seed {result.seed}, {car}",
@@ -101,7 +100,9 @@ def footer_lines(result: OptimiseResult, race: RaceModel) -> list[str]:
     lines.append(
         "Times are model race time (sum of modelled laps; the standing start, the same for "
         "every plan, is left out). Gap P10..P90 and 'Beats' compare plans race by race under "
-        "the same simulated conditions. Ranks: with Safety Cars off / with one forced."
+        "the same simulated conditions. Ranks: with Safety Cars off / with one forced. Pit "
+        "windows are per stop: each stop's own range within the window tolerance of the "
+        "plan's best, taken alone."
     )
     return lines
 

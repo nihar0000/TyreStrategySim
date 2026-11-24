@@ -39,3 +39,10 @@ The simulator models the in-lap and out-lap as ordinary laps (old set on the in-
   and the degradation artifact used.
 - Stops by cars or onto compounds the degradation model didn't fit can't be measured (counted as
   `not_in_model`).
+- `load_race_model` refuses a pit-loss artifact whose data hash doesn't name the current
+  degradation artifact (a degradation refit without `--models pit`).
+- The reference uses the race's own point estimates, while the simulator moves slopes to their
+  partially pooled value. The measured loss therefore carries (β_race − β_pooled) × in-lap age,
+  a few tenths of a second, shared by every plan with the same number of stops.
+- Single green stops are checked too: below `pit_loss_min_s` or more than
+  `pit_sample_max_excess_s` above the race median, a stop is left out as implausible.

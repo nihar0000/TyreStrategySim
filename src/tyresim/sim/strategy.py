@@ -57,6 +57,9 @@ class Strategy:
         if len(self.pit_laps) != len(self.compounds) - 1:
             msg = f"{len(self.compounds)} stints need {len(self.compounds) - 1} pit laps"
             raise StrategyError(msg)
+        if len(self.pit_laps) > MAX_STOPS:
+            msg = f"at most {MAX_STOPS} stops are simulated, got {len(self.pit_laps)}"
+            raise StrategyError(msg)
         if any(c not in LETTER for c in self.compounds):
             msg = f"unknown compound in {self.compounds}"
             raise StrategyError(msg)

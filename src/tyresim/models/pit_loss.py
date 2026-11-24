@@ -51,7 +51,7 @@ from tyresim.features.race_facts import tyre_stops
 from tyresim.models.degradation import PhysicsFlag, normal_lap_time
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     import pandas as pd
 
@@ -97,6 +97,9 @@ class StopCounts:
     missing_time: int = 0  # in- or out-lap has no lap time
     not_in_model: int = 0  # green stop by a car or onto a compound the model didn't fit
     no_reference: int = 0  # too few cars stayed out to measure a stop under SC/VSC
+    # green stop under pit_loss_min_s, or more than pit_sample_max_excess_s above
+    # the race median: a garage visit, a repair, a mis-timed lap, not a strategy stop
+    implausible: int = 0
     measured: int = 0
 
 
@@ -110,6 +113,9 @@ class PitLossModel:
     samples: tuple[StopSample, ...]
     counts: StopCounts
     min_green_stops: int
+    # A green stop more than this above the median is a slow stop: it belongs to
+    # the season's slow-stop tail, not to this race's ordinary-stop spread.
+    slow_threshold_s: float = 3.0
     version: str = PIT_LOSS_VERSION
     flags: tuple[PhysicsFlag, ...] = field(default=())
 
@@ -143,9 +149,19 @@ class PitLossModel:
 
     @property
     def green_sigma(self) -> float:
-        """Robust spread of an ordinary stop: IQR / 1.349."""
-        q1, q3 = self.green_quartiles
-        return (q3 - q1) / IQR_TO_SIGMA
+        """Robust spread of an *ordinary* stop: IQR / 1.349 of the non-slow stops.
+
+        Slow stops (more than slow_threshold_s above the median) are drawn
+        from the season's slow-stop tail in the simulator; counting them here
+        as well would count them twice and, at a race with few stops, blow up
+        the spread (2026 Australia: two slow stops among nine made sigma 12.6 s).
+        """
+        g = self.losses(GREEN)
+        if not g.size:
+            return float("nan")
+        core = g[g <= np.median(g) + self.slow_threshold_s]
+        q1, q3 = np.quantile(core if core.size >= 2 else g, [0.25, 0.75])
+        return float(q3 - q1) / IQR_TO_SIGMA
 
     @property
     def green_median_se(self) -> float:
@@ -351,7 +367,33 @@ def measure_stops(
             )
         )
         tally("measured")
+    samples = _drop_implausible(samples, cfg, tally)
+    counts["measured"] = len(samples)
     return tuple(samples), StopCounts(**counts)
+
+
+def _drop_implausible(
+    samples: list[StopSample], cfg: Settings, tally: Callable[[str], None]
+) -> list[StopSample]:
+    """Remove green stops no strategy would plan for.
+
+    Below pit_loss_min_s is physically impossible (2026 Mexico City in-lap 3:
+    6.5 s); more than pit_sample_max_excess_s above the race median is a
+    garage visit or repair (2026 Australia: 1091 s). Penalty stops and
+    wheel-gun problems (a few to ~15 s extra) stay in, for the slow-stop tail.
+    The median used here is the raw one, which a few such stops can't move.
+    """
+    green = [s.loss_s for s in samples if s.kind == GREEN]
+    if not green:
+        return samples
+    ceiling = float(np.median(green)) + cfg.pit_sample_max_excess_s
+    kept: list[StopSample] = []
+    for s in samples:
+        if s.kind == GREEN and not cfg.pit_loss_min_s <= s.loss_s <= ceiling:
+            tally("implausible")
+        else:
+            kept.append(s)
+    return kept
 
 
 def fit_pit_loss(
@@ -371,6 +413,7 @@ def fit_pit_loss(
         samples=samples,
         counts=counts,
         min_green_stops=cfg.pit_min_green_stops,
+        slow_threshold_s=cfg.slow_stop_threshold_s,
     )
     return replace(model, flags=pit_flags(model, cfg))
 
