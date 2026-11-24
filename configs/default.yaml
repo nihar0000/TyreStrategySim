@@ -259,8 +259,9 @@ vsc_pit_loss_multiplier: 0.6
 # Estimate the SC multiplier from lap times? Off by default: under a Safety
 # Car the field bunches behind it and a car that pitted catches the train on
 # the following laps, which summed lap times can't follow reliably (2024-2026
-# per-stop ratios spread over an interquartile range of 0.8-1.8, season
-# medians 0.32-0.92). Measuring it properly needs gap-to-leader data, the
+# per-stop ratios to the green loss: interquartile ranges 0.84-1.67 wide,
+# some below zero; season medians 0.11, 0.65, 0.90). Measuring it properly
+# needs gap-to-leader data, the
 # spec's v2 "gap effect". The measured value is still shown in the report.
 # VSC stops (every car keeps its gap) are measured from data.
 sc_pit_loss_from_data: false

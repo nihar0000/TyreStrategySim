@@ -1,8 +1,8 @@
 # Methodology
 
 Plain-language explanations of each modelling decision, with the equations behind them.
-This document grows phase by phase; sections for degradation, pit loss, Safety Cars and the
-simulator are added as those phases are built.
+This document grows phase by phase: lap cleaning (§1), degradation (§2), pit loss (§3), Safety
+Cars (§4), the simulator (§5) and the strategy optimiser (§6).
 
 ## 1. Lap cleaning: which laps show a car's true pace?
 
@@ -285,9 +285,195 @@ new construction, not a model fault. This is also a reason seasons are never poo
 - The same rubber wears very differently by track: the 2024 C3 lost 0.139 s/lap at Bahrain and
   0.025 s/lap at Mexico.
 
-That is why models are fitted per circuit × compound × season, as the spec asks. For a new
-circuit with no data, the planned Phase 3 approach uses the season-pooled slope for each
-C-number, with the between-race spread (τ²) added to its uncertainty, so recommendations stay
-robust to "gentle or harsh track?". Friday FP2 long runs (stretch goal 2) would then replace the
-guess with measured data. The Phase 2 acceptance line "beats all baselines on most races" is met
-within races but not across races; the report states both.
+That is why models are fitted per circuit × compound × season, as the spec asks. Forecasting a
+circuit with no race data yet (a new venue, or a race not yet run) is deferred to Phase 6, next
+to the FP2 race-weekend mode (owner decision, 2026-11-24): it needs season-pooled slopes with the
+between-race spread (τ²) added, plus guessed compound offsets, pit loss and race length, and
+Friday long runs are the honest way to replace those guesses with measured data. The Phase 2
+acceptance line "beats all baselines on most races" is met within races but not across races; the
+report states both.
+
+## 3. Pit loss: what does a stop cost?
+
+### 3.1 What a stop costs, and how it is measured
+
+A stop costs the drive through the pit lane at the speed limit instead of racing past it, the
+time stationary while the wheels are changed, and a slow out-lap on cold tyres. Pit lanes differ
+(Austria's is short, Imola's long), so the cost is measured for every race from its own stops and
+never typed in by hand.
+
+For a **green-flag stop** (no Safety Car):
+
+    loss = (in-lap + out-lap) − (model in-lap + model out-lap)
+
+The "model" laps are what the race's degradation model says that car would have done on those two
+laps without stopping: its own pace, the fuel load on that lap, the worn tyre on the in-lap and the
+new set on the out-lap. The spec asks for "the driver's median clean lap nearby, fuel-corrected";
+the model lap is that idea taken all the way, because it also corrects for the tyre age resetting
+and the compound changing at the stop (ADR 0009). It is exactly the quantity the simulator adds on
+top of its own modelled laps, so measuring and simulating agree by construction.
+
+The check that convinces: pit-lane geometry doesn't change from year to year, so the same venue
+should give the same loss every season. From `tyresim fit --models race,pit`:
+
+| Venue | 2024 | 2025 | 2026 |
+|---|---|---|---|
+| Bahrain | 24.5 s | 24.2 s | – |
+| Imola | 28.6 s | 28.6 s | – |
+| COTA | 21.5 s | 21.5 s | 21.7 s |
+| Suzuka | 22.7 s | 23.9 s | 23.8 s |
+| Mexico City | 23.6 s | 23.3 s | 23.9 s |
+| Red Bull Ring | 21.0 s | 21.6 s | 22.1 s |
+
+Marina Bay dropped from 30.4 s (2024) to 23.9 s (2025), and OpenF1's own pit-lane time dropped by
+the same ~5 s: the pit lane itself changed.
+
+### 3.2 Which stops count
+
+OpenF1's three sources of stops disagree at some races. The laps feed's out-lap marker is
+consistently right. The stint table can put a boundary a lap early (11 of 68 races) and splits one
+set into 1-lap "stints" when the field is sent through the pit lane under a Safety Car (2024
+Qatar, 2025 Canada). `/pit` can miss stops (2026 Australia). So stops are the stint boundaries of
+each driver's real strategy after two repairs: "stints" that just continue the same set are
+merged, and a boundary moves to the nearest out-lap marker within 2 laps. A boundary no marker
+confirms is not measured. Stops at the end of lap 1, under a red flag, or with a green in-lap and
+a neutralised out-lap (neither a green nor a cheap stop) are counted and left out.
+
+### 3.3 Per race and per season
+
+Per race: the median green loss, its spread (interquartile range / 1.349, a robust σ) and the
+median's standard error (√(π/2)·σ/√n). A race needs at least 5 measurable green stops. Three 2026
+races don't have them (Monza, Baku, Las Vegas: nearly everyone stopped under a red flag or Safety
+Car), so they can't be optimised. The simulator samples the race's median from its standard error
+once per simulated race, so a race measured from few stops gets a wider, honest spread.
+
+Per season, always leaving out the race being simulated:
+- **Slow stops**: a stop more than 3 s slower than its race's median counts as slow (a wheel-gun
+  problem, an unsafe-release hold, a served penalty). The season's share of slow stops (about 11 %
+  in every season) and an exponential excess form a tail mixture.
+- **Stops under a VSC** cost a share of the green loss measured from data: under a VSC every car
+  keeps its gap, so laps compare cleanly. Season medians 0.70, 0.56 and 0.82.
+- **Stops under a Safety Car**: the field bunches up behind the Safety Car, and a car that pitted
+  catches the train back on the following laps. Summed lap times can't follow that: per-stop
+  ratios spread over interquartile ranges 0.84–1.67 wide (some negative), with season medians of
+  0.11, 0.65 and 0.90. So the SC multiplier stays at the documented 0.4 (a 22 s stop costs ~9 s;
+  `sc_pit_loss_from_data: false`), and the measured value is still shown in the report. Measuring
+  it properly needs gap-to-leader data, the spec's v2 "gap effect".
+
+## 4. Safety Cars and Virtual Safety Cars
+
+### 4.1 Why model them
+
+A neutralisation slows the whole field, so a stop made under it is cheap. A plan that is best when
+nothing happens can be the wrong call where a Safety Car is likely. Every simulated race therefore
+draws its own random Safety Car story.
+
+### 4.2 The model
+
+- **Per-lap risk on laps 2+**, per kind: deployments that started on lap 2 or later divided by the
+  green laps at risk, over the target's season. It stays per season because the regime changed:
+  2026 race control used the VSC far more often (24 VSCs, against 7 in 2024).
+- **Venue risk** (ADR 0008). Safety Cars come from the track layout (walls, run-off, where a
+  stopped car can be recovered), not from car or tyre rules, so a venue's history is pooled across
+  seasons with a hand-curated venue key (`configs/circuits.yaml`). The 2026 "Spanish Grand Prix"
+  was at Madrid, not Barcelona, so race names can't be the key. Relative risk:
+
+      RR = (s + observed) / (s + expected),     s = sc_venue_prior_events = 2
+
+  `observed` counts deployments at this venue in its other races; `expected` is what the season
+  rates would have predicted there. This is the Gamma–Poisson form of the spec's Beta-Binomial
+  shrinkage (the two agree at small per-lap rates). A venue keeps the season rate until its history
+  holds a couple of expected deployments, then moves towards its own record. A new venue (2026
+  Madrid or Sepang) gets RR = 1.
+- **Lap 1** (start crashes) has its own probability, pooled over every race (8 of 58 dry races).
+- **Lengths** are drawn from the observed lap counts of each kind. **Lap time under SC/VSC** is the
+  season median of neutralised lap / normal lap (about ×1.45 under SC and ×1.17 under VSC in 2026).
+- The race being simulated is always left out, so a recommendation never peeks at its own race's
+  Safety Car luck. Red flags are simulated as Safety Cars; the free tyre change under a red flag is
+  not modelled.
+
+### 4.3 Drawing a race
+
+For every simulated race and lap, a uniform random number below the per-lap risk starts a period
+of a sampled length. Which laps it covers comes from a running maximum of "start lap + length − 1"
+along the race, so there is no loop over laps. A Safety Car overrides a VSC.
+
+## 5. The race simulator
+
+### 5.1 One simulated race
+
+For lap *n* of a plan:
+
+    green lap:       base + γ·n + offset_c + β_c·age + warm-up + cliff + noise
+    SC / VSC lap:    factor × (base + γ·n)          (everyone at neutralised pace)
+    stop on lap n:   + pit loss, × the SC/VSC share if lap n is neutralised
+    race time      = sum of all laps
+
+- Every simulated race uses one of the race's 200 bootstrap parameter draws, so it carries "the
+  tyres might wear a bit faster than we think" as well as lap noise. Slopes are moved to their
+  partially pooled value (§2.5) when the season artifact has one.
+- The simulated car is the field's median car; `--driver` picks a real one. Pace doesn't change
+  which plan is fastest, only the totals.
+- Every set fitted at a stop is new (age 0 on the out-lap). The out-lap gets no warm-up term: the
+  fit never saw an out-lap, and its cold-tyre time is already inside the measured pit loss. Under a
+  Safety Car the tyre age keeps counting, as it does in the fitted data.
+- Race times are "model race time": the standing start is left out (it is the same for every plan),
+  so differences between plans are what matter.
+
+### 5.2 Common random numbers (ADR 0006)
+
+All plans are run against the *same* random draws: in simulated race 17 the parameter draw, the lap
+noise, the Safety Car on lap 23 and the cost of every plan's first stop are identical for every
+plan. Comparing two plans then compares like with like. With independent draws, plan A could look
+better simply because its simulations happened to get more Safety Cars. A consequence worth
+knowing: lap noise and the car's pace hit every plan identically, so they cancel in every
+comparison. Differences come from the tyres, the stops and their timing against the Safety Cars.
+Tests check that a plan's results don't depend on which other plans run beside it, or in what order.
+
+### 5.3 Speed
+
+The part that doesn't depend on the plan (pace, noise, neutralised laps) is summed once. A plan's
+tyre time on green laps is linear in four per-compound terms, so the tyre time of every plan in
+every simulated race is one matrix product of the green-lap mask (sims × laps) with the plans' lap
+designs. 10,000 races × 20 plans × 70 laps take 0.26 s (spec budget: 3 s); a CI job checks it.
+
+## 6. Choosing a strategy (ADR 0007)
+
+1. **Every legal plan**: 1 to 3 stops, at least two dry compounds, every stint at least 5 laps and
+   no longer than that compound's cap at this race. The cap is the 95th percentile of the tyre
+   lives teams ran there × 1.1, because the degradation curve is only measured that far. A 57-lap
+   race has about half a million plans.
+2. **Stage 1, deterministic screen**: each plan's expected time (mean parameters, no noise, no
+   Safety Car, expected stop cost) from a stint-cost lookup table, all half-million in about 0.2 s.
+   The best 50 survive, at most 3 per compound sequence, so the next stage compares genuinely
+   different plans. The baseline is always added.
+3. **Stage 2, Monte Carlo**: 10,000 races with common random numbers, in three Safety Car modes:
+   the fitted risk, none at all, and exactly one at a random lap.
+4. **The table** has one row per compound sequence (its best plan): mean, spread (P10/P50/P90,
+   CVaR-90 = the mean of the worst 10 %), the gap to the best plan race by race with its P10..P90,
+   P(beats the best plan), P(beats the baseline), the rank with Safety Cars off and with one
+   forced, and the **pit window**: the pit laps whose expected time is within 1 s of that plan's
+   best, per stop.
+
+Example, 2026 Japanese GP (`tyresim optimise --season 2026 --circuit japan`): the best plan is
+MEDIUM to lap 18 then HARD (window laps 14–22). HARD-35-MEDIUM is 0.3 s behind and wins 32 % of the
+simulated races head to head. The real baseline, M-21-H, is 0.5 s behind and beats the
+recommendation in 44 % of races, so the two are effectively tied. Two-stop plans lose about 9 s.
+
+### 6.1 Known limitations
+
+- **Single car, time only.** Teams optimise finishing position (traffic, rivals, undercuts); this
+  optimises the car's own race time. Position-aware simulation is a stretch goal.
+- **Hindsight on tyres and pit loss.** A race is simulated with its own fitted degradation and pit
+  loss ("knowing how the tyres behaved"); only the Safety Car risk leaves the race out.
+- **The soft tyre is favoured where it is modelled** (owner-reviewed, 2026-11-24). Where the soft
+  is fitted, the optimiser prefers soft-heavy plans that beat the real baseline by 4–45 s in
+  simulation (2025 Bahrain +31 s; 2026 Barcelona +45 s, pinned against the soft stint cap). Where
+  it isn't, it matches teams within 0.5–2 s (2024 Monza, 2026 Japan). The engine is verified, so
+  the cause is the per-race compound parameters: they are noisy on few soft laps, and some are
+  unphysical (2025 Bahrain fits a fresh MEDIUM 0.42 s/lap slower than a fresh HARD). Teams also
+  hold back soft sets for qualifying and track position, which the model doesn't see. Phase 4's
+  backtest will measure this; the planned fix (pooling compound offsets by C-number, physical-order
+  checks) will be judged on backtest regret.
+- Not modelled: used tyre sets, the tyre allocation, the free tyre change under a red flag,
+  traffic, and the standing start.

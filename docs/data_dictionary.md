@@ -252,6 +252,19 @@ Written by `tyresim fit` from the clean layer plus raw `stints` and
 | `is_clean` | bool | no | from the clean layer |
 | `model_ready` | bool | no | clean, dry, and every model input present: the laps the degradation model fits |
 
+## 5b. Strategy artifacts (`tyresim fit --models race,pit`)
+
+Saved with a JSON provenance sidecar like the degradation artifacts (`models/registry.py`).
+
+| Artifact | Path | What it holds |
+|---|---|---|
+| Race facts | `artifacts/race/{season}/rNN.joblib` | Every ingested race, wet ones too: race distance (leader's laps), dry or not, venue, every driver's real strategy (stints after merging continued sets and snapping boundaries to the out-lap marker; each stop marked confirmed or not), the baseline (most common all-dry two-compound plan among finishers, median pit laps), stint caps per compound, the SC/VSC/red periods in leader laps, green exposure laps, and the neutralised-lap time ratios. Sidecar data hash = raw manifest + circuits file. |
+| Pit loss | `artifacts/pit/{season}/rNN.joblib` | Races with a degradation model: every measured stop (driver, in-lap, kind GREEN/VSC/SC, loss, compounds, OpenF1 lane time) and why the others were left out. Sidecar data hash = raw manifest + the degradation artifact used. |
+
+Season-level numbers (slow-stop tail, SC/VSC pit multipliers, Safety Car hazard) are not saved:
+they are recomputed from these per-race artifacts whenever a race is simulated, so they can always
+leave that race out. `reports/strategy_inputs/{season}/report.{md,json}` shows them.
+
 ## 6. Known gaps
 
 - `segments_sector_*`, `i1_speed`, `i2_speed` are not stored.

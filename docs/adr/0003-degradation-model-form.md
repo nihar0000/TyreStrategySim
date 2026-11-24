@@ -47,7 +47,8 @@ correlated; and the ~0.3 s lap-to-lap noise (median residual Ïƒ across the 2024â
    cold-tyre laps.
 6. **Thin compounds are not fitted.** A compound needs `deg_min_laps_per_compound` laps *and*
    `deg_min_stints_per_compound` stints; otherwise it is flagged `thin_data` and not fitted at that
-   race (Phase 3 will let the season-pooled estimate for its C-number stand in for it).
+   race, and the strategy optimiser leaves it out there (owner decision, 2026-11-24: thin data
+   usually means teams judged that tyre uncompetitive at that race).
 7. **Uncertainty: a block bootstrap over driver-stints, stratified by compound.** The forms stay
    fixed at the full-data choice. Stratification keeps every fitted compound in every resample;
    an unstratified resample could miss all stints of a thin compound and produce a fake
