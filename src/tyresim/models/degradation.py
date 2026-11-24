@@ -13,7 +13,9 @@ The model, for one race (PROJECT_SPEC §7.1):
               Expected negative (the car gets faster).
   f_compound  the degradation curve, s lost versus a fresh set. One of
                 linear              β·a
-                warm-up + linear    w·𝟙[laps_in_stint ≤ k] + β·a
+                warm-up + linear    w·𝟙[laps_in_stint ≤ k, stint > 1] + β·a
+                                    (only sets fitted at a pit stop; see
+                                    _warmup_indicator)
                 linear + cliff      β·a + δ·max(0, a − a*)²
               (warm-up and cliff can both be present.)
   ε           lap-to-lap noise, σ per driver.
@@ -58,7 +60,7 @@ if TYPE_CHECKING:
 
 FloatArray = npt.NDArray[np.float64]
 
-# Hardest first: the hardest compound present is the reference for the
+# Hardest first: the hardest compound fitted is the reference for the
 # compound pace offsets, and "softer" means later in this tuple.
 DRY_ORDER: tuple[str, ...] = (Compound.HARD.value, Compound.MEDIUM.value, Compound.SOFT.value)
 
@@ -269,12 +271,40 @@ def fit_params(spec: DegSpec, df: pd.DataFrame, cfg: Settings) -> FitOutcome:
         epsilon=cfg.huber_epsilon, alpha=cfg.huber_alpha, max_iter=cfg.huber_max_iter
     )
     with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always", ConvergenceWarning)
-        model.fit(x / scale, y - centre)
-    converged = not any(issubclass(w.category, ConvergenceWarning) for w in caught)
+        warnings.simplefilter("always")
+        try:
+            model.fit(x / scale, y - centre)
+        except ValueError as exc:  # sklearn raises this when lbfgs fails outright
+            msg = f"Huber optimiser failed: {exc}"
+            raise DegFitError(msg) from exc
+    converged = True
+    for w in caught:
+        if issubclass(w.category, ConvergenceWarning):
+            converged = False
+        else:  # numerical or library warnings must stay visible
+            warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
     coef = np.asarray(model.coef_, dtype=np.float64) / scale
     params = np.concatenate([[float(model.intercept_) + centre], coef]).astype(np.float64)
     return FitOutcome(params=params, converged=converged)
+
+
+def identifiable(spec: DegSpec, df: pd.DataFrame, cfg: Settings) -> bool:
+    """Can these laps estimate every non-driver term of the spec?
+
+    Requires enough drivers with 2+ stints (what separates gamma from tyre
+    age) and a full-rank design for the intercept, gamma, compound offsets
+    and curve terms. Driver dummies are left out: a driver missing from a
+    resample only blurs that driver's own level, a nuisance parameter.
+    Used on every bootstrap resample and CV training fold, so a subset that
+    can't tell fuel from tyre wear never produces a draw or a score.
+    """
+    multi = int(df.groupby("driver_number")["stint_id"].nunique().ge(2).sum())
+    if multi < cfg.deg_min_multi_stint_drivers:
+        return False
+    x = design_matrix(spec, df)
+    keep = [i for i, n in enumerate(spec.columns) if not n.startswith("driver:")]
+    core = np.column_stack([np.ones(len(df)), x[:, keep]])
+    return bool(int(np.linalg.matrix_rank(core)) == core.shape[1])
 
 
 def cv_mae(spec: DegSpec, df: pd.DataFrame, cfg: Settings) -> float:
@@ -282,15 +312,21 @@ def cv_mae(spec: DegSpec, df: pd.DataFrame, cfg: Settings) -> float:
 
     Holding out whole stints (not single laps) matters: a lap's neighbours in
     the same stint would otherwise give away its level, flattering any model.
+    A fold whose training laps can't identify the spec (e.g. no laps past a
+    cliff onset left) is skipped rather than scored with that term silently
+    zeroed; if every fold is skipped the spec scores +inf (never selected).
     """
     groups = df["stint_id"].to_numpy()
     n_splits = min(cfg.deg_cv_folds, len(np.unique(groups)))
     errors: list[FloatArray] = []
     for train, test in GroupKFold(n_splits=n_splits).split(df, groups=groups):
-        params = fit_params(spec, df.iloc[train], cfg).params
+        train_df = df.iloc[train]
+        if not identifiable(spec, train_df, cfg):
+            continue
+        params = fit_params(spec, train_df, cfg).params
         held = df.iloc[test]
         errors.append(np.abs(held["lap_time_s"].to_numpy() - predict(spec, params, held)))
-    return float(np.concatenate(errors).mean())
+    return float(np.concatenate(errors).mean()) if errors else float("inf")
 
 
 def _warmup_supported(df: pd.DataFrame, compound: str, cfg: Settings) -> bool:
@@ -301,13 +337,13 @@ def _warmup_supported(df: pd.DataFrame, compound: str, cfg: Settings) -> bool:
         (sub["laps_in_stint"] <= cfg.deg_warmup_laps) & after_stop, "stint_id"
     ].nunique()
     late = sub.loc[sub["laps_in_stint"] > cfg.deg_warmup_laps, "stint_id"].nunique()
-    return cfg.deg_warmup_laps > 0 and min(early, late) >= cfg.cliff_min_stints
+    return cfg.deg_warmup_laps > 0 and min(early, late) >= cfg.warmup_min_stints
 
 
 def cliff_candidates(df: pd.DataFrame, compound: str, cfg: Settings) -> list[float]:
     """Onset ages a* with enough evidence beyond them to judge a cliff.
 
-    Candidates are quantiles (30th to 90th percentile) of the compound's
+    Candidates are quantiles (cliff_age_quantile_lo to _hi) of the compound's
     observed tyre ages; each must leave at least cliff_min_laps clean laps
     from cliff_min_stints different stints past it.
     """
@@ -315,7 +351,10 @@ def cliff_candidates(df: pd.DataFrame, compound: str, cfg: Settings) -> list[flo
     ages = sub["tyre_age"].to_numpy(dtype=np.float64)
     if ages.size == 0:
         return []
-    grid = np.unique(np.round(np.quantile(ages, np.linspace(0.3, 0.9, cfg.cliff_age_grid_size))))
+    quantiles = np.linspace(
+        cfg.cliff_age_quantile_lo, cfg.cliff_age_quantile_hi, cfg.cliff_age_grid_size
+    )
+    grid = np.unique(np.round(np.quantile(ages, quantiles)))
     out = []
     for a_star in grid:
         beyond = sub[sub["tyre_age"] > a_star]
@@ -343,9 +382,14 @@ def select_forms(
     """Choose each compound's curve shape by grouped cross-validation.
 
     Nested and greedy: every compound starts linear; then, compound by
-    compound (most laps first), a warm-up term is added if it cuts held-out
-    MAE by at least deg_min_cv_gain_s, then the best-supported cliff the same
-    way, and only if its fitted δ is positive (a cliff makes tyres slower).
+    compound (most laps first):
+      - warm-up is tried only if _warmup_supported passes, and kept if it
+        cuts held-out MAE by at least deg_min_cv_gain_s and w > 0 (cold tyres
+        are slower, never faster);
+      - then the cliff candidate a* with the lowest CV MAE (candidates must
+        pass the evidence rule in cliff_candidates) is kept if it cuts MAE by
+        at least deg_min_cv_gain_s, delta > 0 and the linear phase stays
+        non-negative (beta >= 0).
     Returns (spec, cv_mae, cv_mae_all_linear, steps).
     """
     best = spec
@@ -376,12 +420,19 @@ def select_forms(
             beta = p[1 + trial.columns.index(f"beta:{c}")]
             # A cliff must slow the car (delta > 0) without bending the linear
             # phase downhill (beta >= 0): "faster with age, then a cliff" is a
-            # curve fitted to noise (2024 Singapore C5 did exactly that).
+            # curve fitted to noise (an early fit of 2024 Singapore C5 did that).
             ok = best_mae - mae >= cfg.deg_min_cv_gain_s and delta > 0 and beta >= 0
             steps.append(SelectionStep(c, trial.forms[c].name, mae, ok))
             if ok:
                 best, best_mae = trial, mae
     return best, best_mae, linear_mae, tuple(steps)
+
+
+@dataclass(frozen=True)
+class BootstrapResult:
+    draws: FloatArray
+    not_converged: int
+    rejected: int  # resamples redrawn because they couldn't identify the spec
 
 
 def bootstrap_params(
@@ -390,7 +441,7 @@ def bootstrap_params(
     cfg: Settings,
     rng: np.random.Generator,
     n_resamples: int,
-) -> tuple[FloatArray, int]:
+) -> BootstrapResult:
     """Block bootstrap: resample whole driver-stints with replacement and refit.
 
     Why stints, not laps: laps in a stint share the driver's pace that day,
@@ -404,22 +455,41 @@ def bootstrap_params(
     slope silently comes out as 0, a fake "no degradation" draw the
     simulator would sample.
 
-    The curve forms stay fixed at the full-data choice. Returns
-    (draws of shape (n_resamples, n_params), number of non-converged fits).
+    Each resample must pass `identifiable`: one with too few multi-stint
+    drivers lets gamma and the tyre slopes trade off freely, producing wild
+    draws far from the fit (2024 Monaco had gamma/beta draws correlated at
+    -0.999 before this check). Such resamples are redrawn and counted; if
+    more than bootstrap_max_attempts_factor * n_resamples attempts are
+    needed, the race is too weakly identified to quote an interval and
+    DegFitError is raised.
+
+    The curve forms stay fixed at the full-data choice.
     """
     stint_ids = df["stint_id"].to_numpy()
     rows_of = {s: np.flatnonzero(stint_ids == s) for s in np.unique(stint_ids)}
     stint_compound = df.groupby("stint_id")["compound"].first()
     strata = [stint_compound.index[stint_compound == c].to_numpy() for c in spec.compounds]
     draws = np.empty((n_resamples, len(spec.param_names)), dtype=np.float64)
-    not_converged = 0
-    for i in range(n_resamples):
+    not_converged = rejected = 0
+    budget = cfg.bootstrap_max_attempts_factor * n_resamples
+    i = 0
+    while i < n_resamples:
+        if i + rejected >= budget:
+            msg = (
+                f"only {i} of {i + rejected} bootstrap resamples could separate fuel/track "
+                "from tyre age; too weakly identified for an honest interval"
+            )
+            raise DegFitError(msg)
         picked = [s[rng.integers(0, len(s), size=len(s))] for s in strata if len(s)]
-        rows = np.concatenate([rows_of[sid] for sid in np.concatenate(picked)])
-        outcome = fit_params(spec, df.iloc[rows], cfg)
+        sample = df.iloc[np.concatenate([rows_of[sid] for sid in np.concatenate(picked)])]
+        if not identifiable(spec, sample, cfg):
+            rejected += 1
+            continue
+        outcome = fit_params(spec, sample, cfg)
         draws[i] = outcome.params
         not_converged += int(not outcome.converged)
-    return draws, not_converged
+        i += 1
+    return BootstrapResult(draws, not_converged, rejected)
 
 
 def robust_sigma(residuals: FloatArray) -> float:
@@ -456,6 +526,10 @@ class DegFit:
     n_multi_stint_drivers: int
     bootstrap_not_converged: int
     model_version: str = MODEL_VERSION
+    fit_converged: bool = True
+    bootstrap_rejected: int = 0
+    # Drivers with too few laps for their own sigma; they use sigma_pooled.
+    sigma_fallback_drivers: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         if self.params.shape != (len(self.spec.param_names),):
@@ -506,19 +580,28 @@ class DegFit:
 
 
 def deg_curve(
-    spec: DegSpec, params: FloatArray, compound: str, ages: Sequence[float] | FloatArray
+    spec: DegSpec,
+    params: FloatArray,
+    compound: str,
+    ages: Sequence[float] | FloatArray,
+    *,
+    after_stop: bool = True,
 ) -> FloatArray:
     """Seconds lost versus a fresh set, at each tyre age, for a new set.
 
-    For a new set laps_in_stint equals tyre age, so the warm-up term applies
-    for ages ≤ k. Excludes fuel/track (γ) and the compound's fresh-tyre
-    offset: this is the pure tyre effect a strategist reasons about.
+    after_stop=True (default) is a new set fitted at a pit stop: then
+    laps_in_stint equals tyre age and the warm-up term applies for ages <= k,
+    exactly as in the fit. after_stop=False is the starting set, which the
+    model never gives a warm-up term (it is warm after the formation lap and
+    lap 1), so the warm-up is left out. Excludes fuel/track (gamma) and the
+    compound's fresh-tyre offset: this is the pure tyre effect a strategist
+    reasons about.
     """
     a = np.asarray(ages, dtype=np.float64)
     names = spec.param_names
     form = spec.forms[compound]
     out = params[names.index(f"beta:{compound}")] * a
-    if form.warmup:
+    if form.warmup and after_stop:
         out = out + params[names.index(f"warmup:{compound}")] * (a <= spec.warmup_laps)
     if form.cliff_age is not None:
         delta = params[names.index(f"cliff:{compound}")]
@@ -540,12 +623,15 @@ def fit_race(
     """Select curve forms, fit, bootstrap and summarise one race.
 
     `df` is the race's model-ready laps (features.stints.model_frame).
-    Compounds with fewer than deg_min_laps_per_compound laps are dropped
-    from the fit and listed in thin_compounds.
+    Compounds with fewer than deg_min_laps_per_compound laps or
+    deg_min_stints_per_compound stints are dropped from the fit and listed in
+    thin_compounds.
 
-    Raises DegFitError when the race can't be fitted honestly: no compound
-    with enough laps, too few drivers with 2+ stints to separate γ from
-    tyre age, or a rank-deficient design.
+    Raises DegFitError when the race can't be fitted honestly: missing
+    columns or values, no compound with enough laps and stints, too few
+    drivers with 2+ stints to separate gamma from tyre age, a rank-deficient
+    design, an optimiser failure, or a bootstrap that can rarely find an
+    identifiable resample.
     """
     missing = [c for c in MODEL_COLUMNS if c not in df.columns]
     if missing:
@@ -593,31 +679,44 @@ def fit_race(
     spec, best_mae, linear_mae, steps = select_forms(spec, data, cfg)
     _check_rank(spec, data)
 
-    params = fit_params(spec, data, cfg).params
-    draws, not_converged = bootstrap_params(spec, data, cfg, rng, cfg.n_bootstrap)
+    main = fit_params(spec, data, cfg)
+    params = main.params
+    boot = bootstrap_params(spec, data, cfg, rng, cfg.n_bootstrap)
 
     residuals = data["lap_time_s"].to_numpy() - predict(spec, params, data)
-    by_driver = {
-        int(d): robust_sigma(residuals[(data["driver_number"] == d).to_numpy()]) for d in drivers
-    }
+    pooled_sigma = robust_sigma(residuals)
+    # A driver's own noise needs enough laps: the MAD of one lap is exactly 0,
+    # which the simulator would read as a perfectly consistent driver.
+    by_driver: dict[int, float] = {}
+    fallback: list[int] = []
+    for d in drivers:
+        own = residuals[(data["driver_number"] == d).to_numpy()]
+        if own.size >= cfg.sigma_min_laps_per_driver:
+            by_driver[d] = robust_sigma(own)
+        else:
+            by_driver[d] = pooled_sigma
+            fallback.append(d)
     return DegFit(
         season=season,
         round=round_num,
         race_name=race_name,
         spec=spec,
         params=params,
-        draws=draws,
+        draws=boot.draws,
         c_numbers={c: c_numbers.get(c) for c in compounds},
         n_laps={c: int(counts[c]) for c in present},
         n_stints={c: int(df.loc[df["compound"] == c, "stint_id"].nunique()) for c in present},
         thin_compounds=thin,
         sigma_by_driver=by_driver,
-        sigma_pooled=robust_sigma(residuals),
+        sigma_pooled=pooled_sigma,
         cv_mae=best_mae,
         cv_mae_linear=linear_mae,
         selection=steps,
         n_multi_stint_drivers=multi,
-        bootstrap_not_converged=not_converged,
+        bootstrap_not_converged=boot.not_converged,
+        fit_converged=main.converged,
+        bootstrap_rejected=boot.rejected,
+        sigma_fallback_drivers=tuple(fallback),
     )
 
 
@@ -692,7 +791,27 @@ def physics_flags(fit: DegFit, cfg: Settings) -> tuple[PhysicsFlag, ...]:
                     f"{fit.beta(harder):.3f} s/lap (bootstrap P = {p:.2f})",
                 )
             )
-    if not math.isnan(fit.sigma_pooled) and fit.sigma_pooled > cfg.residual_sigma_warn_s:
+    if not fit.fit_converged:
+        flags.append(
+            PhysicsFlag(
+                "fit_not_converged",
+                f"main fit hit huber_max_iter ({cfg.huber_max_iter}); estimates may be off",
+            )
+        )
+    for name in ("gamma", *(f"beta:{c}" for c in fit.spec.compounds)):
+        lo, hi = fit.interval(name, cfg.deg_interval_level)
+        if not lo <= fit.value(name) <= hi:
+            flags.append(
+                PhysicsFlag(
+                    f"bootstrap_off_centre:{name}",
+                    f"{name} = {fit.value(name):+.3f} lies outside its own "
+                    f"{round(cfg.deg_interval_level * 100)} % bootstrap interval "
+                    f"[{lo:+.3f}, {hi:+.3f}]: weakly identified",
+                )
+            )
+    if math.isnan(fit.sigma_pooled):
+        flags.append(PhysicsFlag("sigma_unknown", "residual sigma could not be computed"))
+    elif fit.sigma_pooled > cfg.residual_sigma_warn_s:
         flags.append(
             PhysicsFlag(
                 "sigma_high",
@@ -706,6 +825,14 @@ def physics_flags(fit: DegFit, cfg: Settings) -> tuple[PhysicsFlag, ...]:
                 f"{c}: only {fit.n_laps[c]} clean laps from {fit.n_stints[c]} stint(s) "
                 f"(need {cfg.deg_min_laps_per_compound} laps, "
                 f"{cfg.deg_min_stints_per_compound} stints), not fitted",
+            )
+        )
+    if fit.sigma_fallback_drivers:
+        flags.append(
+            PhysicsFlag(
+                "sigma_fallback",
+                f"{len(fit.sigma_fallback_drivers)} driver(s) with < "
+                f"{cfg.sigma_min_laps_per_driver} laps use the race-wide sigma",
             )
         )
     if fit.bootstrap_not_converged:

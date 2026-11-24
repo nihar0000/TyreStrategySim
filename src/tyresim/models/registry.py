@@ -3,9 +3,10 @@ Save and load fitted-model artifacts with a provenance sidecar.
 
 Every artifact is two files:
   <name>.joblib   the fitted object
-  <name>.json     who/what/how: kind, schema version, season, training
-                  races, data manifest hash, nominations hash, git SHA,
-                  config hash, seed, metrics and physics flags.
+  <name>.json     who/what/how: kind, schema version, model version,
+                  season, round and race name, training races, data
+                  manifest hash, nominations hash, git SHA, config hash,
+                  seed, metrics, physics flags and the payload's sha256.
 
 Why the sidecar: anyone holding an artifact (the Streamlit app, a backtest,
 a reviewer) can see exactly which data, code and settings produced it
@@ -14,8 +15,10 @@ fit must produce byte-identical files, which is how reproducibility is
 checked (PROJECT_SPEC §11).
 
 The loader refuses an artifact whose schema version or kind doesn't match,
-because unpickling an object from an older layout fails in confusing ways
-far from the cause, or worse, loads and silently means something else.
+whose payload doesn't match the sidecar's hash, or that holds the wrong
+type: unpickling an object from an older layout fails in confusing ways far
+from the cause, or worse, loads and silently means something else.
+model_version is recorded for provenance but not checked on load.
 
 Trust boundary: joblib files are pickles, and unpickling can run code. That
 is acceptable only because every artifact is produced by this pipeline on
@@ -29,7 +32,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from typing import TYPE_CHECKING, Any
 
 import joblib
@@ -74,9 +77,18 @@ class ArtifactMeta:
 
     @classmethod
     def from_json(cls, text: str) -> ArtifactMeta:
+        """Parse a sidecar; every field must be present (no defaults).
+
+        A truncated or hand-edited sidecar missing "flags" or "schema_version"
+        must not load as an unflagged, current-version model.
+        """
         raw: dict[str, Any] = json.loads(text)
-        raw["training_rounds"] = tuple(raw.get("training_rounds", ()))
-        raw["flags"] = tuple(raw.get("flags", ()))
+        missing = sorted({f.name for f in fields(cls)} - set(raw))
+        if missing:
+            msg = f"sidecar is missing field(s) {missing}"
+            raise ValueError(msg)
+        raw["training_rounds"] = tuple(raw["training_rounds"])
+        raw["flags"] = tuple(raw["flags"])
         return cls(**raw)
 
 
@@ -143,6 +155,8 @@ def load_artifact[T](path: Path, kind: str, expected_type: type[T]) -> tuple[T, 
     # a valid file of the wrong shape (e.g. a class that moved since it was
     # saved). Unpickling can fail with almost any exception type (joblib
     # raises KeyError on junk), so every failure becomes an ArtifactError.
+    except (MemoryError, RecursionError):
+        raise  # a resource problem, not a bad file: don't tell the user to re-fit
     except Exception as exc:  # noqa: BLE001
         msg = f"cannot load artifact {path}: {type(exc).__name__}: {exc}"
         raise ArtifactError(msg) from exc

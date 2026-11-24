@@ -128,7 +128,10 @@ def load_nominations(path: Path) -> Nominations:
         msg = f"cannot read compound nominations {path}: {exc}"
         raise NominationsError(msg) from exc
     if loaded is None:
-        return Nominations({})
+        # An empty file is almost always truncation, and would silently turn
+        # off pooling for every race. An intentionally empty file says {}.
+        msg = f"{path} is empty; write {{}} if no nominations are intended"
+        raise NominationsError(msg)
     if not isinstance(loaded, dict):
         msg = f"{path} must map season -> round -> nomination"
         raise NominationsError(msg)

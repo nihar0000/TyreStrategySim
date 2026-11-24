@@ -93,8 +93,12 @@ class TestLoad:
         assert noms.c_number(2024, 2, "MEDIUM") is None  # race not in file
         assert noms.seasons() == [2024]
 
-    def test_empty_file_is_empty(self, tmp_path: Path) -> None:
-        assert len(load_nominations(_write(tmp_path, ""))) == 0
+    def test_empty_file_is_an_error(self, tmp_path: Path) -> None:
+        with pytest.raises(NominationsError, match="empty"):
+            load_nominations(_write(tmp_path, ""))
+
+    def test_explicit_empty_mapping_is_allowed(self, tmp_path: Path) -> None:
+        assert len(load_nominations(_write(tmp_path, "{}\n"))) == 0
 
     def test_missing_file_raises(self, tmp_path: Path) -> None:
         with pytest.raises(NominationsError, match="cannot read"):

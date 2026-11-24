@@ -8,7 +8,14 @@ import pytest
 from tests.synthetic_race import Truth, make_race
 from tyresim.config import Settings
 from tyresim.models.degradation import fit_race
-from tyresim.models.pooling import RaceSlope, pool_compound, pool_season, shrink_draws
+from tyresim.models.pooling import (
+    RaceSlope,
+    dersimonian_laird_tau2,
+    pool_compound,
+    pool_season,
+    robust_se,
+    shrink_draws,
+)
 
 
 class TestPoolCompound:
@@ -53,7 +60,11 @@ class TestPoolCompound:
         p = pool_compound(2024, 3, slopes, min_races=3)
         beta = np.array([0.05, 0.09, 0.13])
         se2 = np.array([0.01, 0.02, 0.01]) ** 2
-        tau2 = np.var(beta, ddof=1) - se2.mean()
+        # DerSimonian-Laird, computed independently.
+        w = 1 / se2
+        mean_fe = np.sum(w * beta) / np.sum(w)
+        q = np.sum(w * (beta - mean_fe) ** 2)
+        tau2 = max(0.0, (q - 2) / (np.sum(w) - np.sum(w**2) / np.sum(w)))
         mean = np.average(beta, weights=1 / (se2 + tau2))
         assert p.tau2 == pytest.approx(tau2)
         assert p.season_mean == pytest.approx(mean)
@@ -63,6 +74,24 @@ class TestPoolCompound:
         expected_se = np.sqrt(w1 * se2[0] + (1 - w1) ** 2 * mean_var)
         assert p.races[0].pooled_se == pytest.approx(expected_se)
         assert p.races[0].pooled_se < 0.01  # pooling narrows, never widens, a precise race
+
+    def test_one_very_noisy_race_cannot_collapse_pooling(self) -> None:
+        # Regression (PR review): precise races that clearly differ, plus one
+        # race with a huge se. The old unweighted tau^2 (variance minus the
+        # *average* se^2) floored at 0 here and replaced every race by the
+        # season mean; DerSimonian-Laird must keep the precise races' values.
+        slopes = [
+            (1, "SOFT", 0.14, 0.012),
+            (2, "SOFT", 0.15, 0.019),
+            (3, "SOFT", 0.03, 0.005),
+            (4, "SOFT", 0.07, 0.010),
+            (5, "SOFT", 0.05, 0.163),  # a Monaco-like, barely identified race
+        ]
+        p = pool_compound(2024, 3, slopes, min_races=3)
+        assert p.tau2 > 0
+        for r in p.races[:4]:
+            assert r.weight > 0.5, r
+        assert p.races[4].weight < 0.2  # borrows most of its value from the season
 
     def test_min_races_guard(self) -> None:
         with pytest.raises(ValueError, match="min_races"):
@@ -76,6 +105,27 @@ class TestPoolCompound:
     def test_empty_rejected(self) -> None:
         with pytest.raises(ValueError, match="no slopes"):
             pool_compound(2024, 3, [], min_races=3)
+
+
+class TestRobustSe:
+    def test_a_few_extreme_draws_do_not_inflate_se(self) -> None:
+        rng = np.random.default_rng(0)
+        draws = np.concatenate([rng.normal(0.1, 0.01, 200), [1.0, 1.1, 0.9]])
+        assert robust_se(draws) == pytest.approx(0.01, rel=0.15)
+        assert np.std(draws) > 0.1  # what the plain SD would have reported
+
+    def test_matches_sd_for_normal_draws(self) -> None:
+        draws = np.random.default_rng(1).normal(0.0, 0.02, 20_000)
+        assert robust_se(draws) == pytest.approx(0.02, rel=0.03)
+
+
+class TestDerSimonianLaird:
+    def test_recovers_between_race_variance(self) -> None:
+        rng = np.random.default_rng(2)
+        true_tau = 0.03
+        se = np.full(400, 0.01)
+        beta = 0.1 + rng.normal(0, true_tau, 400) + rng.normal(0, 0.01, 400)
+        assert dersimonian_laird_tau2(beta, se**2) == pytest.approx(true_tau**2, rel=0.2)
 
 
 class TestShrinkDraws:

@@ -219,6 +219,11 @@ class Settings(BaseSettings):
     cliff_age_grid_size: int = Field(default=8, ge=1)
     cliff_min_laps: int = Field(default=20, ge=1)
     cliff_min_stints: int = Field(default=3, ge=1)
+    cliff_age_quantile_lo: float = Field(default=0.3, ge=0, lt=1)
+    cliff_age_quantile_hi: float = Field(default=0.9, gt=0, le=1)
+    warmup_min_stints: int = Field(default=3, ge=1)
+    bootstrap_max_attempts_factor: int = Field(default=5, ge=1)
+    sigma_min_laps_per_driver: int = Field(default=10, ge=2)
     huber_epsilon: float = Field(default=1.35, gt=1)
     huber_alpha: float = Field(default=1e-4, ge=0)
     huber_max_iter: int = Field(default=1000, ge=100)
@@ -317,6 +322,9 @@ class Settings(BaseSettings):
             raise ValueError(msg)
         if self.outlier_min_laps < self.outlier_rolling_window_laps:
             msg = "outlier_min_laps must be >= outlier_rolling_window_laps"
+            raise ValueError(msg)
+        if self.cliff_age_quantile_lo >= self.cliff_age_quantile_hi:
+            msg = "cliff_age_quantile_lo must be < cliff_age_quantile_hi"
             raise ValueError(msg)
         return self
 

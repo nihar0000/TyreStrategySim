@@ -22,6 +22,7 @@ pooling happens. Seasons are never pooled together (2026 regulation reset).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from statistics import NormalDist
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
@@ -69,9 +70,14 @@ def pool_compound(
 ) -> PooledCompound:
     """Pool (round, compound, beta, se) estimates for one C-number.
 
-    tau^2 uses the method of moments: observed variance of the race slopes
-    minus the average sampling variance, floored at 0. The season mean is
-    precision-weighted (1 / (se^2 + tau^2)), so noisy races count for less.
+    tau^2 uses the DerSimonian-Laird estimator, the standard random-effects
+    choice: it compares each race's distance from the precision-weighted mean
+    to that race's own noise. An earlier unweighted version (variance of the
+    slopes minus the *average* se^2) let one or two very noisy races (2024
+    Monaco, Saudi) swamp the average and floor tau^2 at 0 for most
+    C-numbers, replacing even precise races by the season mean. In DL a noisy
+    race carries little weight in both terms, so it can't do that.
+    The season mean is then precision-weighted (1 / (se^2 + tau^2)).
     """
     if not slopes:
         msg = "no slopes to pool"
@@ -91,7 +97,7 @@ def pool_compound(
         races = tuple(RaceSlope(r, c, b, s, 1.0, b, s) for r, c, b, s in slopes)
         return PooledCompound(season, c_number, mean, float("nan"), False, races)
 
-    tau2 = max(0.0, float(np.var(beta, ddof=1) - se2.mean()))
+    tau2 = dersimonian_laird_tau2(beta, se2)
     mean = float(np.average(beta, weights=1.0 / (se2 + tau2)))
     # The season mean is itself estimated: keep its uncertainty, or a race
     # fully shrunk to it (w = 0, when tau^2 = 0) would claim zero spread.
@@ -104,6 +110,35 @@ def pool_compound(
         for (r, c, b, s), wi, pi, qi in zip(slopes, w, pooled, pooled_se, strict=True)
     )
     return PooledCompound(season, c_number, mean, tau2, True, races)
+
+
+def dersimonian_laird_tau2(beta: FloatArray, se2: FloatArray) -> float:
+    """Between-race variance tau^2 (DerSimonian-Laird), floored at 0.
+
+    Q = sum w_i (beta_i - mean_FE)^2 with w_i = 1 / se_i^2 measures how far the
+    races scatter in units of their own noise; Q - (k - 1) is the excess
+    beyond what noise alone would give, rescaled to slope units.
+    """
+    w = 1.0 / se2
+    mean_fe = float(np.sum(w * beta) / np.sum(w))
+    q = float(np.sum(w * (beta - mean_fe) ** 2))
+    denom = float(np.sum(w) - np.sum(w**2) / np.sum(w))
+    if denom <= 0.0:
+        return 0.0
+    return max(0.0, (q - (len(beta) - 1)) / denom)
+
+
+def robust_se(draws: FloatArray, level: float = 0.8) -> float:
+    """Standard error from the central interval of the draws (half-width / z).
+
+    The plain standard deviation of bootstrap draws is dominated by a few
+    extreme resamples when a race is weakly identified; the interval-based
+    version describes where most draws actually lie.
+    """
+    tail = (1.0 - level) / 2.0
+    lo, hi = np.quantile(draws, [tail, 1.0 - tail])
+    z = float(NormalDist().inv_cdf(1.0 - tail))
+    return float((hi - lo) / (2.0 * z))
 
 
 def pool_season(fits: Sequence[DegFit], min_races: int) -> Mapping[int, PooledCompound]:
@@ -122,7 +157,7 @@ def pool_season(fits: Sequence[DegFit], min_races: int) -> Mapping[int, PooledCo
             c = fit.c_numbers.get(compound)
             if c is None:
                 continue
-            se = float(np.std(fit.draws_of(f"beta:{compound}"), ddof=1))
+            se = robust_se(fit.draws_of(f"beta:{compound}"))
             by_c.setdefault(c, []).append((fit.round, compound, fit.beta(compound), se))
     if not by_c:
         return MappingProxyType({})

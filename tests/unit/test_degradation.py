@@ -386,3 +386,123 @@ class TestPhysicsFlags:
         fit = self._fit_with(gamma=0.05, beta={"HARD": 0.1, "MEDIUM": 0.08, "SOFT": -0.03})
         for f in physics_flags(fit, _cfg()):
             assert f.message.isascii(), f.message
+
+
+class TestPrReviewRegressions:
+    """Cases from the Phase 2 PR review."""
+
+    def test_full_pipeline_recovers_offsets_sigma_and_slopes(self) -> None:
+        truth = Truth(outlier_share=0.0)
+        fit = _fit(make_race(truth, seed=60, n_drivers=40, n_laps=70))
+        for c, b in truth.beta.items():
+            assert fit.beta(c) == pytest.approx(b, rel=0.08), c
+        # Offsets are relative to the hardest compound fitted (HARD here).
+        assert fit.value("offset:MEDIUM") == pytest.approx(truth.offset["MEDIUM"], abs=0.05)
+        assert fit.value("offset:SOFT") == pytest.approx(truth.offset["SOFT"], abs=0.05)
+        assert fit.sigma_pooled == pytest.approx(truth.noise_sd, rel=0.1)
+
+    def test_offsets_relative_to_hardest_fitted_compound(self) -> None:
+        df = make_race(Truth(), seed=61, strategies=(("MEDIUM", "SOFT"), ("SOFT", "MEDIUM")))
+        fit = _fit(df)
+        assert fit.spec.compounds[0] == "MEDIUM"
+        assert "offset:SOFT" in fit.spec.columns
+        assert fit.value("offset:SOFT") == pytest.approx(-0.4, abs=0.06)
+
+    def test_unidentifiable_resamples_are_redrawn_and_counted(self) -> None:
+        # Only 4 of 20 drivers stop: many resamples have < 3 multi-stint
+        # drivers and can't separate gamma from tyre age.
+        df = make_race(Truth(), seed=62, strategies=(("MEDIUM", "HARD"),) + (("HARD",),) * 4)
+        fit = _fit(df, _cfg(n_bootstrap=40))
+        assert fit.bootstrap_rejected > 0
+        assert len(fit.draws) == 40
+
+    def test_bootstrap_gives_up_when_rarely_identifiable(self) -> None:
+        import tyresim.models.degradation as deg
+
+        df = make_race(Truth(), seed=63, strategies=(("MEDIUM", "HARD"),) + (("HARD",),) * 6)
+        spec = _linear_spec(df)
+        with pytest.raises(DegFitError, match="too weakly identified"):
+            deg.bootstrap_params(
+                spec,
+                df,
+                _cfg(bootstrap_max_attempts_factor=1, deg_min_multi_stint_drivers=3),
+                np.random.default_rng(0),
+                200,
+            )
+
+    def test_identifiable_requires_multi_stint_drivers_and_support(self) -> None:
+        from tyresim.models.degradation import identifiable
+
+        df = make_race(Truth(), seed=64)
+        spec = _linear_spec(df)
+        assert identifiable(spec, df, _cfg())
+        one_stint = df[df["stint"] == 1]
+        assert not identifiable(spec, one_stint, _cfg())
+        no_soft = df[df["compound"] != "SOFT"]
+        assert not identifiable(spec, no_soft, _cfg())  # SOFT columns all zero
+
+    def test_flags_for_unconverged_fit_and_off_centre_draws(self) -> None:
+        from dataclasses import replace
+
+        fit = _fit(make_race(Truth(), seed=65))
+        moved = fit.params.copy()
+        moved[fit.spec.param_names.index("gamma")] += 1.0  # far outside its draws
+        odd = replace(fit, fit_converged=False, params=moved)
+        codes = {f.code for f in physics_flags(odd, _cfg())}
+        assert "fit_not_converged" in codes
+        assert "bootstrap_off_centre:gamma" in codes
+        assert not any(
+            c.startswith("bootstrap_off_centre")
+            for c in (f.code for f in physics_flags(fit, _cfg()))
+        )
+
+    def test_driver_with_few_laps_uses_race_sigma(self) -> None:
+        df = make_race(Truth(), seed=66)
+        sparse = df[(df["driver_number"] != 7) | (df["lap_number"] > 50)]
+        fit = _fit(sparse.reset_index(drop=True), _cfg(sigma_min_laps_per_driver=10))
+        assert 7 in fit.sigma_fallback_drivers
+        assert fit.sigma_by_driver[7] == fit.sigma_pooled
+        assert all(v > 0 for v in fit.sigma_by_driver.values())
+        assert any(f.code == "sigma_fallback" for f in physics_flags(fit, _cfg()))
+
+    def test_deg_curve_matches_design_matrix_after_a_stop(self) -> None:
+        df = make_race(Truth(), seed=67)
+        spec = DegSpec(
+            ("HARD", "MEDIUM", "SOFT"),
+            tuple(sorted(df["driver_number"].unique())),
+            {
+                "HARD": CompoundForm(),
+                "MEDIUM": CompoundForm(warmup=True, cliff_age=15.0),
+                "SOFT": CompoundForm(),
+            },
+            2,
+        )
+        rng = np.random.default_rng(0)
+        params = rng.normal(0, 0.1, len(spec.param_names))
+        rows = df[(df["compound"] == "MEDIUM") & (df["stint"] > 1)]
+        x = design_matrix(spec, rows)
+        tyre = [
+            i
+            for i, n in enumerate(spec.columns)
+            if n.split(":")[0] in ("beta", "warmup", "cliff") and n.endswith("MEDIUM")
+        ]
+        expected = x[:, tyre] @ params[1:][tyre]
+        got = deg_curve(spec, params, "MEDIUM", rows["tyre_age"].to_numpy(dtype=float))
+        np.testing.assert_allclose(got, expected, atol=1e-12)
+        # The starting set gets no warm-up term, in the fit or in the curve.
+        start = deg_curve(spec, params, "MEDIUM", [1.0], after_stop=False)
+        assert start[0] == pytest.approx(params[1 + spec.columns.index("beta:MEDIUM")])
+
+    def test_cliff_with_downhill_linear_phase_is_rejected(self) -> None:
+        # Tyres that get faster with age and then fall off a cliff: the
+        # cliff may fit, but beta < 0 makes it noise-fitting, not physics.
+        truth = Truth(
+            beta={"HARD": -0.03, "MEDIUM": 0.08, "SOFT": 0.12},
+            cliff={"HARD": (22.0, 0.02)},
+            outlier_share=0.0,
+        )
+        df = make_race(
+            truth, seed=68, n_drivers=24, strategies=(("MEDIUM", "HARD"), ("HARD", "MEDIUM"))
+        )
+        fit = _fit(df)
+        assert fit.spec.forms["HARD"].cliff_age is None or fit.beta("HARD") >= 0
