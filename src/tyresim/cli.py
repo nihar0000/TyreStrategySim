@@ -336,7 +336,11 @@ def _fit_pit_loss(
     cfg: Settings,
     log: structlog.BoundLogger,
 ) -> bool:
-    """Measure pit loss; True if no race got a usable pit-loss model."""
+    """Measure pit loss; True if no pit-loss model could be measured at all.
+
+    A model with too few green stops is still saved (and flagged): the race
+    just can't be optimised, which is a property of the race, not a failure.
+    """
     from tyresim.models.season import SeasonFitError
     from tyresim.models.season_strategy import fit_pit_season
 
@@ -358,7 +362,7 @@ def _fit_pit_loss(
         f"Pit loss for {len(result.pit)} race(s) ({usable} usable), "
         f"{len(result.pit_skipped)} skipped."
     )
-    return usable == 0
+    return not result.pit
 
 
 def _write_strategy_report(season: int, cfg: Settings) -> None:
