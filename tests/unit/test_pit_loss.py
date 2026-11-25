@@ -397,3 +397,49 @@ class TestPlausibility:
         q1, q3 = np.quantile(core, [0.25, 0.75])
         assert model.green_sigma == pytest.approx((q3 - q1) / 1.349)
         assert model.n_green == 9  # slow stops still counted, for the tail
+
+
+class TestPlausibilityEdges:
+    """Edge cases of the green-stop plausibility gate (_drop_implausible)."""
+
+    @staticmethod
+    def _gate(losses: list[tuple[str, float]]) -> tuple[list[float], dict[str, int]]:
+        from tyresim.models.pit_loss import StopSample, _drop_implausible
+
+        counts: dict[str, int] = {}
+        samples = [
+            StopSample(i, 20, k, x, "MEDIUM", "HARD", None) for i, (k, x) in enumerate(losses)
+        ]
+        kept = _drop_implausible(
+            samples,
+            Settings(pit_loss_min_s=10.0, pit_sample_max_excess_s=20.0),
+            lambda r: counts.__setitem__(r, counts.get(r, 0) + 1),
+        )
+        return [s.loss_s for s in kept], counts
+
+    def test_a_race_with_only_neutralised_stops_is_untouched(self) -> None:
+        kept, counts = self._gate([("SC", 3.0), ("VSC", 70.0), ("SC", -5.0)])
+        assert kept == [3.0, 70.0, -5.0] and counts == {}
+
+    def test_no_stops_at_all(self) -> None:
+        assert self._gate([]) == ([], {})
+
+    def test_neutralised_stops_are_never_gated(self) -> None:
+        losses = [(GREEN, 22.0)] * 5 + [("SC", 500.0), ("VSC", 1.0)]
+        kept, counts = self._gate(losses)
+        assert kept == [22.0] * 5 + [500.0, 1.0] and counts == {}
+
+    def test_ceiling_uses_the_raw_median_including_the_outliers(self) -> None:
+        # Raw median of all six = (24 + 300) / 2 = 162 -> ceiling 182: the three
+        # garage visits (300+) are still above it and dropped.
+        kept, counts = self._gate([(GREEN, x) for x in (22.0, 23.0, 24.0, 300.0, 310.0, 320.0)])
+        assert kept == [22.0, 23.0, 24.0] and counts == {"implausible": 3}
+
+    def test_bounds_are_inclusive(self) -> None:
+        # Median 20 -> ceiling 40: exactly 10 s and exactly 40 s are kept.
+        kept, counts = self._gate([(GREEN, x) for x in (10.0, 20.0, 20.0, 20.0, 40.0, 40.001)])
+        assert kept == [10.0, 20.0, 20.0, 20.0, 40.0] and counts == {"implausible": 1}
+
+    def test_every_green_stop_below_the_floor(self) -> None:
+        kept, counts = self._gate([(GREEN, 5.0)] * 6 + [("VSC", 12.0)])
+        assert kept == [12.0] and counts == {"implausible": 6}

@@ -62,7 +62,8 @@ if TYPE_CHECKING:
 
 FloatArray = npt.NDArray[np.float64]
 
-PIT_LOSS_VERSION = "pit-1"
+# pit-2: implausible green stops dropped; ordinary-stop spread from non-slow stops.
+PIT_LOSS_VERSION = "pit-2"
 GREEN = "GREEN"
 
 # For normally distributed data the interquartile range is 1.349 sigma, so

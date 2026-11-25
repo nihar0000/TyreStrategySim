@@ -212,6 +212,16 @@ class TestBuild:
         race = _build(facts=make_facts(baseline=Baseline((M, H), (50,), 1, 1)))
         assert race.baseline is None and "flag" in race.baseline_note
 
+    def test_median_out_of_range_refused(self) -> None:
+        with pytest.raises(RaceModelError, match="outside"):
+            _build(pit_model=_pit(green=55.0))
+
+    def test_pit_model_built_with_other_settings_refused(self) -> None:
+        with pytest.raises(RaceModelError, match="other settings"):
+            _build(cfg=Settings(slow_stop_threshold_s=4.0))
+        with pytest.raises(RaceModelError, match="other settings"):
+            _build(pit_model=replace(_pit(), version="pit-1"))
+
     def test_too_few_green_stops_refused(self) -> None:
         with pytest.raises(RaceModelError, match="green-flag stops"):
             _build(pit_model=_pit(n_green=3))

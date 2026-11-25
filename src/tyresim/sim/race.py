@@ -32,7 +32,12 @@ import numpy.typing as npt
 
 from tyresim.features.race_facts import RaceFacts
 from tyresim.models.degradation import DegFit
-from tyresim.models.pit_loss import PitLossModel, neutral_multipliers, slow_stop_tail
+from tyresim.models.pit_loss import (
+    PIT_LOSS_VERSION,
+    PitLossModel,
+    neutral_multipliers,
+    slow_stop_tail,
+)
 from tyresim.models.pooling import shrink_draws
 from tyresim.models.registry import ArtifactError, load_artifact, load_meta
 from tyresim.models.safety_car import ScHazard, estimate_hazard
@@ -326,6 +331,23 @@ def build_race_model(
             f"R{facts.round} {facts.race_name}: only {pit_model.n_green} measurable green-flag "
             f"stops (need {cfg.pit_min_green_stops}), so its pit loss isn't known; most stops "
             "were made under a Safety Car or red flag"
+        )
+        raise RaceModelError(msg)
+    median = pit_model.green_median
+    if not cfg.pit_loss_min_s <= median <= cfg.pit_loss_max_s:
+        msg = (
+            f"R{facts.round} {facts.race_name}: median pit loss {median:.1f} s is outside "
+            f"[{cfg.pit_loss_min_s:g}, {cfg.pit_loss_max_s:g}] s; check the stops before simulating"
+        )
+        raise RaceModelError(msg)
+    if (
+        pit_model.slow_threshold_s != cfg.slow_stop_threshold_s
+        or pit_model.version != PIT_LOSS_VERSION
+    ):
+        msg = (
+            f"R{facts.round} {facts.race_name}: the pit-loss model was built with other settings "
+            f"(version {pit_model.version}, slow-stop threshold {pit_model.slow_threshold_s:g} s); "
+            f"run `tyresim fit --season {facts.season} --models pit`"
         )
         raise RaceModelError(msg)
     lap, beta_source = lap_model(fit, driver=driver, season_deg=season_deg)
