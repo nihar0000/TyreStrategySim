@@ -2,7 +2,7 @@
   "config_hash": "f69d82594525741a",
   "data_hash": "77cae17ede0b7d14",
   "flags": [],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 23.934365,
@@ -10,9 +10,9 @@
     "green_q3_s": 25.524898,
     "n_green": 17.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "f0ea3452f67f887861d7a0dcfaee1482ab5245355654cbb8d233a8116098e8cd",
+  "payload_sha256": "4ae8417091aa7892d9f14e87b2ef91a3e406a65c119229e6af468c553e4d2022",
   "race_name": "Japanese Grand Prix",
   "round": 3,
   "schema_version": 1,

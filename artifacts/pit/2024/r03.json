@@ -2,7 +2,7 @@
   "config_hash": "f69d82594525741a",
   "data_hash": "db2e29c043c065ea",
   "flags": [],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 21.173583,
@@ -10,9 +10,9 @@
     "green_q3_s": 21.769738,
     "n_green": 27.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "8f14964ac40a6ef9f27830ae888ac23943c0cd690bdca8dd49afdb5b1e30b508",
+  "payload_sha256": "d4f73bd9e0eb7525ca88704ee866bd42100a3359ea05e3321d51bc25c686826e",
   "race_name": "Australian Grand Prix",
   "round": 3,
   "schema_version": 1,

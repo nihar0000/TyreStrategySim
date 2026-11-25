@@ -2,7 +2,7 @@
   "config_hash": "f69d82594525741a",
   "data_hash": "0325af0e5447fd41",
   "flags": [],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 22.980023,
@@ -10,9 +10,9 @@
     "green_q3_s": 24.359573,
     "n_green": 24.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "e30dcb3605b4ee6b6d8d6e08463f365157d237e17c338e368fe05d595781b5a0",
+  "payload_sha256": "1fb1ca7061400e0643ea00e7c8467bd4c7c5a64d6245beb15fcfdbeb84e13535",
   "race_name": "Abu Dhabi Grand Prix",
   "round": 24,
   "schema_version": 1,

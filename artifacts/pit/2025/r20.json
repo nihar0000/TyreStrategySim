@@ -2,7 +2,7 @@
   "config_hash": "f69d82594525741a",
   "data_hash": "67752117952d15ca",
   "flags": [],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 23.263562,
@@ -10,9 +10,9 @@
     "green_q3_s": 24.16373,
     "n_green": 23.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "e15f6169f8c43c62f567e895a2920eb17ea05bb04050920c80016ff907766b07",
+  "payload_sha256": "c1b97193256f5256d7502ac95cc9c617a228fe9015b2ad409e4e83a9ac4352ef",
   "race_name": "Mexico City Grand Prix",
   "round": 20,
   "schema_version": 1,

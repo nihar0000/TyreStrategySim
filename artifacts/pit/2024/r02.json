@@ -4,7 +4,7 @@
   "flags": [
     "pit_too_few_green_stops"
   ],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 21.606884,
@@ -12,9 +12,9 @@
     "green_q3_s": 22.691516,
     "n_green": 4.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "a419b71620507b6661512ec27b18e7a4578dee983b76614acd30944bf9faf076",
+  "payload_sha256": "e8f0feb6bfdb085cddfbf5bf32e724ed2aa919407fb06539a4da468b46f7fed9",
   "race_name": "Saudi Arabian Grand Prix",
   "round": 2,
   "schema_version": 1,

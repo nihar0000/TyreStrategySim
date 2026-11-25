@@ -2,7 +2,7 @@
   "config_hash": "f69d82594525741a",
   "data_hash": "b0f40d8b192d7e55",
   "flags": [],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 20.899476,
@@ -10,9 +10,9 @@
     "green_q3_s": 21.541017,
     "n_green": 34.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "f5ed9b73f7749aba09821422b5ec082748d5a809d3185fcc470bb2becb5ae0d9",
+  "payload_sha256": "874b730ec1c2d9a6c490fca3fbae779128fe49a1b83e9717b1002d501bf34c12",
   "race_name": "Hungarian Grand Prix",
   "round": 13,
   "schema_version": 1,

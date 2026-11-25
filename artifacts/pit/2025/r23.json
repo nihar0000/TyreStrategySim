@@ -2,7 +2,7 @@
   "config_hash": "f69d82594525741a",
   "data_hash": "d7bf94e9e0aa3d97",
   "flags": [],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 27.439497,
@@ -10,9 +10,9 @@
     "green_q3_s": 28.205185,
     "n_green": 20.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "a3c7540b30956543957fd2e559d2a289435284ffe3ed9529d359ea098f649ba3",
+  "payload_sha256": "d95f649e9f9ee468f5bc00591582db40b5af42f6371cb0dee763922df001c94d",
   "race_name": "Qatar Grand Prix",
   "round": 23,
   "schema_version": 1,

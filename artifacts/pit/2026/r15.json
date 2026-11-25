@@ -4,7 +4,7 @@
   "flags": [
     "pit_too_few_green_stops"
   ],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 26.635228,
@@ -12,9 +12,9 @@
     "green_q3_s": 28.617434,
     "n_green": 2.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "aad2d6508fb325482ff0be91247e6521832064bb93ffe8c2a968b385924ce533",
+  "payload_sha256": "250e937c997acca0b863ea3af2b454783a6656a71b6a398ac9774ca72612d648",
   "race_name": "Azerbaijan Grand Prix",
   "round": 15,
   "schema_version": 1,

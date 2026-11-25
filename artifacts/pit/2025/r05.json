@@ -2,7 +2,7 @@
   "config_hash": "f69d82594525741a",
   "data_hash": "bcd0af0637655b23",
   "flags": [],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 20.925689,
@@ -10,9 +10,9 @@
     "green_q3_s": 21.611642,
     "n_green": 16.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "9e80424abaa932fcbb84cd6cdd0e5ef5fb127c737ecb2099ce7917d8ad64afad",
+  "payload_sha256": "1a7fd0b01bd265c346e95b9632f9b4060499aa9c325a6f358b83171801bb4463",
   "race_name": "Saudi Arabian Grand Prix",
   "round": 5,
   "schema_version": 1,

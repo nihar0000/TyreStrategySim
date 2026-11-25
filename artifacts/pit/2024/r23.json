@@ -4,7 +4,7 @@
   "flags": [
     "pit_too_few_green_stops"
   ],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 26.948297,
@@ -12,9 +12,9 @@
     "green_q3_s": 28.234483,
     "n_green": 4.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "98bbd9acbb34bd1b54b4dc54280c0caad824b880a2e4e8313003f1440b8cca1a",
+  "payload_sha256": "7e49c9691a3144f48c0e08c7352fd80a31950f24fe94f6f82aa4d1550ad16287",
   "race_name": "Qatar Grand Prix",
   "round": 23,
   "schema_version": 1,

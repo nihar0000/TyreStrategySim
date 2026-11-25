@@ -2,7 +2,7 @@
   "config_hash": "f69d82594525741a",
   "data_hash": "80bb8a8186e1f3a2",
   "flags": [],
-  "git_sha": "dca1fe46",
+  "git_sha": "e9a0fdaa",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 24.720728,
@@ -10,9 +10,9 @@
     "green_q3_s": 25.250367,
     "n_green": 40.0
   },
-  "model_version": "pit-1",
+  "model_version": "pit-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "3ce3bc4ae8c5bc522cca08a2d516c1e86a5eceb8feb9b76696df9b363831fe4f",
+  "payload_sha256": "0fc90c6567d13aad32cd2a37144b907f3fae9bb95bf7a534666d83076de2a120",
   "race_name": "Barcelona Grand Prix",
   "round": 7,
   "schema_version": 1,
