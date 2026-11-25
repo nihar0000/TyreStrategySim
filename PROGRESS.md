@@ -323,6 +323,10 @@ is fixed with a full 2026 degradation refit.
   a per-stop plausibility gate and a core spread from non-slow stops. Minors fixed: > 3-stop plans
   rejected, stale pit artifacts refused, one P(any SC) formula, windows labelled per stop; the
   pooled-slope offset and timeline overlap documented. The benchmark regression gate stays open.
+- qa-engineer re-run: PASS WITH ISSUES (minor only). Its three minors were fixed too: a race's
+  pit-loss median outside 10–40 s is refused, pit models built with another version or slow-stop
+  threshold are refused, and pit artifacts are now version "pit-2". Final: 753+ tests pass,
+  coverage models/ + sim/ 96 %, ruff and mypy clean.
 
 ### Next
 - `/pr-review-toolkit:review-pr`, then open the Phase 2 PR, then the Phase 3 PR.
