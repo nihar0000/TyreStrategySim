@@ -284,14 +284,15 @@ is fixed with a full 2026 degradation refit.
 ### Results (from the pipeline runs)
 - Pit loss: usable models for 18/20 races (2024; Saudi Arabia and Qatar), 20/20 (2025), 14/17
   (2026; Monza, Baku, Las Vegas): the others had < 5 measurable green stops. 20 implausible green
-  stops (garage visits, mis-timed laps) were dropped after QA. Same venue across seasons agrees within ~1 s (Bahrain 24.5/24.2 s,
-  COTA 21.5/21.5/21.7 s); correlation with OpenF1 lane time 0.79 (2024), 0.81 (2025), 0.05 (2026:
-  a few odd lane values). Slow stops ~11 % per season. VSC multiplier from data 0.70 / 0.56 / 0.82;
-  SC multiplier on config 0.4 (lap-time measurement unstable: season medians 0.11 / 0.65 / 0.90).
+  stops (garage visits, mis-timed laps) were dropped after QA. Same venue across seasons agrees
+  within ~1 s (Bahrain 24.5/24.2 s, COTA 21.5/21.5/21.6 s); correlation with OpenF1 lane time per
+  stop 0.80 (2024), 0.78 (2025), 0.58 (2026). Slow stops 9–11 % per season. VSC multiplier from
+  data 0.70 / 0.57 / 0.82; SC multiplier on config 0.4 (lap-time measurement unstable: season
+  medians 0.28 / 0.67 / 0.90).
 - Safety Cars: P(any SC/VSC) ~0.5–0.6 per 2024 race, ~0.7–0.9 in 2026 (24 VSCs vs 7 in 2024).
 - 2026 optimiser vs the real baseline: 11 of 14 recommendations are one-stops; within 1 s at 5 of
-  13 races with a baseline (Belgium and Madrid identical), 2.5–8 s at 4, 11–45 s at 4 (all
-  soft-heavy).
+  13 races with a baseline (Belgium, Madrid and Singapore identical), 2.5–8 s at 4, 11–45 s at 4
+  (all soft-heavy). Example reports for 2024 Monza (r16) and 2025 Bahrain (r04) are committed.
 
 ### Known issues / debt
 - **Soft bias (owner-reviewed, to fix in Phase 4):** where the soft is fitted, the optimiser
@@ -328,8 +329,22 @@ is fixed with a full 2026 degradation refit.
   threshold are refused, and pit artifacts are now version "pit-2". Final: 753+ tests pass,
   coverage models/ + sim/ 96 %, ruff and mypy clean.
 
+### PR review (`/pr-review-toolkit:review-pr`, 5 agents: code, tests, silent failures, comments, types)
+- Critical, fixed: the baseline row published placeholder zeros (gap, ranks, P(beats best)); stale or
+  wrong numbers in docs and comments (SC medians, venue table, 2026 neutralisation counts, the soft
+  bias range, the Monaco/Singapore SC claim, the Japan baseline win rate).
+- Important, fixed: NaN can't become a ranking; pit artifacts are tied to the race facts too and
+  race-facts version / current config are checked; refused pit models no longer feed other races;
+  `optimise` writes the canonical report only with default settings and records the search
+  settings; compounds without a usable cap are excluded with a reason; the baseline uses
+  confirmed stops (race-facts-2); out-of-range VSC share and SC lap factors fall back to config;
+  simulate logs its seed and flags; clock() never prints 60 s; 7 surviving mutants now killed.
+- Deferred (latent, 0 cases in current data): unplaceable-lap status, unknown tyre age, lap-1
+  default for unplaceable periods, forced SC without history, season-deg provenance hash,
+  RaceDraws fingerprint, Literal kinds.
+
 ### Next
-- `/pr-review-toolkit:review-pr`, then open the Phase 2 PR, then the Phase 3 PR.
+- Open the Phase 2 PR, then the Phase 3 PR.
 - Plan Phase 4 (backtest, finishing order, soft-bias fix) in plan mode.
 
 ## Phases 4–6

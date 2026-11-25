@@ -6,7 +6,8 @@
 
 ## Context
 
-A 57-lap race with three compounds has about 576,000 legal 1- to 3-stop plans (most of them
+A 57-lap race with three compounds has about 570,000 legal 1- to 3-stop plans (2026 Miami:
+571,824; the count depends on the stint caps; most of them
 3-stop). Simulating each 10,000 times is far too slow, and most plans are hopeless. The spec asks
 for a deterministic screen followed by Monte Carlo on the best K plans (default 50).
 
@@ -39,4 +40,5 @@ nothing to compare.
 - Pit windows are deterministic (expected values). Teams read them as "laps 14–22 are all within a
   second", which is the decision they make on the pit wall.
 - At some races the best plan sits on a stint cap (window of one lap). That flags the optimiser
-  pushing against the edge of the measured tyre data, and the report says so.
+  pushing against the edge of the measured tyre data; the report shows it as a one-lap pit
+  window, and the caps are listed in the JSON context.

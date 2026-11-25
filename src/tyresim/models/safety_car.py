@@ -23,10 +23,13 @@ The model, estimated from the race facts of every ingested season:
     (sc_venue_prior_events) the prior strength. This is the Gamma-Poisson
     form of the spec's Beta-Binomial shrinkage (identical at small per-lap
     rates): a venue keeps the season rate until its history holds a couple
-    of expected deployments, then moves towards its own record. Monaco or
-    Singapore earn a higher risk, Bahrain a lower one.
-  - Lap 1 (start crashes) has its own probability, pooled over every race.
-  - Durations: the observed lap counts of each kind, pooled over every race.
+    of expected deployments, then moves towards its own record. Venues
+    with a quiet record get a lower risk (2026 Monza x0.60, Marina Bay
+    x0.56), busy ones a higher one (2026 Las Vegas x1.25).
+  - Lap 1 (start crashes) has its own probability, pooled over every other
+    dry race.
+  - Durations: the observed lap counts of each kind, pooled over every other
+    dry race.
   - Lap time under SC / VSC: the season median of neutralised lap time over
     a normal lap.
 

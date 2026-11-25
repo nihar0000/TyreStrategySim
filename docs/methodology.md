@@ -24,7 +24,7 @@ loss in Phase 3), and keeping them makes the cleaning auditable.
 |---|---|---|---|
 | 1 | `flag_inlap`, `flag_outlap` | The lap into and out of the pits includes the pit lane: about 20 s slower. | OpenF1 `/pit` gives the in-lap; the laps feed marks out-laps. Either source alone is enough, so one missing record can't leave a pit lap in. |
 | 2 | `flag_lap1` | The race starts from a standstill. | Lap number 1. |
-| 3 | `flag_track_status` | Under a Safety Car, Virtual Safety Car or red flag the whole field drives slowly on purpose. Under a local yellow, drivers must slow down in that part of the track. The first lap after a neutralisation is a restart (cold tyres, bunched field) and is slow too. | Official race-control messages define time windows (e.g. from `SAFETY CAR DEPLOYED` to `TRACK CLEAR`; after a red flag, until `SESSION STARTED`). A lap is flagged if its time span overlaps any window; each driver's first lap after a SC/VSC/red period is flagged as well, and so is the lap in which a standing or rolling restart begins (after a red flag the field may do a formation lap first: at 2026 Monaco the standing-start lap took 143–165 s against a 78 s median). 2026 race control sends red flags as `RED FLAG - RACE SUSPENDED` without a RED flag value; both wordings are recognised. |
+| 3 | `flag_track_status` | Under a Safety Car, Virtual Safety Car or red flag the whole field drives slowly on purpose. Under a local yellow, drivers must slow down in that part of the track. The first lap after a neutralisation is a restart (cold tyres, bunched field) and is slow too. | Official race-control messages define time windows (e.g. from `SAFETY CAR DEPLOYED` to `TRACK CLEAR`; after a red flag, until `SESSION STARTED`). A lap is flagged if its time span overlaps any window; each driver's first lap after a SC/VSC/red period is flagged as well, and so is the lap in which a standing or rolling restart begins (after a red flag the field may do a formation lap first: at 2026 Monaco the standing-start lap took 143–167 s against a 78 s median). 2026 race control sends red flags as `RED FLAG - RACE SUSPENDED` without a RED flag value; both wordings are recognised. |
 | 4 | `flag_deleted` | The stewards deleted the lap time because the driver gained time by leaving the track. | Race-control "TIME … DELETED" messages, matched to exactly one lap with that lap time (the stated "LAP n" breaks ties). |
 | 4 | `flag_missing_data` | The lap has no time, no start time, or no known tyre compound. | Null checks. |
 | 5 | `flag_traffic` | A car close behind another runs in turbulent "dirty air", loses downforce and goes slower than it could. | The average gap to the car ahead during the lap (OpenF1 `/intervals`, sampled every ~4 s) is below 1.5 s. The leader (OpenF1 reports a gap of 0.0) and lapped cars have no car close ahead. |
@@ -299,7 +299,7 @@ report states both.
 
 A stop costs the drive through the pit lane at the speed limit instead of racing past it, the
 time stationary while the wheels are changed, and a slow out-lap on cold tyres. Pit lanes differ
-(Austria's is short, Imola's long), so the cost is measured for every race from its own stops and
+(Spa costs about 19–21 s, Imola about 28 s), so the cost is measured for every race from its own stops and
 never typed in by hand.
 
 For a **green-flag stop** (no Safety Car):
@@ -319,14 +319,14 @@ should give the same loss every season. From `tyresim fit --models race,pit`:
 | Venue | 2024 | 2025 | 2026 |
 |---|---|---|---|
 | Bahrain | 24.5 s | 24.2 s | – |
-| Imola | 28.6 s | 28.6 s | – |
-| COTA | 21.5 s | 21.5 s | 21.7 s |
-| Suzuka | 22.7 s | 23.9 s | 23.8 s |
-| Mexico City | 23.6 s | 23.3 s | 23.9 s |
+| Imola | 28.4 s | 28.0 s | – |
+| COTA | 21.5 s | 21.5 s | 21.6 s |
+| Suzuka | 22.6 s | 23.9 s | 23.8 s |
+| Mexico City | 23.6 s | 23.3 s | 24.1 s |
 | Red Bull Ring | 21.0 s | 21.6 s | 22.1 s |
 
-Marina Bay dropped from 30.4 s (2024) to 23.9 s (2025), and OpenF1's own pit-lane time dropped by
-the same ~5 s: the pit lane itself changed.
+Marina Bay dropped from 30.3 s (2024) to 23.8 s (2025), and OpenF1's own pit-lane time dropped by
+a similar amount (29.5 → 24.1 s): the pit lane itself changed.
 
 ### 3.2 Which stops count
 
@@ -353,14 +353,14 @@ once per simulated race, so a race measured from few stops gets a wider, honest 
 
 Per season, always leaving out the race being simulated:
 - **Slow stops**: a stop more than 3 s slower than its race's median counts as slow (a wheel-gun
-  problem, an unsafe-release hold, a served penalty). The season's share of slow stops (about 11 %
+  problem, an unsafe-release hold, a served penalty). The season's share of slow stops (about 9–11 %
   in every season) and an exponential excess form a tail mixture.
 - **Stops under a VSC** cost a share of the green loss measured from data: under a VSC every car
-  keeps its gap, so laps compare cleanly. Season medians 0.70, 0.56 and 0.82.
+  keeps its gap, so laps compare cleanly. Season medians 0.70, 0.57 and 0.82.
 - **Stops under a Safety Car**: the field bunches up behind the Safety Car, and a car that pitted
   catches the train back on the following laps. Summed lap times can't follow that: per-stop
-  ratios spread over interquartile ranges 0.84–1.67 wide (some negative), with season medians of
-  0.11, 0.65 and 0.90. So the SC multiplier stays at the documented 0.4 (a 22 s stop costs ~9 s;
+  ratios spread over interquartile ranges 1.05–1.67 wide (some negative), with season medians of
+  0.28, 0.67 and 0.90. So the SC multiplier stays at the documented 0.4 (a 22 s stop costs ~9 s;
   `sc_pit_loss_from_data: false`), and the measured value is still shown in the report. Measuring
   it properly needs gap-to-leader data, the spec's v2 "gap effect".
 
@@ -391,7 +391,7 @@ draws its own random Safety Car story.
   Madrid or Sepang) gets RR = 1.
 - **Lap 1** (start crashes) has its own probability, pooled over every race (8 of 58 dry races).
 - **Lengths** are drawn from the observed lap counts of each kind. **Lap time under SC/VSC** is the
-  season median of neutralised lap / normal lap (about ×1.45 under SC and ×1.17 under VSC in 2026).
+  season median of neutralised lap / normal lap (×1.44 under SC and ×1.16 under VSC in 2026).
 - The race being simulated is always left out, so a recommendation never peeks at its own race's
   Safety Car luck. Red flags are simulated as Safety Cars; the free tyre change under a red flag is
   not modelled.
@@ -412,7 +412,8 @@ For lap *n* of a plan:
 
     green lap:       base + γ·n + offset_c + β_c·age + warm-up + cliff + noise
     SC / VSC lap:    factor × (base + γ·n)          (everyone at neutralised pace)
-    stop on lap n:   + pit loss, × the SC/VSC share if lap n is neutralised
+    stop on lap n:   + pit loss (its ordinary cost × the SC/VSC share if lap n is neutralised;
+                     a slow-stop extra is added in full)
     race time      = sum of all laps
 
 - Every simulated race uses one of the race's 200 bootstrap parameter draws, so it carries "the
@@ -441,7 +442,8 @@ Tests check that a plan's results don't depend on which other plans run beside i
 The part that doesn't depend on the plan (pace, noise, neutralised laps) is summed once. A plan's
 tyre time on green laps is linear in four per-compound terms, so the tyre time of every plan in
 every simulated race is one matrix product of the green-lap mask (sims × laps) with the plans' lap
-designs. 10,000 races × 20 plans × 70 laps take 0.26 s (spec budget: 3 s); a CI job checks it.
+designs. 10,000 races × 20 plans × 70 laps take about 0.1–0.3 s on a laptop (spec budget: 3 s);
+a CI job checks it.
 
 ## 6. Choosing a strategy (ADR 0007)
 
@@ -463,8 +465,8 @@ designs. 10,000 races × 20 plans × 70 laps take 0.26 s (spec budget: 3 s); a C
 
 Example, 2026 Japanese GP (`tyresim optimise --season 2026 --circuit japan`): the best plan is
 MEDIUM to lap 18 then HARD (window laps 14–22). HARD-35-MEDIUM is 0.3 s behind and wins 32 % of the
-simulated races head to head. The real baseline, M-21-H, is 0.5 s behind and beats the
-recommendation in 44 % of races, so the two are effectively tied. Two-stop plans lose about 9 s.
+simulated races head to head. The real baseline, M-21-H, is 0.5 s slower on average but faster
+in 57 % of the simulated races, so the two are effectively tied. Two-stop plans lose about 9 s.
 
 ### 6.1 Known limitations
 
@@ -472,10 +474,13 @@ recommendation in 44 % of races, so the two are effectively tied. Two-stop plans
   optimises the car's own race time. Position-aware simulation is a stretch goal.
 - **Hindsight on tyres and pit loss.** A race is simulated with its own fitted degradation and pit
   loss ("knowing how the tyres behaved"); only the Safety Car risk leaves the race out.
-- **The soft tyre is favoured where it is modelled** (owner-reviewed, 2026-11-24). Where the soft
-  is fitted, the optimiser prefers soft-heavy plans that beat the real baseline by 4–45 s in
-  simulation (2025 Bahrain +31 s; 2026 Barcelona +45 s, pinned against the soft stint cap). Where
-  it isn't, it matches teams within 0.5–2 s (2024 Monza, 2026 Japan). The engine is verified, so
+- **The soft tyre is favoured where it is modelled** (owner-reviewed, 2026-11-24). At most
+  races where the soft is fitted (7 of 10 in the 2026 reports), the optimiser prefers soft-heavy
+  plans that beat the real baseline by 7–45 s in simulation (2025 Bahrain +31 s; 2026 Barcelona
+  +45 s, pinned against the soft stint cap); at the other 3 (Madrid, Singapore, Austin) it matches
+  the real plan within 1 s. Where the soft isn't fitted, it matches teams within 0–2.5 s (2024
+  Monza +2.1 s, 2026 Japan +0.5 s, Belgium identical, China +2.5 s). Reports:
+  `reports/strategy/{2024/r16,2025/r04,2026/*}`. The engine is verified, so
   the cause is the per-race compound parameters: they are noisy on few soft laps, and some are
   unphysical (2025 Bahrain fits a fresh MEDIUM 0.42 s/lap slower than a fresh HARD). Teams also
   hold back soft sets for qualifying and track position, which the model doesn't see. Phase 4's

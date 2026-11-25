@@ -3,8 +3,8 @@
     "cvar90_s": 5450.717,
     "expected_s": 5067.92,
     "family": "M-H",
-    "gap_to_best_p10_s": 0.0,
-    "gap_to_best_p90_s": 0.0,
+    "gap_to_best_p10_s": -2.641,
+    "gap_to_best_p90_s": 4.663,
     "mean_forced_sc_s": 5233.04,
     "mean_no_sc_s": 5067.795,
     "mean_s": 5174.895,
@@ -12,10 +12,10 @@
     "p50_s": 5118.359,
     "p90_s": 5347.794,
     "p_beats_baseline": 0.0,
-    "p_beats_best": 0.0,
+    "p_beats_best": 0.565,
     "plan": "M-21-H",
-    "rank_forced_sc": 0,
-    "rank_no_sc": 0,
+    "rank_forced_sc": null,
+    "rank_no_sc": null,
     "std_s": 126.151,
     "stops": 1,
     "windows": [
@@ -53,14 +53,14 @@
         "core": "this race (9 green stops)",
         "multiplier:SC": "config (SC not estimated from lap times; measured median 0.90, n=25)",
         "multiplier:VSC": "data (n=70)",
-        "tail": "data (n=257 stops, 28 slow)"
+        "tail": "data (n=257 stops, 28 slow; 3 race(s) left out)"
       }
     },
     "provenance": {
       "deg": "2062f6620f03",
       "deg_git_sha": "c8b759c2",
       "pit": "b3104de57436",
-      "race_facts": "a492e79c14fc"
+      "race_facts": "776efb61d917"
     },
     "safety_car": {
       "lap_factor": {
@@ -355,7 +355,7 @@
       "p_beats_baseline": 0.001,
       "p_beats_best": 0.002,
       "plan": "M-5-H-21-H-37-H",
-      "rank_forced_sc": 12,
+      "rank_forced_sc": 10,
       "rank_no_sc": 9,
       "std_s": 125.067,
       "stops": 3,
@@ -392,7 +392,7 @@
       "p_beats_baseline": 0.001,
       "p_beats_best": 0.001,
       "plan": "H-16-M-21-H-37-H",
-      "rank_forced_sc": 11,
+      "rank_forced_sc": 9,
       "rank_no_sc": 10,
       "std_s": 126.238,
       "stops": 3,
@@ -416,6 +416,14 @@
     }
   ],
   "round": 3,
+  "search": {
+    "max_stops": 3,
+    "min_stint_laps": 5,
+    "n_top_strategies": 50,
+    "per_family": 3,
+    "table_rows": 10,
+    "window_tolerance_s": 1.0
+  },
   "season": 2026,
   "seed": 42,
   "version": "optimise-1"

@@ -1,16 +1,16 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "f5bd3e09159275c0",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "041c0ca3",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 51.0,
     "n_laps": 63.0
   },
-  "model_version": "race-facts-1",
+  "model_version": "race-facts-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "e66e06a3bdfd7ef86b57fa8bb6777e91a777f9044dc5448dd6f221ee7657f2f3",
+  "payload_sha256": "621b0ae1d246b1762179c8ada2b27b1a0a7698da127a04a901c3c8d427fabd38",
   "race_name": "Emilia Romagna Grand Prix",
   "round": 7,
   "schema_version": 1,

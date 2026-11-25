@@ -39,7 +39,7 @@
 ## Consequences
 
 - Venues with a long, quiet record (Monza, Marina Bay in 2024–2025) get a lower risk, busy ones a
-  higher one (Las Vegas RR ≈ 1.25); new venues (Madrid, Sepang) get the season rate.
+  higher one (2026 Las Vegas RR ≈ 1.25); new venues (Madrid, Sepang) get the season rate.
 - History is at most two other races per venue (2023 isn't ingested), so the shrinkage keeps the
   estimates close to the season rate; ingesting 2023 would strengthen it.
 - Leave-one-out uses later seasons too (a 2024 race borrows 2025 and 2026 history at its venue).

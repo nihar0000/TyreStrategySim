@@ -1,10 +1,10 @@
 {
   "config_hash": "f69d82594525741a",
-  "data_hash": "c7f7e7580de1d584",
+  "data_hash": "cfebed511d1be0df",
   "flags": [
     "pit_too_few_green_stops"
   ],
-  "git_sha": "e9a0fdaa",
+  "git_sha": "041c0ca3",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 26.635228,

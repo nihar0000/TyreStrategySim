@@ -5,8 +5,8 @@ One RaceFacts per ingested race (wet races included), built from the clean
 laps and the raw stints and race-control tables only (no fitted model):
 
   - the race distance and whether the race was dry;
-  - every driver's real tyre strategy, and the **baseline**: the plan most
-    finishers actually ran. The optimiser reports how often each
+  - every driver's real tyre strategy, and the **baseline**: the most
+    common plan among finishers. The optimiser reports how often each
     recommended plan beats it ("P(beats baseline)"), and the Phase 4
     backtest compares recommendations with these real strategies;
   - the longest stint the optimiser may plan on each compound (see
@@ -24,10 +24,9 @@ The laps feed's out-lap marker (`is_pit_out_lap`) is consistently right;
 the stint table can put a boundary a lap early (2024 and 2026 Australia),
 splits one set into 1-lap "stints" when cars are sent through the pit lane
 (2025 Canada, finishing under the Safety Car), and /pit can miss stops
-(2026 Australia). So stops are anchored on the out-lap marker and confirmed
-as a tyre change from the stint table read safely away from the stop
-(tyre_stops), and real strategies snap stint boundaries to the out-lap
-marker and merge "stints" that just continue the same set.
+(2026 Australia). So real strategies merge "stints" that just continue the
+same set and snap each boundary to the nearest out-lap marker; tyre_stops
+lists those boundaries, marking unconfirmed the ones no marker sits near.
 """
 
 from __future__ import annotations

@@ -270,9 +270,9 @@ def fit(
 
     Runs, in order: race (race facts: distance, real strategies, baseline,
     stint caps, Safety Car periods), deg (the tyre-degradation model) and
-    pit (pit loss, measured against the degradation model). `--models pit`
-    reuses the saved degradation artifacts, so the pit and Safety Car
-    inputs can be refreshed without the several-minute degradation fit.
+    pit (pit loss, measured against the degradation model). `--models race,pit`
+    reuses the saved degradation artifacts, so the race facts, Safety Car
+    and pit inputs can be refreshed without the several-minute degradation fit.
 
     deg: builds features from the clean layer, fits every race that
     cleaning kept, bootstraps uncertainty, pools slopes by C-number, flags

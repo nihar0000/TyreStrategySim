@@ -4,7 +4,7 @@ Config hash `f69d82594525741a`. Built from the saved race-facts and pit-loss art
 
 ## Season numbers
 
-- Slow-stop tail: P(slow) = 0.094, excess beyond 3 s ~ exponential, mean 4.8 s (data (n=487 stops, 46 slow)).
+- Slow-stop tail: P(slow) = 0.094, excess beyond 3 s ~ exponential, mean 4.8 s (data (n=487 stops, 46 slow; 2 race(s) left out)).
 - Pit loss under SC: x0.40 (config (SC not estimated from lap times; measured median 0.28, n=28)).
 - Pit loss under VSC: x0.70 (data (n=11)).
 - Deployments per 100 green laps: SC 0.59, VSC 0.51 (2024: 7 deployments in 1188 laps (21 races); 2024: 6 deployments in 1188 laps (21 races)).
@@ -56,7 +56,7 @@ Per 100 green laps after lap 1, venue-adjusted. RR = venue relative risk (observ
 | 11 | Austrian Grand Prix | 72 | VSC 66-66 | 0.47 / 0.34 | 0.76 (2/3.28, 2) | 0.52 | M-21-H-50-M (8/20) | H37 M29 S10 |
 | 12 | British Grand Prix (wet) | 52 | none | 0.84 / 0.72 | 1.42 (3/1.52, 1) | 0.61 | - | H20 M29 S18 |
 | 13 | Hungarian Grand Prix | 70 | none | 0.35 / 0.30 | 0.56 (1/3.35, 2) | 0.45 | M-7-H-36-H (5/19) | H44 M33 S16 |
-| 14 | Belgian Grand Prix | 44 | none | 0.74 / 0.63 | 1.21 (2/1.32, 1) | 0.52 | M-12-H-29-H (6/19) | H34 M18 S7 |
+| 14 | Belgian Grand Prix | 44 | none | 0.74 / 0.63 | 1.21 (2/1.32, 1) | 0.52 | M-12-H-29-H (6/15) | H34 M18 S7 |
 | 15 | Dutch Grand Prix | 72 | none | 1.33 / 1.14 | 2.12 (4/0.83, 1) | 0.85 | M-29-H (13/20) | H54 M35 S26 |
 | 16 | Italian Grand Prix | 53 | none | 0.56 / 0.48 | 0.90 (2/2.43, 2) | 0.50 | M-15-H (7/19) | H42 M22 S2 |
 | 17 | Azerbaijan Grand Prix | 51 | VSC 51-51 | 0.59 / 0.42 | 0.96 (2/2.15, 2) | 0.48 | M-13-H (11/19) | H55 M20 S5 |

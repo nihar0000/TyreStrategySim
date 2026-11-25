@@ -1,18 +1,18 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "b185f57085390ca9",
   "flags": [
     "red_flag: simulated as a Safety Car (free tyre change not modelled)"
   ],
-  "git_sha": "d99726cf",
+  "git_sha": "041c0ca3",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 48.0,
     "n_laps": 53.0
   },
-  "model_version": "race-facts-1",
+  "model_version": "race-facts-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "40bb35fe47a52d10dec9fccef58d3a436365575c59f8b55da31b5fb858f93079",
+  "payload_sha256": "398b09818b3a0ac81182fafddc3680dac725d59f7a071def48ff8f5457c3134d",
   "race_name": "Italian Grand Prix",
   "round": 13,
   "schema_version": 1,

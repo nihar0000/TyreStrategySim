@@ -4,7 +4,7 @@ Pit loss: how much race time a pit stop costs, per race (PROJECT_SPEC §7.2).
 Plain-language why: a stop costs the drive through the pit lane at the
 speed limit (instead of racing past it at full speed), plus the time
 stationary while the tyres are changed, plus a slow out-lap on cold tyres.
-Pit lanes differ in length (Austria's is short, Monaco's long and slow),
+Pit lanes differ (Spa costs ~19-21 s, Imola ~28 s),
 so the cost is measured for each race from its own stops, never hardcoded.
 
 How a stop is measured (ADR 0009):
@@ -19,8 +19,9 @@ the way: it also corrects for the tyre age resetting and the compound
 changing at the stop. It is exactly the quantity the simulator adds on top
 of its own modelled laps, so measurement and simulation agree by design.
 
-  stop under SC/VSC:  loss = (in-lap + out-lap) - (median lap of the cars
-                       that stayed out, on the same two laps)
+  stop under SC/VSC:  loss = (the car's laps from the in-lap to the end
+                       of the neutralisation) - (the median laps of the
+                       cars that didn't pit in it, on the same laps)
 
 because under a neutralisation the choice is "pit now or stay out", and
 everyone's laps are slow, so a green-pace reference would be meaningless.
@@ -79,7 +80,7 @@ class StopSample:
 
     driver_number: int
     in_lap: int
-    kind: str  # GREEN, VSC or SC: the most severe status over the in- and out-lap
+    kind: str  # GREEN, VSC or SC: the in-lap's status (GREEN only if both laps are green)
     loss_s: float
     in_compound: str
     out_compound: str
@@ -155,7 +156,8 @@ class PitLossModel:
         Slow stops (more than slow_threshold_s above the median) are drawn
         from the season's slow-stop tail in the simulator; counting them here
         as well would count them twice and, at a race with few stops, blow up
-        the spread (2026 Australia: two slow stops among nine made sigma 12.6 s).
+        the spread (2026 Australia: counting its slow stops would make sigma ~6 s
+        instead of 2.8 s).
         """
         g = self.losses(GREEN)
         if not g.size:
@@ -381,7 +383,8 @@ def _drop_implausible(
     Below pit_loss_min_s is physically impossible (2026 Mexico City in-lap 3:
     6.5 s); more than pit_sample_max_excess_s above the race median is a
     garage visit or repair (2026 Australia: 1091 s). Penalty stops and
-    wheel-gun problems (a few to ~15 s extra) stay in, for the slow-stop tail.
+    wheel-gun problems (anything up to pit_sample_max_excess_s above the
+    median) stay in, for the slow-stop tail.
     The median used here is the raw one, which a few such stops can't move.
     """
     green = [s.loss_s for s in samples if s.kind == GREEN]

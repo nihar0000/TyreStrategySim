@@ -1,16 +1,16 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "f5bd3e09159275c0",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "041c0ca3",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 47.0,
     "n_laps": 51.0
   },
-  "model_version": "race-facts-1",
+  "model_version": "race-facts-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "fb7a6fab0c60ce45ceba915448cfa51e78bae97d14c948ece9e965e47ec91b67",
+  "payload_sha256": "3212217b5d984b9802e6e51759268fe722a68e4cc9a66d1c5d433f963094bbc7",
   "race_name": "Azerbaijan Grand Prix",
   "round": 17,
   "schema_version": 1,

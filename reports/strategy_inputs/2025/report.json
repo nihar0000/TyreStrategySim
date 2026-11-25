@@ -271,9 +271,9 @@
     },
     {
       "baseline": {
-        "drivers": 11,
-        "finishers": 16,
-        "plan": "M-32-H"
+        "drivers": 2,
+        "finishers": 2,
+        "plan": "H-34-M"
       },
       "dry": false,
       "n_laps": 57,
@@ -396,7 +396,7 @@
     {
       "baseline": {
         "drivers": 3,
-        "finishers": 18,
+        "finishers": 17,
         "plan": "H-48-M"
       },
       "dry": true,

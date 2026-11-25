@@ -1,16 +1,16 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "b13cac116466dfc6",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "041c0ca3",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 52.0,
     "n_laps": 53.0
   },
-  "model_version": "race-facts-1",
+  "model_version": "race-facts-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "3a4000cbf01de507c2d04921f6bda4a6c12ccbebc68f1ca1332873853580a14b",
+  "payload_sha256": "4c9cc457b41f86c77ee3d346d4ec69f6a6a2b714a8c624d5d04a95c8d9650d01",
   "race_name": "Italian Grand Prix",
   "round": 16,
   "schema_version": 1,

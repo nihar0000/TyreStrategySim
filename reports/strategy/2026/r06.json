@@ -3,8 +3,8 @@
     "cvar90_s": 6580.782,
     "expected_s": 6135.531,
     "family": "M-H-S",
-    "gap_to_best_p10_s": 0.0,
-    "gap_to_best_p90_s": 0.0,
+    "gap_to_best_p10_s": 3.037,
+    "gap_to_best_p90_s": 50.426,
     "mean_forced_sc_s": 6278.281,
     "mean_no_sc_s": 6135.513,
     "mean_s": 6286.047,
@@ -12,10 +12,10 @@
     "p50_s": 6262.807,
     "p90_s": 6479.951,
     "p_beats_baseline": 0.0,
-    "p_beats_best": 0.0,
+    "p_beats_best": 0.066,
     "plan": "M-32-H-65-S",
-    "rank_forced_sc": 0,
-    "rank_no_sc": 0,
+    "rank_forced_sc": null,
+    "rank_no_sc": null,
     "std_s": 139.933,
     "stops": 2,
     "windows": []
@@ -49,14 +49,14 @@
         "core": "this race (17 green stops)",
         "multiplier:SC": "config (SC not estimated from lap times; measured median 0.90, n=37)",
         "multiplier:VSC": "data (n=70)",
-        "tail": "data (n=249 stops, 28 slow)"
+        "tail": "data (n=249 stops, 28 slow; 3 race(s) left out)"
       }
     },
     "provenance": {
       "deg": "6c724a489c7d",
       "deg_git_sha": "c8b759c2",
       "pit": "221c48e7e4e9",
-      "race_facts": "cd238805affe"
+      "race_facts": "4fa915a8c2c7"
     },
     "safety_car": {
       "lap_factor": {
@@ -352,8 +352,8 @@
       "p_beats_baseline": 0.602,
       "p_beats_best": 0.33,
       "plan": "H-17-S-48-S",
-      "rank_forced_sc": 11,
-      "rank_no_sc": 10,
+      "rank_forced_sc": 10,
+      "rank_no_sc": 9,
       "std_s": 143.41,
       "stops": 2,
       "windows": [
@@ -384,8 +384,8 @@
       "p_beats_baseline": 0.603,
       "p_beats_best": 0.325,
       "plan": "S-30-S-61-H",
-      "rank_forced_sc": 10,
-      "rank_no_sc": 11,
+      "rank_forced_sc": 9,
+      "rank_no_sc": 10,
       "std_s": 143.364,
       "stops": 2,
       "windows": [
@@ -403,6 +403,14 @@
     }
   ],
   "round": 6,
+  "search": {
+    "max_stops": 3,
+    "min_stint_laps": 5,
+    "n_top_strategies": 50,
+    "per_family": 3,
+    "table_rows": 10,
+    "window_tolerance_s": 1.0
+  },
   "season": 2026,
   "seed": 42,
   "version": "optimise-1"

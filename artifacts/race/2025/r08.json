@@ -1,16 +1,16 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "f5bd3e09159275c0",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "041c0ca3",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 74.0,
     "n_laps": 78.0
   },
-  "model_version": "race-facts-1",
+  "model_version": "race-facts-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "f4be8894056f95d308b9a731f6fc40b9471b8816c02e80df5d78b14e2482f12e",
+  "payload_sha256": "5ca4adcc4f50c26f75fc69e5aed381176d5dfdd86bc6f5aef5c67ef255e28666",
   "race_name": "Monaco Grand Prix",
   "round": 8,
   "schema_version": 1,

@@ -2,7 +2,7 @@
 Fit and save the strategy inputs for a season: race facts and pit loss.
 
   race facts  artifacts/race/<season>/rNN.joblib  every ingested race (wet ones
-              too: their Safety Cars still say nothing about dry races, but
+              too: their Safety Cars aren't used for dry races, but
               Phase 4 compares strategies there)
   pit loss    artifacts/pit/<season>/rNN.joblib   every race with a
               degradation model (its in-lap/out-lap reference)
@@ -210,7 +210,7 @@ def fit_pit_season(
     Needs the season's race facts on disk (`fit --models race` first).
     `deg_fits` are this run's degradation fits; without them the saved
     degradation artifacts are used. A race without a degradation model,
-    race facts or a dry race gets no pit-loss model (reason recorded), and a
+    race facts, or a wet race, gets no pit-loss model (reason recorded), and a
     full-season run removes its old artifact.
     """
     clean_files = _clean_files(cfg, season)

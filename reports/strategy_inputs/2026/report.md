@@ -4,7 +4,7 @@ Config hash `f69d82594525741a`. Built from the saved race-facts and pit-loss art
 
 ## Season numbers
 
-- Slow-stop tail: P(slow) = 0.105, excess beyond 3 s ~ exponential, mean 3.7 s (data (n=266 stops, 28 slow)).
+- Slow-stop tail: P(slow) = 0.105, excess beyond 3 s ~ exponential, mean 3.7 s (data (n=266 stops, 28 slow; 3 race(s) left out)).
 - Pit loss under SC: x0.40 (config (SC not estimated from lap times; measured median 0.90, n=39)).
 - Pit loss under VSC: x0.82 (data (n=70)).
 - Deployments per 100 green laps: SC 1.34, VSC 2.12 (2026: 12 deployments in 895 laps (17 races); 2026: 19 deployments in 895 laps (17 races)).
@@ -45,22 +45,22 @@ Per 100 green laps after lap 1, venue-adjusted. RR = venue relative risk (observ
 | 3 | Japanese Grand Prix | 53 | SC 22-27 | 0.78 / 1.34 | 0.60 (0/1.33, 2) | 0.72 | M-21-H (17/20) | H39 M30 S4 |
 | 4 | Miami Grand Prix | 57 | SC 6-11 | 2.04 / 3.52 | 1.56 (2/0.56, 1) | 0.96 | M-27-H (15/18) | H44 M37 S20 |
 | 5 | Canadian Grand Prix (wet) | 68 | VSC 31-32, VSC 46-46, VSC 53-54 | 1.36 / 2.15 | 1.01 (1/0.97, 1) | 0.92 | S-31-M (5/12) | H40 M50 S39 |
-| 6 | Monaco Grand Prix | 78 | SC 60-65, RED 66-68 | 0.92 / 1.75 | 0.76 (1/1.94, 2) | 0.89 | M-32-H-65-S (5/16) | H59 M60 S41 |
-| 7 | Barcelona Grand Prix | 66 | VSC 41-42, VSC 63-65 | 1.20 / 1.70 | 0.84 (1/1.59, 2) | 0.87 | M-14-H-37-H (8/17) | H33 M26 S24 |
+| 6 | Monaco Grand Prix | 78 | SC 60-65, RED 66-68 | 0.92 / 1.75 | 0.76 (1/1.94, 2) | 0.89 | M-32-H-65-S (5/15) | H59 M60 S41 |
+| 7 | Barcelona Grand Prix | 66 | VSC 41-42, VSC 63-65 | 1.20 / 1.70 | 0.84 (1/1.59, 2) | 0.87 | M-14-H-37-H (8/16) | H33 M26 S24 |
 | 8 | Austrian Grand Prix | 71 | VSC 25-26, VSC 52-53 | 1.15 / 1.64 | 0.80 (1/1.76, 2) | 0.88 | M-19-H-47-H (5/18) | H35 M27 S25 |
 | 9 | British Grand Prix | 52 | VSC 22-22, VSC 39-39, SC 48-52 | 1.29 / 2.00 | 1.00 (0/0.00, 0) | 0.84 | M-23-H-47-S (14/20) | H30 M31 S8 |
-| 10 | Belgian Grand Prix | 45 | SC 1-4, VSC 18-18, VSC 20-21 | 1.13 / 1.61 | 0.81 (0/0.47, 1) | 0.74 | M-18-H (11/19) | H33 M22 S14 |
+| 10 | Belgian Grand Prix | 45 | SC 1-4, VSC 18-18, VSC 20-21 | 1.13 / 1.61 | 0.81 (0/0.47, 1) | 0.74 | M-18-H (11/18) | H33 M22 S14 |
 | 11 | Hungarian Grand Prix | 70 | VSC 56-57 | 0.77 / 1.15 | 0.53 (0/1.78, 2) | 0.77 | M-21-H-42-H (6/19) | H41 M33 S36 |
 | 12 | Dutch Grand Prix (wet) | 72 | RED 2-3, VSC 55-57, VSC 70-70 | 2.23 / 3.53 | 1.66 (4/1.61, 2) | 0.99 | S-2-S-24-H-55-S (2/17) | H38 M30 S31 |
 | 13 | Italian Grand Prix | 53 | RED 3-4, VSC 28-29 | 0.78 / 1.27 | 0.60 (0/1.34, 2) | 0.71 | M-3-H (6/19) | H55 M55 S26 |
 | 14 | Spanish Grand Prix | 57 | VSC 14-15 | 1.43 / 2.14 | 1.00 (0/0.00, 0) | 0.89 | M-14-H (6/18) | H52 M18 S22 |
 | 15 | Azerbaijan Grand Prix | 51 | SC 31-35, SC 36-38 | 1.09 / 2.07 | 0.93 (1/1.23, 2) | 0.83 | M-30-S (8/16) | M35 S34 |
 | 16 | Bahrain Grand Prix in Malaysia (wet) | 55 | SC 9-12, SC 43-51 | 1.34 / 2.12 | 1.00 (0/0.00, 0) | 0.87 | M-1-H-9-S (1/6) | H35 M49 S46 |
-| 17 | Singapore Grand Prix | 62 | VSC 8-9, VSC 39-40 | 0.80 / 1.14 | 0.56 (0/1.57, 2) | 0.74 | M-28-S (7/19) | M42 S49 |
-| 18 | United States Grand Prix | 56 | VSC 2-2, VSC 51-53 | 1.70 / 2.41 | 1.20 (2/1.34, 2) | 0.91 | S-25-H (6/19) | H44 M26 S31 |
-| 19 | Mexico City Grand Prix | 71 | VSC 7-8, RED 44-46, SC 59-62 | 0.97 / 1.74 | 0.81 (1/1.72, 2) | 0.87 | S-31-M-44-S (8/17) | M37 S45 |
+| 17 | Singapore Grand Prix | 62 | VSC 8-9, VSC 39-40 | 0.80 / 1.14 | 0.56 (0/1.57, 2) | 0.74 | M-29-S (6/17) | M42 S49 |
+| 18 | United States Grand Prix | 56 | VSC 2-2, VSC 51-53 | 1.70 / 2.41 | 1.20 (2/1.34, 2) | 0.91 | S-25-H (6/18) | H44 M26 S31 |
+| 19 | Mexico City Grand Prix | 71 | VSC 7-8, RED 44-46, SC 59-62 | 0.97 / 1.74 | 0.81 (1/1.72, 2) | 0.87 | S-31-M-44-S (8/15) | M37 S45 |
 | 20 | Brazilian Grand Prix (wet) | 71 | none | 1.82 / 2.88 | 1.36 (2/0.95, 1) | 0.97 | - | S48 |
-| 21 | Las Vegas Grand Prix | 50 | SC 19-25 | 1.61 / 2.78 | 1.25 (2/1.20, 2) | 0.90 | S-19-M (13/19) | M34 S36 |
+| 21 | Las Vegas Grand Prix | 50 | SC 19-25 | 1.61 / 2.78 | 1.25 (2/1.20, 2) | 0.90 | S-19-M (13/18) | M34 S36 |
 
 ## Notes
 

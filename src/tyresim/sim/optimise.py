@@ -8,8 +8,8 @@ at most stage1_max_per_family per compound sequence, so the Monte Carlo
 stage compares genuinely different plans (MEDIUM-HARD against SOFT-HARD-
 HARD) rather than fifty copies of one plan with pit laps a lap apart.
 
-Stage 2, Monte Carlo: the survivors (plus the baseline, what most teams
-actually did) are simulated n_sims times with common random numbers, in
+Stage 2, Monte Carlo: the survivors (plus the baseline, the most common
+real plan among finishers) are simulated n_sims times with common random numbers, in
 three Safety Car modes: the fitted risk ("model"), no SC/VSC at all ("off")
 and exactly one Safety Car at a random lap ("forced"). The table has one row
 per compound sequence (its best plan by mean time) with:

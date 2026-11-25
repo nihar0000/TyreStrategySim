@@ -1,16 +1,16 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "f5bd3e09159275c0",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "041c0ca3",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 52.0,
     "n_laps": 56.0
   },
-  "model_version": "race-facts-1",
+  "model_version": "race-facts-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "70aae07808af090b760ae85b1b5b1a7e7903839db878079be3018b528aa10cbd",
+  "payload_sha256": "aa18959d205be10e61034facacfd41816a47040e1dd122902c671cfbfecc2471",
   "race_name": "United States Grand Prix",
   "round": 19,
   "schema_version": 1,

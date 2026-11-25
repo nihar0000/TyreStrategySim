@@ -1,16 +1,16 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "b185f57085390ca9",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "041c0ca3",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 50.0,
     "n_laps": 57.0
   },
-  "model_version": "race-facts-1",
+  "model_version": "race-facts-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "af3ec56887e55801655f2485321391e385409f5874b60b2a5c43c4230d74f1c0",
+  "payload_sha256": "4a87e723681dbb0acffe9f200ca43dbdb7b27d2ebd8d2e8efd020eb07254844e",
   "race_name": "Miami Grand Prix",
   "round": 4,
   "schema_version": 1,

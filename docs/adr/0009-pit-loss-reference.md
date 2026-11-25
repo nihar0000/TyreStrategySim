@@ -28,12 +28,13 @@ The simulator models the in-lap and out-lap as ordinary laps (old set on the in-
    cheap only if the car came in while the field was slowed.
 4. **The SC multiplier stays on its configured value** (`sc_pit_loss_from_data: false`): summed
    lap times can't follow the bunching behind a Safety Car (per-stop ratios spread widely and
-   season medians range from 0.11 to 0.90). VSC multipliers come from data.
+   season medians range from 0.28 to 0.90). VSC multipliers come from data.
 
 ## Consequences
 
 - Measured green losses repeat per venue across seasons within about a second (Bahrain 24.5 / 24.2 s,
-  COTA 21.5 / 21.5 / 21.7 s), and correlate 0.79–0.81 with OpenF1's pit-lane time in 2024–2025.
+  COTA 21.5 / 21.5 / 21.6 s), and correlate 0.78–0.80 per stop with OpenF1's pit-lane time in
+  2024–2025 (0.58 in 2026, where several races were measured from 5–9 green stops).
 - Pit loss depends on the degradation fit: a race without one gets no pit-loss model, and a refit
   should be followed by `tyresim fit --models pit`. The pit sidecar's data hash covers the raw data
   and the degradation artifact used.

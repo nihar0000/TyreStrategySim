@@ -349,7 +349,7 @@
     {
       "baseline": {
         "drivers": 5,
-        "finishers": 16,
+        "finishers": 15,
         "plan": "M-32-H-65-S"
       },
       "dry": true,
@@ -424,7 +424,7 @@
     {
       "baseline": {
         "drivers": 8,
-        "finishers": 17,
+        "finishers": 16,
         "plan": "M-14-H-37-H"
       },
       "dry": true,
@@ -648,7 +648,7 @@
     {
       "baseline": {
         "drivers": 11,
-        "finishers": 19,
+        "finishers": 18,
         "plan": "M-18-H"
       },
       "dry": true,
@@ -1115,9 +1115,9 @@
     },
     {
       "baseline": {
-        "drivers": 7,
-        "finishers": 19,
-        "plan": "M-28-S"
+        "drivers": 6,
+        "finishers": 17,
+        "plan": "M-29-S"
       },
       "dry": true,
       "n_laps": 62,
@@ -1188,7 +1188,7 @@
     {
       "baseline": {
         "drivers": 6,
-        "finishers": 19,
+        "finishers": 18,
         "plan": "S-25-H"
       },
       "dry": true,
@@ -1261,7 +1261,7 @@
     {
       "baseline": {
         "drivers": 8,
-        "finishers": 17,
+        "finishers": 15,
         "plan": "S-31-M-44-S"
       },
       "dry": true,
@@ -1373,7 +1373,7 @@
     {
       "baseline": {
         "drivers": 13,
-        "finishers": 19,
+        "finishers": 18,
         "plan": "S-19-M"
       },
       "dry": true,
@@ -1538,7 +1538,7 @@
   "slow_stop_tail": {
     "mean_excess_s": 3.654081,
     "p_slow": 0.105263,
-    "source": "data (n=266 stops, 28 slow)",
+    "source": "data (n=266 stops, 28 slow; 3 race(s) left out)",
     "threshold_s": 3.0
   }
 }

@@ -467,7 +467,8 @@ def _track_status_windows(
     OpenF1 message patterns (observed in 2024 Bahrain, Saudi Arabia, São Paulo,
     except where marked defensive):
       - Neutralisation starts: category SafetyCar with "...SAFETY CAR DEPLOYED"
-        (SC and VSC; 2026 sends "VSC DEPLOYED"), or flag RED.
+        (SC and VSC; 2026 sends "VSC DEPLOYED"), or a red flag (flag RED, a
+        message starting "RED FLAG", or SessionStatus "... ABORTED" in 2026).
       - Neutralisation ends: the next track-wide clear (scope Track, flag
         CLEAR "TRACK CLEAR" or GREEN). It comes after "SAFETY CAR IN THIS
         LAP" / "VIRTUAL SAFETY CAR ENDING", so the last slow lap is included.
@@ -664,7 +665,7 @@ def _flag_track_status(
     Why the restart-start lap too? After a red flag the field may do a
     formation lap first, so the "lap after" is the formation lap and the
     standing start comes one lap later: at 2026 Monaco that lap took
-    143-165 s against a 78 s median and was otherwise left clean.
+    143-167 s against a 78 s median and was otherwise left clean.
     """
     t0, t1 = _lap_times_window(laps)
     during, session_end, restart_link = _race_messages(laps, race_control, restart_link_laps)

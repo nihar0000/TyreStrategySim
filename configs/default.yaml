@@ -227,13 +227,13 @@ pit_loss_max_s: 40.0
 # stops the median's standard error is ~0.56 sigma (~0.6-0.8 s); the
 # simulator samples that uncertainty, so a thin race gets a wider spread.
 # Real cases below 5: races where nearly everyone pitted under a Safety Car
-# or red flag (2026 Monza, Baku, Las Vegas).
+# or red flag (2024 Saudi Arabia and Qatar; 2026 Monza, Baku, Las Vegas).
 pit_min_green_stops: 5
 # Stops under SC (or VSC) across a season needed to estimate that kind's
 # pit-loss multiplier from data; with fewer the fallback below is used.
 pit_neutral_min_stops: 5
-# A stop under SC/VSC is measured against the cars that stayed out on the
-# same two laps (their median lap). Fewer than this many such cars and the
+# A stop under SC/VSC is measured against the cars that didn't pit in that
+# period, on every lap from the in-lap to the end of the neutralisation. Fewer than this many such cars and the
 # reference is too thin; the stop is left out (and counted).
 pit_field_ref_min_cars: 3
 # A measured green stop below pit_loss_min_s, or more than this many seconds
@@ -265,8 +265,8 @@ vsc_pit_loss_multiplier: 0.6
 # Estimate the SC multiplier from lap times? Off by default: under a Safety
 # Car the field bunches behind it and a car that pitted catches the train on
 # the following laps, which summed lap times can't follow reliably (2024-2026
-# per-stop ratios to the green loss: interquartile ranges 0.84-1.67 wide,
-# some below zero; season medians 0.11, 0.65, 0.90). Measuring it properly
+# per-stop ratios to the green loss: interquartile ranges 1.05-1.67 wide,
+# some below zero; season medians 0.28, 0.67, 0.90). Measuring it properly
 # needs gap-to-leader data, the
 # spec's v2 "gap effect". The measured value is still shown in the report.
 # VSC stops (every car keeps its gap) are measured from data.
@@ -281,6 +281,7 @@ sc_venue_prior_events: 2.0
 sc_lap_factor_min_laps: 10
 # Fallback factors when there aren't enough neutralised laps (recorded as
 # the source). Rough public figures: SC laps ~40 % slower, VSC ~35 %.
+# Measured 2024-2026 for comparison: SC x1.44-1.46, VSC x1.16-1.25.
 sc_lap_time_factor_fallback: 1.4
 vsc_lap_time_factor_fallback: 1.35
 # A measured factor outside this band is flagged (a neutralised lap must be

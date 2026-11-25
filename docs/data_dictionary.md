@@ -161,7 +161,7 @@ SC → red as RED). Counts over all ingested races, wet ones included:
 |---|---|---|---|
 | 2024 | 12 | 7 | 3 |
 | 2025 | 14 | 13 | 0 |
-| 2026 | 15 | 24 | 0 |
+| 2026 | 12 | 24 | 4 |
 
 ### `weather.parquet`
 

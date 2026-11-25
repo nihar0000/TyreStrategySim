@@ -47,9 +47,9 @@ Per 100 green laps after lap 1, venue-adjusted. RR = venue relative risk (observ
 | 3 | Japanese Grand Prix | 53 | none | 0.60 / 0.53 | 0.72 (1/2.15, 2) | 0.52 | M-23-H (13/20) | H38 M36 S22 |
 | 4 | Bahrain Grand Prix | 57 | SC 32-35 | 0.56 / 0.56 | 0.77 (0/0.61, 1) | 0.54 | S-9-M-28-H (5/19) | H32 M31 S30 |
 | 5 | Saudi Arabian Grand Prix | 50 | SC 1-3 | 0.98 / 0.87 | 1.20 (1/0.50, 1) | 0.65 | M-20-H (13/18) | H52 M25 |
-| 6 | Miami Grand Prix (wet) | 57 | VSC 2-3, VSC 29-30, VSC 33-34 | 0.92 / 0.81 | 1.17 (3/2.29, 2) | 0.68 | M-32-H (11/16) | H37 M35 |
+| 6 | Miami Grand Prix (wet) | 57 | VSC 2-3, VSC 29-30, VSC 33-34 | 0.92 / 0.81 | 1.17 (3/2.29, 2) | 0.68 | H-34-M (2/2) | H37 M35 |
 | 7 | Emilia Romagna Grand Prix | 63 | VSC 29-31, SC 46-53 | 0.55 / 0.48 | 0.75 (0/0.68, 1) | 0.55 | M-13-H-30-H (11/18) | H37 M36 |
-| 8 | Monaco Grand Prix | 78 | VSC 2-4 | 0.65 / 0.50 | 0.77 (2/3.20, 2) | 0.65 | H-48-M (3/18) | H60 M54 S30 |
+| 8 | Monaco Grand Prix | 78 | VSC 2-4 | 0.65 / 0.50 | 0.77 (2/3.20, 2) | 0.65 | H-48-M (3/17) | H60 M54 S30 |
 | 9 | Spanish Grand Prix | 66 | SC 55-60 | 0.62 / 0.62 | 0.84 (2/2.79, 2) | 0.62 | S-18-M-46-S-55-S (8/17) | H12 M33 S26 |
 | 10 | Canadian Grand Prix | 70 | SC 67-70 | 0.74 / 0.74 | 1.00 (0/0.00, 0) | 0.69 | H-56-M (5/18) | H60 M22 S6 |
 | 11 | Austrian Grand Prix | 70 | SC 1-3 | 0.83 / 0.73 | 0.99 (3/3.05, 2) | 0.70 | M-25-H-51-M (4/16) | H42 M34 S17 |

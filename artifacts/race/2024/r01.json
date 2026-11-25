@@ -1,16 +1,16 @@
 {
-  "config_hash": "16e801ddd12c91ba",
+  "config_hash": "f69d82594525741a",
   "data_hash": "b13cac116466dfc6",
   "flags": [],
-  "git_sha": "d99726cf",
+  "git_sha": "041c0ca3",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 56.0,
     "n_laps": 57.0
   },
-  "model_version": "race-facts-1",
+  "model_version": "race-facts-2",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "511fe377f7e15b28b59765ffb63180116a55708b1cabd312173a7d98f07d584e",
+  "payload_sha256": "864dc62948fb9a2aebb28b3018c49f86ec4c13609743c0b8291be6ff9eac5397",
   "race_name": "Bahrain Grand Prix",
   "round": 1,
   "schema_version": 1,

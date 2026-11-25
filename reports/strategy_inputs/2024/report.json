@@ -813,7 +813,7 @@
     {
       "baseline": {
         "drivers": 6,
-        "finishers": 19,
+        "finishers": 15,
         "plan": "M-12-H-29-H"
       },
       "dry": true,
@@ -1618,7 +1618,7 @@
   "slow_stop_tail": {
     "mean_excess_s": 4.821602,
     "p_slow": 0.094456,
-    "source": "data (n=487 stops, 46 slow)",
+    "source": "data (n=487 stops, 46 slow; 2 race(s) left out)",
     "threshold_s": 3.0
   }
 }

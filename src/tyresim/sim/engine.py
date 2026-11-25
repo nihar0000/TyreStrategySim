@@ -5,7 +5,8 @@ One simulated race, per lap n (PROJECT_SPEC §8):
 
     green lap:       base + gamma*n + tyre(compound, age) + noise
     SC / VSC lap:    factor * (base + gamma*n)       (everyone at neutralised pace)
-    stop on lap n:   + pit loss (x the SC / VSC multiplier if lap n is neutralised)
+    stop on lap n:   + pit loss (its ordinary cost x the SC / VSC share if lap n
+                     is neutralised; a slow-stop extra is added in full)
     race time      = sum of laps
 
 Common random numbers: every strategy is run against the *same* random

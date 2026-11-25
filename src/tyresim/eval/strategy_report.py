@@ -2,9 +2,11 @@
 Season report of the strategy inputs: pit loss, Safety Car risk, race facts.
 
 Written by `tyresim fit` to reports/strategy_inputs/<season>/report.{md,json}
-from the saved artifacts only, so it shows exactly what the simulator will
-use. Every season-level number carries its source (data or config fallback),
-and every race's Safety Car risk leaves that race out, as the simulator does.
+from the saved artifacts only. Every season-level number carries its source
+(data or config fallback). Season numbers here use every race; the
+simulator recomputes them leaving out the race being simulated, so its
+per-race values differ slightly. Each race's Safety Car risk already leaves
+that race out, as the simulator does.
 Plain ASCII, no timestamps: re-running on the same artifacts gives the same bytes.
 """
 
@@ -160,8 +162,8 @@ def report_markdown(data: dict[str, Any]) -> str:
         f"# Strategy inputs {season}: pit loss and Safety Car risk",
         "",
         f"Config hash `{data['config_hash']}`. Built from the saved race-facts and pit-loss "
-        "artifacts: exactly what `tyresim simulate` / `optimise` use. Each race's Safety Car "
-        "risk leaves that race out.",
+        "artifacts. Season numbers use every race; the simulator recomputes them leaving out "
+        "the race being simulated. Each race's Safety Car risk below already leaves it out.",
         "",
         "## Season numbers",
         "",
