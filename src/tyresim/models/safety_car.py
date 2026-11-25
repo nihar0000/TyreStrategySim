@@ -188,16 +188,23 @@ def estimate_hazard(
             for f in in_season
             for r in (f.sc_lap_ratios if kind == NEUTRAL_SC else f.vsc_lap_ratios)
         ]
-        if len(ratios) >= cfg.sc_lap_factor_min_laps:
-            lap_factor[kind] = float(np.median(ratios))
+        measured = float(np.median(ratios)) if ratios else math.nan
+        if len(ratios) >= cfg.sc_lap_factor_min_laps and lo <= measured <= hi:
+            lap_factor[kind] = measured
             sources[f"lap_factor:{kind}"] = f"data ({len(ratios)} laps)"
-            if not lo <= lap_factor[kind] <= hi:
-                flags.append(
-                    PhysicsFlag(
-                        f"sc_lap_factor_out_of_range:{kind}",
-                        f"{kind} lap = {lap_factor[kind]:.2f} x a normal lap, outside [{lo}, {hi}]",
-                    )
+        elif len(ratios) >= cfg.sc_lap_factor_min_laps:
+            # Implausible measurement: flag it and don't use it.
+            lap_factor[kind] = fallback[kind]
+            sources[f"lap_factor:{kind}"] = (
+                f"config (measured {measured:.2f} outside [{lo}, {hi}], {len(ratios)} laps)"
+            )
+            flags.append(
+                PhysicsFlag(
+                    f"sc_lap_factor_out_of_range:{kind}",
+                    f"{kind} lap = {measured:.2f} x a normal lap, outside [{lo}, {hi}]; "
+                    f"config {fallback[kind]:g} used",
                 )
+            )
         else:
             lap_factor[kind] = fallback[kind]
             sources[f"lap_factor:{kind}"] = (

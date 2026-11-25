@@ -24,18 +24,19 @@ Choices made here, and why:
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
 
-from tyresim.features.race_facts import RaceFacts
+from tyresim.features.race_facts import RACE_FACTS_VERSION, RaceFacts
 from tyresim.models.degradation import DegFit
 from tyresim.models.pit_loss import (
-    PIT_LOSS_VERSION,
     PitLossModel,
     neutral_multipliers,
+    pit_model_problem,
     slow_stop_tail,
 )
 from tyresim.models.pooling import shrink_draws
@@ -325,44 +326,50 @@ def build_race_model(
     provenance: Mapping[str, str] | None = None,
     extra_flags: Sequence[str] = (),
 ) -> RaceModel:
-    """A RaceModel from already-loaded pieces (also used by tests)."""
-    if not pit_model.usable:
+    """A RaceModel from already-loaded pieces (also used by tests).
+
+    Refuses (RaceModelError) a wet race, race facts of another version, a
+    pit-loss model the current config can't use (too few stops, an
+    implausible median, other version or slow-stop threshold) and any
+    non-finite parameter, rather than simulate something that only looks
+    right.
+    """
+    label = f"R{facts.round} {facts.race_name}"
+    if facts.version != RACE_FACTS_VERSION:
         msg = (
-            f"R{facts.round} {facts.race_name}: only {pit_model.n_green} measurable green-flag "
-            f"stops (need {cfg.pit_min_green_stops}), so its pit loss isn't known; most stops "
-            "were made under a Safety Car or red flag"
+            f"{label}: race facts are version {facts.version}, this code reads "
+            f"{RACE_FACTS_VERSION}; run `tyresim fit --season {facts.season} --models race,pit`"
         )
         raise RaceModelError(msg)
-    median = pit_model.green_median
-    if not cfg.pit_loss_min_s <= median <= cfg.pit_loss_max_s:
-        msg = (
-            f"R{facts.round} {facts.race_name}: median pit loss {median:.1f} s is outside "
-            f"[{cfg.pit_loss_min_s:g}, {cfg.pit_loss_max_s:g}] s; check the stops before simulating"
-        )
+    if not facts.dry:
+        msg = f"{label} was a wet race; the simulator covers dry races only"
         raise RaceModelError(msg)
-    if (
-        pit_model.slow_threshold_s != cfg.slow_stop_threshold_s
-        or pit_model.version != PIT_LOSS_VERSION
-    ):
-        msg = (
-            f"R{facts.round} {facts.race_name}: the pit-loss model was built with other settings "
-            f"(version {pit_model.version}, slow-stop threshold {pit_model.slow_threshold_s:g} s); "
-            f"run `tyresim fit --season {facts.season} --models pit`"
-        )
-        raise RaceModelError(msg)
+    problem = pit_model_problem(pit_model, cfg)
+    if problem is not None:
+        raise RaceModelError(f"{label}: {problem}")
     lap, beta_source = lap_model(fit, driver=driver, season_deg=season_deg)
     excluded = {
         c: f"only {fit.n_laps.get(c, 0)} clean laps from {fit.n_stints.get(c, 0)} stints"
         for c in fit.thin_compounds
     }
-    caps = {
-        c: min(facts.stint_cap(c) or cfg.stint_max_laps_cap, cfg.stint_max_laps_cap)
-        for c in lap.compounds
-    }
+    # A compound is only searched up to the tyre lives seen at this race;
+    # without an observed cap (or with one shorter than the shortest stint)
+    # it is left out and listed, never given the hard cap silently.
+    caps: dict[str, int] = {}
+    for c in lap.compounds:
+        cap = facts.stint_cap(c)
+        if cap is None:
+            excluded[c] = "no observed stints to cap its stint length"
+        elif min(cap, cfg.stint_max_laps_cap) < cfg.sim_min_stint_laps:
+            excluded[c] = f"stint cap {cap} laps < the {cfg.sim_min_stint_laps}-lap minimum stint"
+        else:
+            caps[c] = min(cap, cfg.stint_max_laps_cap)
     hazard = estimate_hazard(
         history, season=facts.season, round_num=facts.round, venue=facts.venue, cfg=cfg
     )
     baseline, note = _baseline(facts, lap.compounds)
+    pit = pit_params(pit_model, season_pit, cfg)
+    _require_finite(label, lap, pit, hazard)
     flags = (
         *extra_flags,
         *(f.code for f in pit_model.flags),
@@ -375,7 +382,7 @@ def build_race_model(
         venue=facts.venue,
         n_laps=facts.n_laps,
         lap=lap,
-        pit=pit_params(pit_model, season_pit, cfg),
+        pit=pit,
         hazard=hazard,
         caps=caps,
         baseline=baseline,
@@ -386,6 +393,36 @@ def build_race_model(
         provenance=dict(provenance or {}),
         flags=tuple(dict.fromkeys(flags)),
     )
+
+
+def _require_finite(label: str, lap: LapModel, pit: PitParams, hazard: ScHazard) -> None:
+    """Refuse a model with any NaN or infinite input (a NaN sigma, a broken
+    bootstrap draw): it would turn every race time into NaN downstream."""
+    arrays = {
+        "base": lap.base,
+        "gamma": lap.gamma,
+        "offset": lap.offset,
+        "beta": lap.beta,
+        "warmup": lap.warmup,
+        "cliff": lap.cliff,
+    }
+    numbers = {
+        "lap sigma": lap.sigma,
+        "pit median": pit.median_s,
+        "pit median SE": pit.median_se_s,
+        "pit sigma": pit.sigma_s,
+        "P(slow stop)": pit.p_slow,
+        "slow-stop excess": pit.slow_mean_excess_s,
+        **{f"pit multiplier {k}": v for k, v in pit.multiplier.items()},
+        **{f"SC rate {k}": v for k, v in hazard.rate.items()},
+        **{f"lap factor {k}": v for k, v in hazard.lap_factor.items()},
+        "P(lap-1 SC)": hazard.p_lap1,
+    }
+    bad = [n for n, a in arrays.items() if not np.isfinite(a).all()]
+    bad += [n for n, v in numbers.items() if not math.isfinite(v)]
+    if bad:
+        msg = f"{label}: non-finite model input(s) {bad}; check the artifacts' flags and refit"
+        raise RaceModelError(msg)
 
 
 def load_race_model(
@@ -427,20 +464,23 @@ def load_race_model(
         season_pit = load_pit_models(art, season)
         deg_meta = load_meta(deg_path)
         pit_meta = load_meta(pit_path)
+        facts_meta = load_meta(race_facts_path(art, season, round_num))
         provenance = {
             "deg": deg_meta.payload_sha256[:12],
             "pit": pit_meta.payload_sha256[:12],
-            "race_facts": load_meta(race_facts_path(art, season, round_num)).payload_sha256[:12],
+            "race_facts": facts_meta.payload_sha256[:12],
             "deg_git_sha": deg_meta.git_sha,
         }
     except ArtifactError as exc:
         raise RaceModelError(str(exc)) from exc
-    # Pit loss is measured against the degradation model's laps (ADR 0009):
-    # after a degradation refit the old pit-loss model no longer matches.
-    if pit_meta.data_hash != combined_hash(deg_meta.data_hash, deg_meta.payload_sha256):
+    # Pit loss is measured against the degradation model's laps and the race
+    # facts' stops (ADR 0009): after refitting either, the old pit-loss model
+    # no longer matches.
+    expected = combined_hash(deg_meta.data_hash, deg_meta.payload_sha256, facts_meta.payload_sha256)
+    if pit_meta.data_hash != expected:
         msg = (
-            f"{label}: the pit-loss model was measured against a different degradation model "
-            f"(stale); run `tyresim fit --season {season} --models pit`"
+            f"{label}: the pit-loss model was measured against other degradation or race-facts "
+            f"artifacts (stale); run `tyresim fit --season {season} --models pit`"
         )
         raise RaceModelError(msg)
     return build_race_model(

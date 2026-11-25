@@ -359,9 +359,13 @@ class TestNeutralMultipliers:
         assert out[NEUTRAL_VSC].value == 0.55
         assert out[NEUTRAL_VSC].source.startswith("config (only 1")
 
-    def test_multiplier_is_clipped_to_one(self) -> None:
+    def test_multiplier_above_one_falls_back_to_config(self) -> None:
+        # A neutralised stop dearer than a green one is a measurement problem,
+        # not something to clip and still call "data".
         models = [_model(r, [20.0] * 6, vsc=[30.0, 30.0]) for r in range(1, 4)]
-        assert neutral_multipliers(models, Settings(), exclude=None)[NEUTRAL_VSC].value == 1.0
+        out = neutral_multipliers(models, Settings(), exclude=None)[NEUTRAL_VSC]
+        assert out.value == Settings().vsc_pit_loss_multiplier
+        assert "outside (0, 1]" in out.source
 
     def test_target_race_left_out(self) -> None:
         a = _model(1, [20.0] * 6, vsc=[4.0] * 5)

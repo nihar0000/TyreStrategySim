@@ -84,6 +84,14 @@ def _parse_rounds(value: str | None) -> list[int] | None:
     return rounds
 
 
+def _log_flags(
+    log: structlog.BoundLogger, flags: tuple[str, ...], season: int, round_num: int
+) -> None:
+    """Physics and data-quality flags go to the logs too (CLAUDE.md rule 10)."""
+    for code in flags:
+        log.warning("physics_flag", season=season, round=round_num, code=code)
+
+
 def _not_implemented(command: str, phase: int) -> NoReturn:
     _fail(f"`{command}` is not implemented yet (planned for Phase {phase}).", EXIT_NOT_IMPLEMENTED)
 
@@ -373,14 +381,18 @@ def _write_strategy_report(season: int, cfg: Settings) -> None:
         report_json,
         report_markdown,
     )
+    from tyresim.models.registry import ArtifactError
     from tyresim.models.season_strategy import load_all_race_facts, load_pit_models
 
-    data = build_report(
-        season,
-        load_all_race_facts(cfg.artifacts_dir),
-        load_pit_models(cfg.artifacts_dir, season),
-        cfg,
-    )
+    try:
+        data = build_report(
+            season,
+            load_all_race_facts(cfg.artifacts_dir),
+            load_pit_models(cfg.artifacts_dir, season),
+            cfg,
+        )
+    except ArtifactError as exc:
+        _fail(f"strategy inputs report: {exc}")
     out = report_dir(cfg.reports_dir, season)
     write_text(report_json(data), out / "report.json")
     write_text(report_markdown(data), out / "report.md")
@@ -513,14 +525,14 @@ def simulate(
 
     from tyresim.eval.optimise_report import clock
     from tyresim.models.safety_car import SC_MODES
-    from tyresim.sim.engine import draw_race
+    from tyresim.sim.engine import SimulationError, draw_race
     from tyresim.sim.engine import simulate as run
     from tyresim.sim.race import RaceModelError, load_race_model
     from tyresim.sim.strategy import Strategy, StrategyError, StrategySet
 
     if sc not in SC_MODES:
         raise typer.BadParameter(f"--sc must be one of {', '.join(SC_MODES)}; got {sc!r}")
-    cfg, _ = _start("simulate")
+    cfg, log = _start("simulate")
     try:
         race = load_race_model(season, circuit, cfg, driver=driver)
     except RaceModelError as exc:
@@ -539,11 +551,28 @@ def simulate(
         _fail(str(exc))
     sims = n_sims or cfg.n_sims
     used_seed = cfg.random_seed if seed is None else seed
-    totals = run(race, packed, draw_race(race, sims, used_seed, sc))
+    try:
+        totals = run(race, packed, draw_race(race, sims, used_seed, sc))
+    except SimulationError as exc:
+        _fail(str(exc))
+    log.info(
+        "simulated",
+        season=season,
+        round=race.round,
+        seed=used_seed,
+        n_sims=sims,
+        sc=sc,
+        plans=[p.label for p in plans],
+    )
+    _log_flags(log, race.flags, season, race.round)
     typer.echo(
         f"{season} R{race.round:02d} {_ascii(race.race_name)}: {race.n_laps} laps, {sims} "
         f"simulated races, seed {used_seed}, Safety Cars: {sc}"
     )
+    if race.flags:
+        typer.echo(f"  Flags: {', '.join(race.flags)}")
+    for c, why in race.excluded_compounds.items():
+        typer.echo(f"  Left out: {c} ({_ascii(why)})")
     for i, plan in enumerate(plans):
         t = totals[i]
         p10, p50, p90 = (float(x) for x in np.quantile(t, [0.1, 0.5, 0.9]))
@@ -571,15 +600,23 @@ def optimise(
         int | None, typer.Option("--driver", help="Car number (default: the median car).")
     ] = None,
     top: Annotated[int | None, typer.Option("--top", min=1, help="Rows in the table.")] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Directory for the JSON + Markdown (needed with overrides)."),
+    ] = None,
 ) -> None:
     """Two-stage strategy optimiser: a ranked table with intervals and pit windows.
 
     Scores every legal plan, simulates the best ones with common random
-    numbers, and writes reports/strategy/<season>/rNN.{json,md}. Uses only
+    numbers and prints the table. With default settings it writes
+    reports/strategy/<season>/rNN.{json,md}; a run with any override
+    (--n-sims, --seed, --max-stops, --driver, --top) writes only with --out,
+    so an exploratory run never replaces the published report. Uses only
     saved artifacts (run `tyresim fit` first).
     """
     from tyresim.data.io import write_text
     from tyresim.eval.optimise_report import optimise_markdown, optimise_text
+    from tyresim.sim.engine import SimulationError
     from tyresim.sim.optimise import OptimiseError, race_context
     from tyresim.sim.optimise import optimise as run
     from tyresim.sim.race import RaceModelError, load_race_model
@@ -603,16 +640,25 @@ def optimise(
             table_rows=top or cfg.optimise_table_rows,
             context={**race_context(race), "config_hash": cfg.config_hash()},
         )
-    except OptimiseError as exc:
+    except (OptimiseError, SimulationError) as exc:
         _fail(str(exc))
     log.info(
         "optimised", season=season, round=race.round, seed=used_seed, plans=result.n_candidates
     )
+    _log_flags(log, race.flags, season, race.round)
     typer.echo(optimise_text(result, race))
-    out = cfg.reports_dir / "strategy" / str(season)
-    write_text(result.to_json(), out / f"r{race.round:02d}.json")
-    write_text(optimise_markdown(result, race), out / f"r{race.round:02d}.md")
-    typer.echo(f"Wrote {out / f'r{race.round:02d}.json'} and .md")
+    overrides = any(x is not None for x in (n_sims, seed, max_stops, driver, top))
+    target = (
+        out
+        if out is not None
+        else (None if overrides else cfg.reports_dir / "strategy" / str(season))
+    )
+    if target is None:
+        typer.echo("Not written: settings were overridden; pass --out DIR to save this run.")
+        return
+    write_text(result.to_json(), target / f"r{race.round:02d}.json")
+    write_text(optimise_markdown(result, race), target / f"r{race.round:02d}.md")
+    typer.echo(f"Wrote {target / f'r{race.round:02d}.json'} and .md")
 
 
 @app.command()

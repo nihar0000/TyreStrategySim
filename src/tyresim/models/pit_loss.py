@@ -473,9 +473,41 @@ class NeutralMultiplier:
     source: str
 
 
-def _others(models: Sequence[PitLossModel], exclude: tuple[int, int] | None) -> list[PitLossModel]:
-    """Races with a usable green core, minus the race being simulated."""
-    return [m for m in models if m.usable and (m.season, m.round) != exclude]
+def pit_model_problem(model: PitLossModel, cfg: Settings) -> str | None:
+    """Why the current code and config can't use this model, or None.
+
+    Checked against the *current* settings, not the ones stored at fit time:
+    too few green stops, a median outside pit_loss_min_s..max_s, or a model
+    built by another version or with another slow-stop threshold (the race
+    core and the season tail must split stops the same way).
+    """
+    if model.version != PIT_LOSS_VERSION or model.slow_threshold_s != cfg.slow_stop_threshold_s:
+        return (
+            f"pit-loss model built with other settings (version {model.version}, slow-stop "
+            f"threshold {model.slow_threshold_s:g} s); run `tyresim fit --models pit`"
+        )
+    if model.n_green < cfg.pit_min_green_stops:
+        return (
+            f"only {model.n_green} measurable green-flag stops (need {cfg.pit_min_green_stops}), "
+            "so its pit loss isn't known; most stops were made under a Safety Car or red flag"
+        )
+    median = model.green_median
+    if not cfg.pit_loss_min_s <= median <= cfg.pit_loss_max_s:
+        return (
+            f"median pit loss {median:.1f} s is outside "
+            f"[{cfg.pit_loss_min_s:g}, {cfg.pit_loss_max_s:g}] s; check the stops before simulating"
+        )
+    return None
+
+
+def _others(
+    models: Sequence[PitLossModel], cfg: Settings, exclude: tuple[int, int] | None
+) -> tuple[list[PitLossModel], int]:
+    """Other races whose pit model the simulator itself would accept, and how
+    many were left out (a refused model must not shape other races' numbers)."""
+    rest = [m for m in models if (m.season, m.round) != exclude]
+    good = [m for m in rest if pit_model_problem(m, cfg) is None]
+    return good, len(rest) - len(good)
 
 
 def slow_stop_tail(
@@ -488,9 +520,9 @@ def slow_stop_tail(
     exponential; its mean is estimated from the median excess (median =
     mean x ln 2), which a single stop with a broken front wing can't drag.
     """
-    residuals = np.concatenate(
-        [m.losses(GREEN) - m.green_median for m in _others(models, exclude)] or [np.empty(0)]
-    )
+    others, skipped = _others(models, cfg, exclude)
+    residuals = np.concatenate([m.losses(GREEN) - m.green_median for m in others] or [np.empty(0)])
+    left_out = f"; {skipped} race(s) left out" if skipped else ""
     thr = cfg.slow_stop_threshold_s
     slow = residuals[residuals > thr]
     if slow.size >= cfg.pit_tail_min_slow_stops:
@@ -500,7 +532,7 @@ def slow_stop_tail(
             threshold_s=thr,
             n_stops=int(residuals.size),
             n_slow=int(slow.size),
-            source=f"data (n={residuals.size} stops, {slow.size} slow)",
+            source=f"data (n={residuals.size} stops, {slow.size} slow{left_out})",
         )
     return SlowStopTail(
         p_slow=cfg.p_slow_stop,
@@ -508,7 +540,9 @@ def slow_stop_tail(
         threshold_s=thr,
         n_stops=int(residuals.size),
         n_slow=int(slow.size),
-        source=f"config (only {slow.size} slow stops; need {cfg.pit_tail_min_slow_stops})",
+        source=(
+            f"config (only {slow.size} slow stops; need {cfg.pit_tail_min_slow_stops}{left_out})"
+        ),
     )
 
 
@@ -521,7 +555,7 @@ def neutral_multipliers(
     differ, the ratio travels better); the season value is the median ratio
     over the other races. Too few stops of a kind: the config fallback.
     """
-    others = _others(models, exclude)
+    others, _ = _others(models, cfg, exclude)
     fallback = {NEUTRAL_SC: cfg.sc_pit_loss_multiplier, NEUTRAL_VSC: cfg.vsc_pit_loss_multiplier}
     out: dict[str, NeutralMultiplier] = {}
     for kind in (NEUTRAL_SC, NEUTRAL_VSC):
@@ -536,9 +570,18 @@ def neutral_multipliers(
                 int(ratios.size),
                 f"config (SC not estimated from lap times; {measured}, n={ratios.size})",
             )
-        elif ratios.size >= cfg.pit_neutral_min_stops:
-            value = float(np.clip(np.median(ratios), 0.0, 1.0))
+        elif ratios.size >= cfg.pit_neutral_min_stops and 0.0 < np.median(ratios) <= 1.0:
+            value = float(np.median(ratios))
             out[kind] = NeutralMultiplier(kind, value, int(ratios.size), f"data (n={ratios.size})")
+        elif ratios.size >= cfg.pit_neutral_min_stops:
+            # A stop under a neutralisation can't cost nothing or more than a
+            # green stop: a median outside (0, 1] is a measurement problem.
+            out[kind] = NeutralMultiplier(
+                kind,
+                fallback[kind],
+                int(ratios.size),
+                f"config ({measured} outside (0, 1], n={ratios.size})",
+            )
         else:
             out[kind] = NeutralMultiplier(
                 kind,

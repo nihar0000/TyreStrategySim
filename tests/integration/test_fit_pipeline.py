@@ -293,7 +293,14 @@ def test_no_clean_data_fails(tmp_path: Path) -> None:
 
 
 def test_optimise_prints_a_ranked_table(fitted: str, workdir: Path) -> None:
-    argv = ["optimise", "--season", "2024", "--circuit", "bahrain", "--n-sims", "500"]
+    # An override without --out prints the table but never replaces the report.
+    quick = ["optimise", "--season", "2024", "--circuit", "bahrain", "--n-sims", "200"]
+    dry = runner.invoke(app, quick, env=_env(workdir))
+    assert dry.exit_code == 0, dry.output
+    assert "Not written" in dry.output
+    assert not (workdir / "reports" / "strategy" / "2024" / "r01.json").exists()
+    out_dir = workdir / "reports" / "strategy" / "2024"
+    argv = [*quick[:-1], "500", "--out", str(out_dir)]
     result = runner.invoke(app, argv, env=_env(workdir))
     assert result.exit_code == 0, result.output
     out = result.output
@@ -303,6 +310,7 @@ def test_optimise_prints_a_ranked_table(fitted: str, workdir: Path) -> None:
     path = workdir / "reports" / "strategy" / "2024" / "r01.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["seed"] == 42 and data["n_sims"] == 500
+    assert data["search"]["max_stops"] == 3
     assert len(data["ranking"]) >= 2 and data["ranking"][0]["windows"]
     families = [r["family"] for r in data["ranking"]]
     assert len(families) == len(set(families))  # one row per compound sequence

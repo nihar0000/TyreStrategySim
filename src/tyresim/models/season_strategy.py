@@ -235,7 +235,8 @@ def fit_pit_season(
         try:
             fit = given if given is not None else load_artifact(deg_path, KIND_RACE, DegFit)[0]
             deg_sha = load_meta(deg_path).payload_sha256
-            facts, _ = load_artifact(facts_path, KIND_RACE_FACTS, RaceFacts)
+            facts, facts_meta = load_artifact(facts_path, KIND_RACE_FACTS, RaceFacts)
+            facts_sha = facts_meta.payload_sha256
         except ArtifactError as exc:
             result.pit_skipped[round_num] = str(exc)
             continue
@@ -268,7 +269,7 @@ def fit_pit_season(
             season,
             round_num,
             model.race_name,
-            combined_hash(manifest.content_hash, deg_sha),
+            combined_hash(manifest.content_hash, deg_sha, facts_sha),
             nominations_hash,
             code_version,
             {

@@ -140,11 +140,35 @@ def _multiplier(state: npt.NDArray[np.int8], race: RaceModel) -> FloatArray:
     return out
 
 
-def simulate(race: RaceModel, plans: StrategySet, draws: RaceDraws) -> FloatArray:
-    """Race time of every plan in every simulated race: shape (n_plans, n_sims)."""
+class SimulationError(ValueError):
+    """The plans don't fit the race model, or the model produced non-finite times."""
+
+
+def _check_plans(race: RaceModel, plans: StrategySet) -> None:
     if plans.compounds != race.lap.compounds:
         msg = f"plans use compounds {plans.compounds}, the model has {race.lap.compounds}"
-        raise ValueError(msg)
+        raise SimulationError(msg)
+
+
+def _check_finite(times: FloatArray, plans: StrategySet) -> None:
+    """A NaN must never turn into a ranking: refuse instead of sorting it."""
+    bad = ~np.isfinite(times)
+    if bad.any():
+        row = int(np.argwhere(bad)[0][0])  # (plans,) or (plans, sims): plan first
+        msg = (
+            f"non-finite race time for plan {plans.strategy(row).label} "
+            f"({int(bad.sum())} values): the race model has a NaN or infinite parameter"
+        )
+        raise SimulationError(msg)
+
+
+def simulate(race: RaceModel, plans: StrategySet, draws: RaceDraws) -> FloatArray:
+    """Race time of every plan in every simulated race: shape (n_plans, n_sims).
+
+    Raises SimulationError if the plans' compounds don't match the model or
+    any race time comes out non-finite.
+    """
+    _check_plans(race, plans)
     lap, n_laps = race.lap, race.n_laps
     idx = draws.draw_idx
     laps = np.arange(1, n_laps + 1, dtype=np.float64)
@@ -169,6 +193,7 @@ def simulate(race: RaceModel, plans: StrategySet, draws: RaceDraws) -> FloatArra
     pit = (cost * has_stop[None, :, :]).sum(axis=2)
 
     total: FloatArray = (base_total[:, None] + tyre + pit).T
+    _check_finite(total, plans)
     return total
 
 
@@ -214,6 +239,7 @@ def expected_times(race: RaceModel, plans: StrategySet) -> FloatArray:
     `simulate` when the parameter draws are all the mean, noise and Safety
     Cars are off and every stop costs its expectation (tested).
     """
+    _check_plans(race, plans)
     mean = race.lap.mean()
     laps = np.arange(1, race.n_laps + 1, dtype=np.float64)
     car = float((mean.base[0] + mean.gamma[0] * laps).sum())
@@ -224,4 +250,5 @@ def expected_times(race: RaceModel, plans: StrategySet) -> FloatArray:
     used = seq >= 0
     cost = np.where(used, table[np.where(used, seq, 0), first, lengths], 0.0).sum(axis=1)
     out: FloatArray = car + cost + plans.n_stops * race.pit.expected_green_s
+    _check_finite(out, plans)
     return out

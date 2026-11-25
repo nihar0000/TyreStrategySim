@@ -25,10 +25,11 @@ def _ascii(text: str) -> str:
 def clock(seconds: float) -> str:
     """5381.27 -> '1:29:41.3'."""
     if not math.isfinite(seconds):
-        return "-"
-    hours, rest = divmod(seconds, 3600.0)
-    minutes, secs = divmod(rest, 60.0)
-    return f"{int(hours)}:{int(minutes):02d}:{secs:04.1f}"
+        return "NaN"
+    tenths = round(seconds * 10)  # round first, so 59.97 s becomes 1:00.0, never 0:59.100
+    hours, rest = divmod(tenths, 36_000)
+    minutes, rest = divmod(rest, 600)
+    return f"{hours}:{minutes:02d}:{rest // 10:02d}.{rest % 10}"
 
 
 def _pct(x: float | None) -> str:

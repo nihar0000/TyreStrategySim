@@ -53,7 +53,8 @@ from tyresim.data.schemas import DRY_COMPOUNDS
 if TYPE_CHECKING:
     from tyresim.config import Settings
 
-RACE_FACTS_VERSION = "race-facts-1"
+# race-facts-2: the baseline uses confirmed stops only (Baseline.confirmed_only).
+RACE_FACTS_VERSION = "race-facts-2"
 
 
 class RaceFactsError(ValueError):
@@ -113,7 +114,10 @@ class Baseline:
     compounds: tuple[str, ...]
     pit_laps: tuple[int, ...]
     n_drivers: int  # finishers who ran this compound sequence
-    n_finishers: int  # finishers with an all-dry strategy (the denominator)
+    n_finishers: int  # finishers with an all-dry, two-compound plan (the denominator)
+    # True: only finishers whose every stop an out-lap marker confirmed were
+    # used. False: no such finisher, so every finisher was used (laps may be off).
+    confirmed_only: bool = True
 
 
 @dataclass(frozen=True)
@@ -298,14 +302,19 @@ def _round_half_up(x: float) -> int:
 
 
 def baseline_strategy(strategies: tuple[RealStrategy, ...]) -> Baseline | None:
-    """The compound sequence most finishers ran, with each stop's median lap.
+    """The most common compound sequence among finishers, with each stop's median lap.
 
     Only finishers with an all-dry plan that obeys the two-compound rule
     count: a retirement's plan was cut short, so it isn't what the team
-    meant to do. Ties go to the plan with fewer stops, then alphabetical
-    order, so the choice never depends on dict ordering.
+    meant to do. Of those, only drivers whose every stop an out-lap marker
+    confirmed are used when there are any, so a stint table that is laps
+    off (2025 Miami) can't move the baseline's pit laps. Ties go to the plan
+    with fewer stops, then alphabetical order, so the choice never depends
+    on dict ordering.
     """
-    candidates = [s for s in strategies if s.finisher and s.all_dry and len(set(s.compounds)) >= 2]
+    legal = [s for s in strategies if s.finisher and s.all_dry and len(set(s.compounds)) >= 2]
+    confirmed = [s for s in legal if len(s.confirmed) == len(s.pit_laps) and all(s.confirmed)]
+    candidates = confirmed or legal
     if not candidates:
         return None
     counts = Counter(tuple(str(c) for c in s.compounds) for s in candidates)
@@ -317,7 +326,7 @@ def baseline_strategy(strategies: tuple[RealStrategy, ...]) -> Baseline | None:
         lap = _round_half_up(float(np.median(col)))
         # Rounded medians of different stops can't coincide or cross.
         pit_laps.append(max(lap, pit_laps[-1] + 1) if pit_laps else lap)
-    return Baseline(best, tuple(pit_laps), len(runs), len(candidates))
+    return Baseline(best, tuple(pit_laps), len(runs), len(candidates), bool(confirmed))
 
 
 def stint_caps(

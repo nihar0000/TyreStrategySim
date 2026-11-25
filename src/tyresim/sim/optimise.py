@@ -71,11 +71,14 @@ class PlanStats:
     p_beats_baseline: float | None
     mean_no_sc: float
     mean_forced_sc: float
-    rank_no_sc: int = 0
-    rank_forced_sc: int = 0
-    gap_p10: float = 0.0  # P10 of (this plan - the best plan), same simulated races
-    gap_p90: float = 0.0
-    p_beats_best: float = 0.0  # share of races where this plan beats the best plan
+    gap_p10: float  # P10 of (this plan - the best plan), same simulated races
+    gap_p90: float
+    p_beats_best: float  # share of races where this plan beats the best plan
+    # Rank among the table's rows with Safety Cars off / one forced; None for
+    # a plan that isn't a table row (the baseline, when it isn't the best of
+    # its compound sequence).
+    rank_no_sc: int | None = None
+    rank_forced_sc: int | None = None
 
 
 @dataclass(frozen=True)
@@ -100,6 +103,8 @@ class OptimiseResult:
     baseline: PlanStats | None
     baseline_note: str
     windows: tuple[PitWindow, ...]
+    # The search settings that produced it (with CLI overrides applied)
+    search: Mapping[str, Any] = field(default_factory=dict)
     context: Mapping[str, Any] = field(default_factory=dict)  # model inputs and provenance
 
     def windows_for(self, family: str) -> tuple[PitWindow, ...]:
@@ -139,6 +144,7 @@ class OptimiseResult:
             "n_sims": self.n_sims,
             "n_candidates": self.n_candidates,
             "n_simulated": self.n_simulated,
+            "search": dict(self.search),
             "ranking": [plan(r) for r in self.rows],
             "baseline": None if self.baseline is None else plan(self.baseline),
             "baseline_note": self.baseline_note,
@@ -252,6 +258,11 @@ def optimise(
     worst = np.where(t >= p90[:, None], t, np.nan)
     cvar = np.nanmean(worst, axis=1)
     beats = (t < t[base_idx][None, :]).mean(axis=1) if base_idx is not None else None
+    # The best screened plan by mean; every plan's paired gap is measured
+    # against it, race by race (same draws): the uncertainty that matters
+    # for the choice, without the Safety Car swing every plan shares.
+    best_i = min(range(len(chosen)), key=lambda i: (mean[i], candidates[i].label))
+    gaps = t - t[best_i][None, :]
 
     stats = [
         PlanStats(
@@ -266,6 +277,9 @@ def optimise(
             p_beats_baseline=None if beats is None else float(beats[i]),
             mean_no_sc=float(totals["off"][i].mean()),
             mean_forced_sc=float(totals["forced"][i].mean()),
+            gap_p10=float(np.quantile(gaps[i], 0.1)),
+            gap_p90=float(np.quantile(gaps[i], 0.9)),
+            p_beats_best=float((gaps[i] < 0).mean()),
         )
         for i in range(len(candidates))
     ]
@@ -275,23 +289,13 @@ def optimise(
     for s in screened:
         if s.strategy.family not in best or s.mean < best[s.strategy.family].mean:
             best[s.strategy.family] = s
-    rows = sorted(best.values(), key=lambda s: (s.mean, s.strategy.label))
+    rows = sorted(best.values(), key=lambda s: (s.mean, s.strategy.label))[:table_rows]
     no_sc = _ranks(np.array([s.mean_no_sc for s in rows]))
     forced = _ranks(np.array([s.mean_forced_sc for s in rows]))
-    # Paired gap to the best plan, race by race (same draws): the uncertainty
-    # that matters for the choice, without the Safety Car swing every plan shares.
-    top = t[candidates.index(rows[0].strategy)]
     rows = [
-        replace(
-            s,
-            rank_no_sc=int(a),
-            rank_forced_sc=int(b),
-            gap_p10=float(np.quantile(t[candidates.index(s.strategy)] - top, 0.1)),
-            gap_p90=float(np.quantile(t[candidates.index(s.strategy)] - top, 0.9)),
-            p_beats_best=float((t[candidates.index(s.strategy)] < top).mean()),
-        )
+        replace(s, rank_no_sc=int(a), rank_forced_sc=int(b))
         for s, a, b in zip(rows, no_sc, forced, strict=True)
-    ][:table_rows]
+    ]
 
     id_of = {s.strategy.family: int(family[chosen[k]]) for k, s in enumerate(screened)}
     fam_of = {s.strategy.family: id_of[s.strategy.family] for s in rows}
@@ -301,7 +305,10 @@ def optimise(
         for name, f in fam_of.items()
         for stop, first, last in raw[f]
     )
-    baseline = stats[base_idx] if base_idx is not None else None
+    baseline = None
+    if base_idx is not None:
+        same = [r for r in rows if r.strategy == candidates[base_idx]]
+        baseline = same[0] if same else stats[base_idx]
     note = race.baseline_note
     if race.baseline is not None:
         problems = race.baseline.problems(race.n_laps, min_stint, race.caps)
@@ -320,6 +327,14 @@ def optimise(
         baseline=baseline,
         baseline_note=note,
         windows=windows,
+        search={
+            "max_stops": max_stops,
+            "min_stint_laps": min_stint,
+            "n_top_strategies": n_top,
+            "per_family": per_family,
+            "window_tolerance_s": window_tolerance_s,
+            "table_rows": table_rows,
+        },
         context=dict(context or {}),
     )
 

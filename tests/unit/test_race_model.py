@@ -262,7 +262,11 @@ def _save_race(art: Path, round_num: int, name: str, *, deg: bool = True, pit: b
         # As fit does: the pit model's data hash names the degradation model it used.
         deg_path = race_artifact_path(art, 2024, round_num)
         linked = (
-            combined_hash("d" * 16, load_meta(deg_path).payload_sha256)
+            combined_hash(
+                "d" * 16,
+                load_meta(deg_path).payload_sha256,
+                load_meta(race_facts_path(art, 2024, round_num)).payload_sha256,
+            )
             if deg_path.exists()
             else "x" * 16
         )
