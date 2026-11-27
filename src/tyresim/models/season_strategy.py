@@ -24,10 +24,14 @@ import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+import pandera.errors
+import pyarrow as pa
+
 from tyresim.data.circuits import load_venues
 from tyresim.data.clean import neutralisations
 from tyresim.data.ingest import IngestError, Manifest
 from tyresim.data.io import clean_laps_path, clean_season_dir, raw_table_path, read_parquet
+from tyresim.data.schemas import validate_raw
 from tyresim.features.race_facts import (
     RACE_FACTS_VERSION,
     RaceFacts,
@@ -163,6 +167,25 @@ def fit_race_facts(
         clean = read_parquet(clean_laps_path(cfg.data_dir, season, round_num))
         race_name = str(clean["race_name"].iloc[0])
         venue = venues.for_race(season, round_num, race_name)
+        results_path = raw_table_path(cfg.data_dir, season, round_num, "results")
+        try:
+            results = (
+                validate_raw("results", read_parquet(results_path))
+                if results_path.exists()
+                else None
+            )
+        except (pandera.errors.SchemaErrors, OSError, ValueError, pa.ArrowException) as exc:
+            # Results are optional, but a broken file fails this round, never the run.
+            cases = len(exc.failure_cases) if isinstance(exc, pandera.errors.SchemaErrors) else 0
+            reason = (
+                f"results.parquet unreadable or invalid ({type(exc).__name__}, {cases} cases); "
+                "re-run `tyresim ingest --results-only`"
+            )
+            result.facts_failed[round_num] = reason
+            log.error("race_facts_failed", season=season, round=round_num, reason=reason)
+            continue
+        if results is None:
+            log.warning("results_missing", season=season, round=round_num)
         try:
             facts = build_race_facts(
                 clean,
@@ -170,6 +193,7 @@ def fit_race_facts(
                 read_parquet(raw_table_path(cfg.data_dir, season, round_num, "race_control")),
                 venue=venue,
                 cfg=cfg,
+                results=results,
             )
         except RaceFactsError as exc:
             result.facts_failed[round_num] = str(exc)

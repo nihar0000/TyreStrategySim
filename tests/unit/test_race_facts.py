@@ -19,12 +19,14 @@ from tyresim.features.race_facts import (
     ScEvent,
     baseline_strategy,
     build_race_facts,
+    classified_positions,
     exposure_laps,
     neutral_lap_ratios,
     real_strategies,
     sc_events,
     stint_caps,
     tyre_stops,
+    with_positions,
 )
 
 LOG = structlog.get_logger("test")
@@ -309,8 +311,9 @@ class TestBuild:
     def saudi(self) -> object:
         data = RoundData.load(FIXTURE_DIR, 2024, 2)
         clean, _ = apply_cleaning_rules(data, Settings(), LOG)
+        results = pd.read_parquet(FIXTURE_DIR / "raw" / "2024" / "r02" / "results.parquet")
         return build_race_facts(
-            clean, data.stints, data.race_control, venue="jeddah", cfg=Settings()
+            clean, data.stints, data.race_control, venue="jeddah", cfg=Settings(), results=results
         )
 
     def test_saudi_2024(self, saudi: object) -> None:
@@ -328,6 +331,15 @@ class TestBuild:
         assert f.stint_cap("INTER") is None
         assert len(f.sc_lap_ratios) > 0 and min(f.sc_lap_ratios) > 1.0
         assert f.notes == ()
+        assert f.has_results
+
+    def test_saudi_2024_top_ten(self, saudi: object) -> None:
+        f = saudi
+        top = f.top_finishers(10)
+        assert [s.position for s in top] == list(range(1, 11))
+        # Real result: Verstappen (car 1) won the 2024 Saudi Arabian GP.
+        assert top[0].driver_number == 1
+        assert all(s.finisher for s in top)
 
     def test_missing_venue_is_noted(self) -> None:
         data = RoundData.load(FIXTURE_DIR, 2024, 1)
@@ -338,9 +350,48 @@ class TestBuild:
         assert facts.sc_events == ()
         assert facts.exposure_laps == facts.n_laps - 1
 
+    def test_missing_results_are_noted_not_invented(self) -> None:
+        data = RoundData.load(FIXTURE_DIR, 2024, 1)
+        clean, _ = apply_cleaning_rules(data, Settings(), LOG)
+        facts = build_race_facts(
+            clean, data.stints, data.race_control, venue="sakhir", cfg=Settings()
+        )
+        assert not facts.has_results
+        assert any(n.startswith("no_results") for n in facts.notes)
+        assert all(s.position is None for s in facts.strategies)
+        assert facts.top_finishers(10) == ()
+
     def test_empty_laps_rejected(self) -> None:
         data = RoundData.load(FIXTURE_DIR, 2024, 1)
         with pytest.raises(RaceFactsError):
             build_race_facts(
                 data.laps.iloc[0:0], data.stints, data.race_control, venue=None, cfg=Settings()
             )
+
+
+def _results(rows: list[tuple[int, int, str]]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=["driver_number", "position", "position_text"])
+
+
+class TestPositions:
+    def test_only_classified_cars_get_a_position(self) -> None:
+        res = _results([(1, 1, "1"), (2, 2, "2"), (3, 19, "R"), (4, 20, "D")])
+        assert classified_positions(res) == {1: 1, 2: 2}
+
+    def test_positions_join_on_car_number(self) -> None:
+        strategies = (_strategy(44, ("M", "H"), (20,)), _strategy(1, ("M", "H"), (22,)))
+        out, notes = with_positions(strategies, _results([(1, 1, "1"), (44, 2, "2")]))
+        assert {s.driver_number: s.position for s in out} == {44: 2, 1: 1}
+        assert notes == []
+
+    def test_retired_car_keeps_no_position(self) -> None:
+        strategies = (_strategy(3, ("M", "H"), (20,), finisher=False),)
+        out, notes = with_positions(strategies, _results([(3, 18, "R")]))
+        assert out[0].position is None
+        assert notes == []
+
+    def test_car_missing_from_results_is_noted(self) -> None:
+        strategies = (_strategy(1, ("M", "H"), (20,)), _strategy(99, ("M", "H"), (20,)))
+        out, notes = with_positions(strategies, _results([(1, 1, "1")]))
+        assert out[1].position is None
+        assert notes == ["results_missing_cars: [99] have no official result"]

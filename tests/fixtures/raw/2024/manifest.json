@@ -61,6 +61,11 @@
       "rows": 71
     },
     {
+      "path": "r01/results.parquet",
+      "sha256": "d72dd69160f1361335a6421a1fb74913b11b1fc61a6b4146c59eac78a6046b31",
+      "rows": 20
+    },
+    {
       "path": "r01/stints.parquet",
       "sha256": "83e23b91bf9d4131771ed1ce4831f6672000bfbd04ff49731886267112c3fc87",
       "rows": 63
@@ -89,6 +94,11 @@
       "path": "r02/race_control.parquet",
       "sha256": "4ea86bf1a1cda6e921eb68e62c5e5bc3ae4827afed640abd3813e28d41bbfde1",
       "rows": 68
+    },
+    {
+      "path": "r02/results.parquet",
+      "sha256": "955e9ba4d7ba963c12a5701236e6558ff50d22a0b82f3e92d1baae190319cd3d",
+      "rows": 20
     },
     {
       "path": "r02/stints.parquet",
@@ -121,6 +131,11 @@
       "rows": 111
     },
     {
+      "path": "r21/results.parquet",
+      "sha256": "506393c000fb184b3d7ad9e3b055427a163cf3bfe25a36a8f25adf5f943a5c63",
+      "rows": 20
+    },
+    {
       "path": "r21/stints.parquet",
       "sha256": "bba3e3e0a75d42ae0482f3518872e8e7dfd0e699558ed63ea91513fb62829c9a",
       "rows": 54
@@ -131,5 +146,5 @@
       "rows": 201
     }
   ],
-  "content_hash": "7fe6fbd30cb49e4d"
+  "content_hash": "a546a753908cdce8"
 }

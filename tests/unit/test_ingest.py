@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 import pandas as pd
+import pandera.errors
 import pytest
 import requests
 import structlog
@@ -22,14 +23,18 @@ from tyresim.data.ingest import (
     ScheduleEntry,
     UnknownRoundError,
     build_laps_df,
+    build_results_df,
     build_stints_df,
     build_weather_df,
+    check_results_cover_laps,
+    fetch_results,
+    ingest_results,
     ingest_season,
     match_session,
     normalise_compound,
 )
 from tyresim.data.io import manifest_path, raw_table_path
-from tyresim.data.schemas import RAW_TABLES
+from tyresim.data.schemas import RAW_TABLES, validate_raw
 
 LOG = structlog.get_logger("test")
 
@@ -408,11 +413,25 @@ def openf1_records(n_laps: int = 6) -> dict[str, list[dict[str, Any]]]:
 
 
 class FakeJolpica:
-    def __init__(self, schedule: list[ScheduleEntry]) -> None:
+    """Schedule, plus results per round (a round without results raises, as
+    Jolpica does before it publishes them)."""
+
+    def __init__(
+        self,
+        schedule: list[ScheduleEntry],
+        results: dict[int, list[dict[str, Any]]] | None = None,
+    ) -> None:
         self.schedule = schedule
+        self.results = results or {}
 
     def get_schedule(self, season: int) -> list[ScheduleEntry]:
         return self.schedule
+
+    def get_results(self, season: int, round_num: int) -> list[dict[str, Any]]:
+        if round_num not in self.results:
+            msg = f"Jolpica has no results for {season} round {round_num} yet"
+            raise IngestError(msg)
+        return self.results[round_num]
 
 
 class FakeOpenF1:
@@ -732,3 +751,355 @@ class TestIngestSeason:
         loaded = Manifest.load(settings.data_dir, 2024)
         assert loaded == result.manifest
         assert manifest_path(settings.data_dir, 2024).read_text("utf-8").endswith("\n")
+
+
+# ---------------------------------------------------------------------------
+# Results (Jolpica classification)
+# ---------------------------------------------------------------------------
+
+
+def result_row(number: int, position: int, text: str | None = None, **extra: Any) -> dict[str, Any]:
+    """One Jolpica result row as the API returns it (all values strings)."""
+    return {
+        "number": str(number),
+        "position": str(position),
+        "positionText": text or str(position),
+        "status": extra.get("status", "Finished"),
+        "laps": str(extra.get("laps", 6)),
+        "grid": str(extra.get("grid", position)),
+        "Driver": {"permanentNumber": str(extra.get("permanent", number))},
+    }
+
+
+def results_body(rows: list[dict[str, Any]], total: int | None = None) -> dict[str, Any]:
+    races = [{"round": "1", "Results": rows}] if rows else []
+    return {
+        "MRData": {
+            "total": str(len(rows) if total is None else total),
+            "RaceTable": {"Races": races},
+        }
+    }
+
+
+class TestResults:
+    def test_get_results_returns_rows(self) -> None:
+        http, _ = make_http(FakeResponse(200, results_body([result_row(1, 1), result_row(2, 2)])))
+        assert len(JolpicaClient(http, page_size=100).get_results(2024, 1)) == 2
+
+    @pytest.mark.parametrize("body", [results_body([]), {"MRData": {}}, [1, 2]])
+    def test_no_results_raise(self, body: object) -> None:
+        http, _ = make_http(FakeResponse(200, body))
+        with pytest.raises(IngestError, match="no results"):
+            JolpicaClient(http, page_size=100).get_results(2024, 1)
+
+    def test_incomplete_results_raise(self) -> None:
+        http, _ = make_http(FakeResponse(200, results_body([result_row(1, 1)], total=20)))
+        with pytest.raises(IngestError, match="incomplete"):
+            JolpicaClient(http, page_size=100).get_results(2024, 1)
+
+    def test_uses_raced_number_not_permanent_number(self) -> None:
+        # 2024: Verstappen raced #1, permanent number 3 (real data).
+        df = build_results_df([result_row(1, 1, permanent=3)], 2024, 1)
+        assert df["driver_number"].tolist() == [1]
+
+    def test_builds_a_valid_table_sorted_by_position(self) -> None:
+        rows = [result_row(2, 2), result_row(1, 1), result_row(3, 3, "R", status="Retired")]
+        df = validate_raw("results", build_results_df(rows, 2024, 1))
+        assert df["driver_number"].tolist() == [1, 2, 3]
+        assert df["position_text"].tolist() == ["1", "2", "R"]
+
+    def test_bad_position_text_fails_the_schema(self) -> None:
+        df = build_results_df([result_row(1, 1, "retired")], 2024, 1)
+        with pytest.raises(pandera.errors.SchemaErrors):
+            validate_raw("results", df)
+
+    def test_car_with_laps_but_no_result_raises(self) -> None:
+        results = build_results_df([result_row(1, 1)], 2024, 1)
+        laps = pd.DataFrame({"driver_number": [1, 2], "lap_number": [6, 6]})
+        with pytest.raises(IngestError, match=r"cars \[2\]"):
+            check_results_cover_laps(results, laps)
+
+    def test_car_that_did_not_start_is_fine(self) -> None:
+        results = build_results_df([result_row(1, 1), result_row(9, 20, "W")], 2024, 1)
+        check_results_cover_laps(results, pd.DataFrame({"driver_number": [1], "lap_number": [6]}))
+
+    def test_ingest_writes_results_when_published(self, settings: Settings) -> None:
+        jolpica = FakeJolpica([entry(1), entry(2)], {1: [result_row(1, 1), result_row(2, 2)]})
+        ingest_season(
+            2024,
+            None,
+            settings,
+            LOG,
+            jolpica=jolpica,  # type: ignore[arg-type]
+            openf1=FakeOpenF1({1: openf1_records(), 2: openf1_records()}),  # type: ignore[arg-type]
+            today=date(2024, 12, 31),
+        )
+        assert raw_table_path(settings.data_dir, 2024, 1, "results").exists()
+        # Round 2's results aren't published: the round is still written.
+        assert not raw_table_path(settings.data_dir, 2024, 2, "results").exists()
+        manifest = Manifest.load(settings.data_dir, 2024)
+        assert manifest.ok_rounds() == [1, 2]
+        assert {f.path: f.rows for f in manifest.files}["r01/results.parquet"] == 2
+
+    def test_reingest_keeps_results(self, settings: Settings) -> None:
+        jolpica = FakeJolpica([entry(1)], {1: [result_row(1, 1), result_row(2, 2)]})
+        for _ in range(2):
+            ingest_season(
+                2024,
+                None,
+                settings,
+                LOG,
+                jolpica=jolpica,  # type: ignore[arg-type]
+                openf1=FakeOpenF1({1: openf1_records()}),  # type: ignore[arg-type]
+                today=date(2024, 12, 31),
+            )
+        assert raw_table_path(settings.data_dir, 2024, 1, "results").exists()
+
+    def test_backfill_adds_results_without_touching_tables(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records(), 2: openf1_records()})
+        laps_path = raw_table_path(settings.data_dir, 2024, 1, "laps")
+        before = laps_path.read_bytes()
+        jolpica = FakeJolpica([], {1: [result_row(1, 1), result_row(2, 2)]})
+        out = ingest_results(2024, None, settings, LOG, jolpica=jolpica)  # type: ignore[arg-type]
+        assert out.written == (1,)
+        assert [r for r, _ in out.failed] == [2]
+        assert laps_path.read_bytes() == before
+        paths = {f.path for f in Manifest.load(settings.data_dir, 2024).files}
+        assert "r01/results.parquet" in paths
+        assert "r02/results.parquet" not in paths
+
+    def test_backfill_refuses_rounds_not_ingested(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records()})
+        with pytest.raises(UnknownRoundError):
+            ingest_results(2024, [5], settings, LOG, jolpica=FakeJolpica([]))  # type: ignore[arg-type]
+
+    def test_backfill_needs_a_manifest(self, settings: Settings) -> None:
+        with pytest.raises(IngestError):
+            ingest_results(2024, None, settings, LOG, jolpica=FakeJolpica([]))  # type: ignore[arg-type]
+
+
+class _OneRace:
+    """A Jolpica stand-in that returns fixed result rows for any round."""
+
+    def __init__(self, rows: list[Any]) -> None:
+        self.rows = rows
+
+    def get_results(self, season: int, round_num: int) -> list[Any]:
+        return self.rows
+
+
+class TestResultsEdgeCases:
+    """QA edge cases for the results table and the `--results-only` backfill."""
+
+    @staticmethod
+    def two_cars() -> list[dict[str, Any]]:
+        return [result_row(1, 1), result_row(2, 2)]
+
+    @pytest.mark.parametrize(
+        "row",
+        [
+            {k: v for k, v in result_row(1, 1).items() if k != "grid"},  # missing key
+            result_row(1, 1) | {"number": "x"},  # non-numeric car number
+            result_row(1, 1) | {"position": None},
+            result_row(1, 1) | {"laps": "6.0"},
+            "not a dict",
+        ],
+    )
+    def test_malformed_result_row_is_an_ingest_error(self, row: Any) -> None:
+        jolpica = _OneRace([row, result_row(2, 2)])
+        laps = pd.DataFrame({"driver_number": [1, 2], "lap_number": [6, 6]})
+        with pytest.raises(IngestError, match="malformed Jolpica result"):
+            fetch_results(2024, 1, jolpica, laps)  # type: ignore[arg-type]
+
+    @pytest.mark.parametrize(
+        "rows",
+        [
+            [result_row(1, 1, laps=-1), result_row(2, 2)],  # negative laps
+            [result_row(1, 1), result_row(1, 2)],  # duplicate car number
+        ],
+    )
+    def test_invalid_rows_fail_the_schema_as_ingest_error(self, rows: list[Any]) -> None:
+        laps = pd.DataFrame({"driver_number": [1], "lap_number": [6]})
+        with pytest.raises(IngestError, match="schema validation"):
+            fetch_results(2024, 1, _OneRace(rows), laps)  # type: ignore[arg-type]
+
+    def test_backfill_keeps_rounds_and_saves_a_loadable_manifest(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records(), 2: openf1_records()})
+        before = Manifest.load(settings.data_dir, 2024)
+        jolpica = FakeJolpica([], {1: self.two_cars(), 2: self.two_cars()})
+        out = ingest_results(2024, None, settings, LOG, jolpica=jolpica)  # type: ignore[arg-type]
+        after = Manifest.load(settings.data_dir, 2024)
+        assert out.written == (1, 2)
+        assert out.failed == ()
+        assert after == out.manifest
+        assert after.rounds == before.rounds  # statuses untouched
+        assert after.content_hash != before.content_hash  # the new files count
+        rows = {f.path: f.rows for f in after.files}
+        assert rows["r01/results.parquet"] == rows["r02/results.parquet"] == 2
+
+    def test_backfill_only_touches_requested_rounds(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records(), 2: openf1_records()})
+        jolpica = FakeJolpica([], {1: self.two_cars(), 2: self.two_cars()})
+        out = ingest_results(2024, [2], settings, LOG, jolpica=jolpica)  # type: ignore[arg-type]
+        assert out.written == (2,)
+        assert not raw_table_path(settings.data_dir, 2024, 1, "results").exists()
+
+    def test_backfill_refuses_results_that_miss_a_car(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records()})
+        jolpica = FakeJolpica([], {1: [result_row(1, 1)]})  # car 2 has laps
+        out = ingest_results(2024, None, settings, LOG, jolpica=jolpica)  # type: ignore[arg-type]
+        assert out.written == ()
+        assert [r for r, _ in out.failed] == [1]
+        assert "cars [2]" in out.failed[0][1]
+        assert not raw_table_path(settings.data_dir, 2024, 1, "results").exists()
+
+    def test_failed_backfill_refresh_keeps_previous_results(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records()})
+        good = FakeJolpica([], {1: self.two_cars()})
+        ingest_results(2024, None, settings, LOG, jolpica=good)  # type: ignore[arg-type]
+        path = raw_table_path(settings.data_dir, 2024, 1, "results")
+        before = path.read_bytes()
+        out = ingest_results(2024, None, settings, LOG, jolpica=FakeJolpica([]))  # type: ignore[arg-type]
+        assert [r for r, _ in out.failed] == [1]
+        assert path.read_bytes() == before
+        files = {f.path for f in Manifest.load(settings.data_dir, 2024).files}
+        assert "r01/results.parquet" in files
+
+    def test_backfill_with_corrupt_manifest_raises_ingest_error(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records()})
+        manifest_path(settings.data_dir, 2024).write_text("{not json", "utf-8")
+        jolpica = FakeJolpica([], {1: self.two_cars()})
+        with pytest.raises(IngestError, match="cannot read"):
+            ingest_results(2024, None, settings, LOG, jolpica=jolpica)  # type: ignore[arg-type]
+        assert not raw_table_path(settings.data_dir, 2024, 1, "results").exists()
+
+    def test_reingest_with_jolpica_down_keeps_previous_results(self, settings: Settings) -> None:
+        jolpica = FakeJolpica([entry(1)], {1: self.two_cars()})
+        for results in ({1: self.two_cars()}, {}):  # second run: transient Jolpica outage
+            jolpica.results = results
+            ingest_season(
+                2024,
+                None,
+                settings,
+                LOG,
+                jolpica=jolpica,  # type: ignore[arg-type]
+                openf1=FakeOpenF1({1: openf1_records()}),  # type: ignore[arg-type]
+                today=date(2024, 12, 31),
+            )
+        assert raw_table_path(settings.data_dir, 2024, 1, "results").exists()
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"MRData": {"total": "abc", "RaceTable": {"Races": [{"Results": [{"x": 1}]}]}}},
+            {"MRData": {"total": "1", "RaceTable": []}},
+            {"MRData": {"total": "1", "RaceTable": {"Races": ["not a race"]}}},
+        ],
+    )
+    def test_malformed_results_body_raises_ingest_error(self, body: object) -> None:
+        http, _ = make_http(FakeResponse(200, body))
+        with pytest.raises(IngestError):
+            JolpicaClient(http, page_size=100).get_results(2024, 1)
+
+    def test_malformed_results_body_does_not_abort_the_round(self, settings: Settings) -> None:
+        body = {"MRData": {"total": "abc", "RaceTable": {"Races": [{"Results": [{"x": 1}]}]}}}
+        http, _ = make_http(FakeResponse(200, body))
+        real = JolpicaClient(http, page_size=100)
+
+        class Jolpica(FakeJolpica):
+            def get_results(self, season: int, round_num: int) -> list[dict[str, Any]]:
+                return real.get_results(season, round_num)
+
+        ingest_season(
+            2024,
+            None,
+            settings,
+            LOG,
+            jolpica=Jolpica([entry(1)]),  # type: ignore[arg-type]
+            openf1=FakeOpenF1({1: openf1_records()}),  # type: ignore[arg-type]
+            today=date(2024, 12, 31),
+        )
+        assert raw_table_path(settings.data_dir, 2024, 1, "laps").exists()
+
+
+class TestResultsLapGuard:
+    def test_classified_lap_counts_must_agree(self) -> None:
+        # Cars 1 and 2 swapped between sources: car 1 has 6 OpenF1 laps but
+        # Jolpica says its 3 laps; car 2 the other way round.
+        results = build_results_df([result_row(1, 1, laps=3), result_row(2, 2, laps=6)], 2024, 1)
+        laps = pd.DataFrame(
+            {"driver_number": [1] * 6 + [2] * 3, "lap_number": [*range(1, 7), 1, 2, 3]}
+        )
+        with pytest.raises(IngestError, match="lap counts disagree"):
+            check_results_cover_laps(results, laps)
+
+    def test_one_lap_difference_and_unclassified_cars_are_fine(self) -> None:
+        # Real cases: a retirement is one lap lower in Jolpica; a disqualified
+        # car can show 0 Jolpica laps (2024 Sao Paulo car 27).
+        results = build_results_df(
+            [result_row(1, 1, laps=6), result_row(2, 2, laps=5), result_row(27, 3, "D", laps=0)],
+            2024,
+            1,
+        )
+        laps = pd.DataFrame(
+            {
+                "driver_number": [1] * 6 + [2] * 6 + [27] * 4,
+                "lap_number": [*range(1, 7)] * 2 + [1, 2, 3, 4],
+            }
+        )
+        check_results_cover_laps(results, laps)
+
+    def test_previous_results_dropped_when_new_laps_disagree(self, settings: Settings) -> None:
+        jolpica = FakeJolpica([entry(1)], {1: [result_row(1, 1), result_row(2, 2)]})
+        run = dict(jolpica=jolpica, today=date(2024, 12, 31))
+        ingest_season(2024, None, settings, LOG, openf1=FakeOpenF1({1: openf1_records()}), **run)  # type: ignore[arg-type]
+        # Refresh with longer laps while Jolpica is down: the old results no
+        # longer match (6 laps vs 9), so they are not carried over.
+        jolpica.results = {}
+        ingest_season(
+            2024, None, settings, LOG, openf1=FakeOpenF1({1: openf1_records(n_laps=9)}), **run
+        )  # type: ignore[arg-type]
+        assert not raw_table_path(settings.data_dir, 2024, 1, "results").exists()
+
+    def test_classified_car_without_openf1_laps_is_refused(self) -> None:
+        # The reverse mismatch: Jolpica classifies a car OpenF1 never saw.
+        results = build_results_df([result_row(1, 1), result_row(7, 2)], 2024, 1)
+        laps = pd.DataFrame({"driver_number": [1] * 6, "lap_number": range(1, 7)})
+        with pytest.raises(IngestError, match=r"\(7, 6, 0\)"):
+            check_results_cover_laps(results, laps)
+
+    def test_corrupt_previous_results_are_dropped_not_fatal(self, settings: Settings) -> None:
+        jolpica = FakeJolpica([entry(1)], {1: [result_row(1, 1), result_row(2, 2)]})
+        kwargs: dict[str, Any] = {"jolpica": jolpica, "today": date(2024, 12, 31)}
+        ingest_season(2024, None, settings, LOG, openf1=FakeOpenF1({1: openf1_records()}), **kwargs)
+        path = raw_table_path(settings.data_dir, 2024, 1, "results")
+        path.write_bytes(b"not a parquet file")
+        jolpica.results = {}  # Jolpica down on the refresh
+        out = ingest_season(
+            2024, None, settings, LOG, openf1=FakeOpenF1({1: openf1_records()}), **kwargs
+        )
+        assert out.n_ok == 1
+        assert not path.exists()
+        assert raw_table_path(settings.data_dir, 2024, 1, "laps").exists()
+        files = {f.path for f in Manifest.load(settings.data_dir, 2024).files}
+        assert "r01/results.parquet" not in files
+
+    def test_results_list_that_is_not_a_list_means_no_results(self) -> None:
+        body = {"MRData": {"total": "1", "RaceTable": {"Races": [{"Results": {"a": 1}}]}}}
+        http, _ = make_http(FakeResponse(200, body))
+        with pytest.raises(IngestError, match="no results"):
+            JolpicaClient(http, page_size=100).get_results(2024, 1)
+
+    def test_backfill_continues_past_a_round_with_bad_laps(self, settings: Settings) -> None:
+        run_ingest(settings, {1: openf1_records(), 2: openf1_records()})
+        # A readable parquet that lacks the laps columns (KeyError in the guard).
+        pd.DataFrame({"x": [1]}).to_parquet(raw_table_path(settings.data_dir, 2024, 1, "laps"))
+        two = [result_row(1, 1), result_row(2, 2)]
+        jolpica = FakeJolpica([], {1: two, 2: two})
+        out = ingest_results(2024, None, settings, LOG, jolpica=jolpica)  # type: ignore[arg-type]
+        assert out.written == (2,)
+        assert [r for r, _ in out.failed] == [1]
+        assert out.failed[0][1].startswith("KeyError")
+        files = {f.path for f in Manifest.load(settings.data_dir, 2024).files}
+        assert "r02/results.parquet" in files
+        assert "r01/results.parquet" not in files

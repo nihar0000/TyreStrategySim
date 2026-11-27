@@ -115,15 +115,38 @@ def ingest(
         str | None,
         typer.Option("--rounds", help="Comma-separated round numbers (default: all finished)."),
     ] = None,
+    results_only: Annotated[
+        bool,
+        typer.Option(
+            "--results-only",
+            help="Only add the official classification (Jolpica) to rounds already ingested.",
+        ),
+    ] = False,
 ) -> None:
-    """Download raw race data for a season from OpenF1 (schedule from Jolpica).
+    """Download raw race data for a season from OpenF1 (schedule and results from Jolpica).
 
     Needs network access. Run it on your own machine, never in CI.
     """
-    from tyresim.data.ingest import IngestError, UnknownRoundError, ingest_season
+    from tyresim.data.ingest import IngestError, UnknownRoundError, ingest_results, ingest_season
 
     round_list = _parse_rounds(rounds)
     cfg, log = _start("ingest")
+    if results_only:
+        try:
+            backfill = ingest_results(season, round_list, cfg, log)
+        except (IngestError, UnknownRoundError) as exc:
+            _fail(str(exc))
+        for round_num in backfill.written:
+            typer.echo(f"[{season} R{round_num:02d}] RESULTS OK")
+        for round_num, reason in backfill.failed:
+            typer.echo(f"[{season} R{round_num:02d}] RESULTS FAILED  {_ascii(reason)}")
+        typer.echo(
+            f"Results written for {len(backfill.written)} round(s), {len(backfill.failed)} "
+            f"failed. Manifest content_hash={backfill.manifest.content_hash}"
+        )
+        if backfill.failed or not backfill.written:
+            raise typer.Exit(EXIT_FAILURE)
+        return
     try:
         result = ingest_season(season, round_list, cfg, log)
     except (IngestError, UnknownRoundError) as exc:

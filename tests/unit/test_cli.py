@@ -16,6 +16,7 @@ from tyresim.data.ingest import (
     IngestError,
     IngestResult,
     Manifest,
+    ResultsBackfill,
     RoundStatus,
     UnknownRoundError,
 )
@@ -155,6 +156,50 @@ class TestIngest:
         assert result.exit_code == 1
         assert "retries exhausted" in result.output
 
+    def test_results_only_runs_the_backfill(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        seen: dict[str, object] = {}
+
+        def fake(season: int, rounds: list[int] | None, cfg: Settings, log: object) -> object:
+            seen["args"] = (season, rounds)
+            return ResultsBackfill(_result("ok").manifest, (1, 3), ())
+
+        monkeypatch.setattr("tyresim.data.ingest.ingest_results", fake)
+        monkeypatch.setattr("tyresim.data.ingest.ingest_season", _unexpected)
+        result = runner.invoke(
+            app, ["ingest", "--season", "2024", "--rounds", "1,3", "--results-only"]
+        )
+        assert result.exit_code == 0, result.output
+        assert seen["args"] == (2024, [1, 3])
+        assert "[2024 R03] RESULTS OK" in result.output
+        assert "Results written for 2 round(s), 0 failed" in result.output
+
+    @pytest.mark.parametrize(
+        ("written", "failed"), [((1,), ((2, "São Paulo: no results yet"),)), ((), ())]
+    )
+    def test_results_only_failure_exits_1(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        written: tuple[int, ...],
+        failed: tuple[tuple[int, str], ...],
+    ) -> None:
+        monkeypatch.setattr(
+            "tyresim.data.ingest.ingest_results",
+            lambda *a, **k: ResultsBackfill(_result("ok").manifest, written, failed),
+        )
+        result = runner.invoke(app, ["ingest", "--season", "2024", "--results-only"])
+        assert result.exit_code == 1
+        if failed:
+            assert "[2024 R02] RESULTS FAILED  Sao Paulo: no results yet" in result.output
+
+    def test_results_only_error_exits_1(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        def boom(*_a: object, **_k: object) -> None:
+            raise IngestError("cannot read manifest")
+
+        monkeypatch.setattr("tyresim.data.ingest.ingest_results", boom)
+        result = runner.invoke(app, ["ingest", "--season", "2024", "--results-only"])
+        assert result.exit_code == 1
+        assert "cannot read manifest" in result.output
+
     @pytest.mark.parametrize("bad", ["abc", "1,x", "0", ","])
     def test_bad_rounds_is_a_usage_error(self, bad: str) -> None:
         result = runner.invoke(app, ["ingest", "--season", "2024", "--rounds", bad])
@@ -214,3 +259,8 @@ def test_invalid_config_exits_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     result = runner.invoke(app, ["clean", "--season", "2024"])
     assert result.exit_code == 1
     assert "invalid configuration" in result.output
+
+
+def _unexpected(*_a: object, **_k: object) -> None:
+    msg = "ingest_season must not run with --results-only"
+    raise AssertionError(msg)
