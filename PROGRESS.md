@@ -347,5 +347,93 @@ is fixed with a full 2026 degradation refit.
 - Open the Phase 2 PR, then the Phase 3 PR.
 - Plan Phase 4 (backtest, finishing order, soft-bias fix) in plan mode.
 
-## Phases 4–6
+## Phase 4: Backtesting and reports (2026-11-27, branch `feat/phase4-backtest`)
+
+Plan approved 2026-11-27. Owner decisions:
+- soft-bias fix = pool fresh-tyre gaps by C-number pair, plus a physical-order guard, judged by
+  the backtest with the fix on and off;
+- hindsight backtest, clearly labelled (a pre-race forecast is Phase 6);
+- regret scored with modelled **and** replayed real Safety Cars;
+- after QA: don't pool a pair whose season average is itself inverted;
+- after the backtest: the fix is **off by default**.
+
+`feat/phase3-simulator` pushed to origin (PRs to open on GitHub: Phase 2 → main, then Phase 3).
+
+### Done ✅
+- ✅ **Official classification** (`0409f83`):
+  - Jolpica results as an auxiliary raw table; `tyresim ingest --results-only` backfill.
+  - Real-data spike: Jolpica `number` = OpenF1 driver_number, permanentNumber differs.
+  - Cross-check: every car with laps is classified, and classified lap counts match within 1.
+    68/68 races pass.
+  - A failed refresh keeps the old file.
+  - race-facts-3 adds positions and `top_finishers()`.
+- ✅ **Soft-bias fix (ADR 0010)**:
+  - `pool_gaps` (empirical Bayes by C-number pair, sharing `_pool` with slope pooling);
+  - anchored `order_guard` (least squares onto 0 ≥ medium ≥ soft, hardest fixed);
+  - inverted season averages are not pooled (flag `season_gap_inverted`);
+  - season artifact `deg-season-2`; switches `sim_pool_offsets` / `sim_offset_order_guard`
+    (default **off**).
+- ✅ **SC replay mode**: `replay_timeline`, `sc_mode="replay"`, `RaceModel.sc_events`. CRN: only
+  the timeline changes. Also available as `tyresim simulate --sc replay`.
+- ✅ **Backtest** (`eval/backtest.py`, `tyresim backtest`):
+  - top-10 classified plans vs the recommendation, scored on independent draws (no winner's
+    curse);
+  - regret under modelled and replayed SC;
+  - timing against each driver's own sequence window, plus stop and sequence agreement (ties not
+    judged);
+  - bias counts per race (used sets, unconfirmed stops, short of distance, outside the search);
+  - both variants; a race is kept only if both ran.
+- ✅ **Report** (`eval/backtest_report.py`, `tyresim report`): `reports/<season>/index.{md,html}`
+  rendered from JSON only, with caveats first, the default variant as headline, fix on vs off,
+  the per-race table, skipped rounds, the deg model-vs-baselines table, physics flags and Plotly
+  figures.
+- ✅ Docs: ADR 0010 (with result), ADR 0011, methodology §6.1 / §6.2 / §7, data dictionary
+  (results table), CLAUDE.md commands.
+- ✅ Refit 2024–2026 (race payloads byte-identical; new season artifacts; race facts and pit loss
+  rebuilt), backtests and reports for all three seasons.
+
+### Results (default settings, fix off; reports/<season>/index.md)
+| Season | Races | Median top-10 regret (model / replay) | ≤ 5 s | Timing hit | Stops agree | Sequence agrees |
+|---|---|---|---|---|---|---|
+| 2024 | 18 | 3.0 / 3.9 s | 12/18 | 44 % | 15/18 | 2/16 |
+| 2025 | 20 | 3.2 / 3.1 s | 12/20 | 48 % | 15/19 | 2/17 |
+| 2026 | 14 | 8.9 / 8.7 s | 5/14 | 54 % | 11/14 | 4/12 |
+
+- Fix on vs off, median regret: 3.2/3.0, 3.1/3.2, 10.3/8.9 s. Timing is lower with the fix on in
+  every season, so it is off by default (ADR 0010).
+- The model picks the teams' stop count about 4 races in 5, but rarely their compound order. Many
+  disagreements are H→M vs M→H, costing 0.3–4.4 s; the model doesn't simulate the start.
+- The largest regrets are soft-heavy recommendations: 2026 Barcelona 47 s, Monaco 43 s, 2025
+  Singapore 24 s.
+
+### Phase 4 acceptance (PROJECT_SPEC §12)
+- ✅ Full-season backtest reports for 2025 and 2026 (and 2024) with regret, window hit rate and
+  the model-vs-baseline tables: `reports/{2024,2025,2026}/index.{md,html}`.
+
+### QA
+- Step 1 (results): FAIL (2 MAJOR: a re-ingest during a Jolpica outage deleted results; a malformed
+  body aborted the season) → fixed; re-run PASS WITH ISSUES; minors fixed.
+- Step 3 (fix): FAIL. 3 MAJOR:
+  - an inverted season mean was used as the pooling target (owner chose to skip and flag);
+  - the unanchored guard widened the soft's advantage (now anchored);
+  - committed season artifacts were refused (refit).
+  All fixed.
+- Steps 3–5: FAIL. 1 BLOCKER and 2 MAJOR:
+  - a stale CLI test;
+  - window hits judged across sequences;
+  - bias claims not backed by counts.
+  Fixed together with the minors (tie handling, winner's curse, HTML sections, 0-stop plans,
+  season check). Re-run: PASS WITH ISSUES; its minors fixed.
+
+### Known issues / debt
+- Hindsight only. A real pre-race forecast needs FP2 long runs (Phase 6).
+- Soft-heavy recommendations: the slopes, not the offsets (ADR 0010 result). Candidates: joint
+  pooling of slope and offset (they are anti-correlated −0.8 to −0.98), FP2 data, position-aware
+  sim.
+- A results backfill rewrites the manifest's git_sha / config_hash, and results change the manifest
+  content hash that deg artifacts record as data_hash (deg models don't read results). Design note.
+- OpenF1 stint boundaries a lap off at 11 races (deg features), the CI benchmark baseline, and the
+  Phase 3 deferred latent items are unchanged.
+
+## Phases 5–6
 (not started)
