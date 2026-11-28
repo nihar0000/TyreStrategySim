@@ -83,7 +83,7 @@ def draw_race(race: RaceModel, n_sims: int, seed: int, sc_mode: str = "model") -
     n_laps, pit = race.n_laps, race.pit
     draw_idx = rng_param.integers(0, race.lap.n_draws, size=n_sims, dtype=np.int64)
     noise = rng_noise.normal(0.0, race.lap.sigma, size=(n_sims, n_laps))
-    state = sample_timeline(race.hazard, n_laps, n_sims, rng_sc, sc_mode)
+    state = sample_timeline(race.hazard, n_laps, n_sims, rng_sc, sc_mode, race.sc_events)
     # The race's own median is uncertain (few stops): one draw per simulated race.
     median = pit.median_s + pit.median_se_s * rng_median.standard_normal(n_sims)
     core = np.maximum(

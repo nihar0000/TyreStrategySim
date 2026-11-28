@@ -65,7 +65,7 @@ KINDS: tuple[str, ...] = (NEUTRAL_SC, NEUTRAL_VSC)
 GREEN_STATE, VSC_STATE, SC_STATE = 0, 1, 2
 STATE_OF: Mapping[str, int] = {NEUTRAL_VSC: VSC_STATE, NEUTRAL_SC: SC_STATE}
 
-SC_MODES: tuple[str, ...] = ("model", "off", "forced")
+SC_MODES: tuple[str, ...] = ("model", "off", "forced", "replay")
 
 
 def event_kind(event: ScEvent) -> str:
@@ -254,24 +254,52 @@ def _active(starts: npt.NDArray[np.bool_], lengths: IntArray) -> npt.NDArray[np.
     return covered
 
 
+def replay_timeline(events: Sequence[ScEvent], n_laps: int, n_sims: int) -> StateArray:
+    """The race's real neutralisations, the same in every simulated race.
+
+    Each event covers leader laps start_lap..end_lap (inclusive), clipped to
+    the race distance. A red flag counts as a Safety Car (event_kind), and a
+    Safety Car overrides a VSC on a lap both cover.
+
+    Why: real teams timed stops to the Safety Cars that actually happened.
+    Scoring both the recommendation and the real plans on the race as it
+    really unfolded separates "the team got lucky with the Safety Car" from
+    "the plan was slow" (Phase 4 backtest, ADR 0011).
+    """
+    state = np.zeros((n_sims, n_laps), dtype=np.int8)
+    for wanted in (NEUTRAL_VSC, NEUTRAL_SC):  # SC last: it overrides a VSC
+        for e in events:
+            if event_kind(e) != wanted:
+                continue
+            first, last = max(e.start_lap, 1), min(e.end_lap, n_laps)
+            if first <= last:
+                state[:, first - 1 : last] = STATE_OF[wanted]
+    return state
+
+
 def sample_timeline(
     hazard: ScHazard,
     n_laps: int,
     n_sims: int,
     rng: np.random.Generator,
     mode: str = "model",
+    events: Sequence[ScEvent] = (),
 ) -> StateArray:
     """Lap states (0 green, 1 VSC, 2 SC) for n_sims races, shape (n_sims, n_laps).
 
     model:  random deployments from the hazard (lap-1 bump + per-lap risk);
     off:    no neutralisations at all;
     forced: exactly one Safety Car per race, starting on a lap drawn
-            uniformly from 2 to n_laps - 1, with an observed SC length.
-    The modes give the "SC sensitivity" columns of the optimiser.
+            uniformly from 2 to n_laps - 1, with an observed SC length;
+    replay: the race's real SC / VSC / red-flag periods (`events`) in every
+            simulated race (see replay_timeline); rng is not used.
+    model / off / forced give the "SC sensitivity" columns of the optimiser.
     """
     if mode not in SC_MODES:
         msg = f"unknown Safety Car mode {mode!r}; expected one of {SC_MODES}"
         raise ValueError(msg)
+    if mode == "replay":
+        return replay_timeline(events, n_laps, n_sims)
     state = np.zeros((n_sims, n_laps), dtype=np.int8)
     if mode == "off" or n_laps < 2:
         return state

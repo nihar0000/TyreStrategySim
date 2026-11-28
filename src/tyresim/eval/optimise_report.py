@@ -60,6 +60,7 @@ def header_lines(result: OptimiseResult, race: RaceModel) -> list[str]:
         f"Compounds: {', '.join(race.compounds)}"
         + (f"; left out: {excluded}" if excluded else "")
         + f". Slopes: {race.beta_source}.",
+        f"Fresh-tyre offsets: {race.offset_source}.",
     ]
     return lines
 

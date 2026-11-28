@@ -215,6 +215,33 @@ finisher_min_lap_fraction: 0.9
 # is moved to the out-lap marker's in-lap when one is within this many laps
 # of the stint boundary. 0 trusts the stint table as is.
 stint_boundary_snap_laps: 2
+# Soft-bias fix (ADR 0010). A single race's fresh-tyre gap between two
+# compounds is noisy (the softer tyre often ran few laps, in traffic or under
+# management), and at some races it even says the softer tyre is slower when
+# new. sim_pool_offsets pulls each race's gap towards the season's typical gap
+# between the same two C-numbers (empirical Bayes, as for the slopes).
+# sim_offset_order_guard then makes sure no softer compound is slower than a
+# harder one when fresh, draw by draw. Both are switches so the backtest can
+# compare the optimiser with and without the fix.
+# OFF by default (owner decision 2026-11-27): the 2024-2026 backtest found the
+# fix doesn't help (median top-10 regret 3.2/3.0 s, 3.1/3.2 s, 10.3/8.9 s with
+# it on/off; pit-window timing agreement lower with it on in every season).
+# See ADR 0010 and reports/<season>/index.md.
+sim_pool_offsets: false
+sim_offset_order_guard: false
+# A race is flagged (offset_order_guard) when the guard had to change more
+# than this share of its bootstrap draws for a compound: its offsets (after
+# pooling, when on) contradicted the physical order more often than not.
+sim_offset_guard_flag_share: 0.5
+
+# ── Strategy backtest (PROJECT_SPEC §9, ADR 0011) ────────────────────────────────
+# The recommendation is compared with the real plans of the top-N classified
+# finishers (the spec says top 10: the cars whose strategy was a deliberate
+# choice for points, not a gamble from the back).
+backtest_top_n: 10
+# Headline: share of races where the top-N's median regret is at most this many
+# seconds (about two tenths a lap over a race: inside the noise of one stop).
+backtest_regret_tolerance_s: 5.0
 
 # ── Pit loss (PROJECT_SPEC §7.2) ──────────────────────────────────────────────
 # Pit-lane time loss is typically ~18–30 s depending on the circuit.

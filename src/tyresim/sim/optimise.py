@@ -353,6 +353,8 @@ def race_context(race: RaceModel) -> dict[str, Any]:
         "excluded_compounds": dict(race.excluded_compounds),
         "stint_caps": dict(race.caps),
         "beta_source": race.beta_source,
+        "offset_source": race.offset_source,
+        "offset_guard_share": {k: round(v, 4) for k, v in race.offset_guard.items()},
         "pit": {
             "median_s": fin(p.median_s),
             "median_se_s": fin(p.median_se_s),

@@ -44,7 +44,7 @@ from tyresim.models.degradation import (
     fit_race,
     physics_flags,
 )
-from tyresim.models.pooling import PooledCompound, pool_season
+from tyresim.models.pooling import PooledCompound, PooledGap, pool_gaps, pool_season
 from tyresim.models.registry import ArtifactMeta, save_artifact, sidecar_path
 
 if TYPE_CHECKING:
@@ -58,6 +58,9 @@ if TYPE_CHECKING:
 
 KIND_RACE = "deg_race"
 KIND_SEASON = "deg_season"
+# Recorded as the season artifact's model_version and checked on load:
+# deg-season-2 added the pooled fresh-tyre gaps (ADR 0010).
+SEASON_DEG_VERSION = "deg-season-2"
 
 
 class SeasonFitError(RuntimeError):
@@ -74,6 +77,8 @@ class SeasonDeg:
     rounds: tuple[int, ...]
     gamma_mean: float
     pooled: dict[int, PooledCompound]
+    # Fresh-tyre gap between neighbouring compounds, by (harder, softer) C-number.
+    gaps: dict[tuple[int, int], PooledGap] = field(default_factory=dict)
 
 
 @dataclass
@@ -291,11 +296,13 @@ def fit_season(
             _remove_artifact(season_path, log)
     if circuit is None and fits:
         pooled = pool_season(fits, cfg.pooling_min_races, cfg.deg_interval_level)
+        gaps = pool_gaps(fits, cfg.pooling_min_races, cfg.deg_interval_level)
         result.season_deg = SeasonDeg(
             season=season,
             rounds=tuple(f.round for f in fits),
             gamma_mean=float(np.mean([f.gamma for f in fits])),
             pooled=dict(pooled),
+            gaps=dict(gaps),
         )
         save_artifact(
             result.season_deg,
@@ -308,6 +315,7 @@ def fit_season(
                 nominations_hash,
                 code_version,
                 metrics={"gamma_mean": result.season_deg.gamma_mean},
+                model_version=SEASON_DEG_VERSION,
             ),
             season_artifact_path(cfg.artifacts_dir, season),
         )
@@ -334,6 +342,7 @@ def _meta(
     fit: DegFit | None = None,
     flags: tuple[PhysicsFlag, ...] = (),
     metrics: dict[str, float] | None = None,
+    model_version: str | None = None,
 ) -> ArtifactMeta:
     values: dict[str, float] = dict(metrics or {})
     if fit is not None:
@@ -348,7 +357,7 @@ def _meta(
         )
     return ArtifactMeta(
         kind=kind,
-        model_version=fit.model_version if fit is not None else MODEL_VERSION,
+        model_version=model_version or (fit.model_version if fit is not None else MODEL_VERSION),
         season=season,
         round=round_num,
         race_name=race_name,

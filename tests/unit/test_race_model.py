@@ -17,6 +17,7 @@ from tyresim.models.registry import ArtifactMeta, load_meta, save_artifact
 from tyresim.models.season import (
     KIND_RACE,
     KIND_SEASON,
+    SEASON_DEG_VERSION,
     SeasonDeg,
     race_artifact_path,
     season_artifact_path,
@@ -232,10 +233,12 @@ class TestBuild:
 # ---------------------------------------------------------------------------
 
 
-def _meta(kind: str, round_num: int, name: str, data_hash: str = "d" * 16) -> ArtifactMeta:
+def _meta(
+    kind: str, round_num: int, name: str, data_hash: str = "d" * 16, model_version: str = "test"
+) -> ArtifactMeta:
     return ArtifactMeta(
         kind,
-        "test",
+        model_version,
         2024,
         round_num,
         name,
@@ -295,9 +298,19 @@ class TestLoad:
 
     def test_season_artifact_is_used_when_present(self, art: Path) -> None:
         season = SeasonDeg(2024, (1,), -0.05, {})
-        save_artifact(season, _meta(KIND_SEASON, 0, "season"), season_artifact_path(art, 2024))
+        meta = _meta(KIND_SEASON, 0, "season", model_version=SEASON_DEG_VERSION)
+        save_artifact(season, meta, season_artifact_path(art, 2024))
         race = load_race_model(2024, "1", Settings(artifacts_dir=art))
         assert race.beta_source == "race only (nothing to pool)"
+        assert race.offset_source.startswith("gaps: race only")
+
+    def test_old_season_artifact_is_refused(self, art: Path) -> None:
+        # A deg-season-1 artifact has no pooled gaps: refit rather than run without the fix.
+        season = SeasonDeg(2024, (1,), -0.05, {})
+        meta = _meta(KIND_SEASON, 0, "season", model_version="deg-1")
+        save_artifact(season, meta, season_artifact_path(art, 2024))
+        with pytest.raises(RaceModelError, match="--models deg"):
+            load_race_model(2024, "1", Settings(artifacts_dir=art))
 
     def test_stale_pit_loss_is_refused(self, art: Path) -> None:
         # A degradation refit (new payload) without `fit --models pit`.

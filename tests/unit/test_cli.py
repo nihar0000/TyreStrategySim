@@ -226,16 +226,20 @@ class TestInspect:
 
 
 @pytest.mark.parametrize(
-    "argv",
+    ("argv", "message"),
     [
-        ["backtest", "--season", "2024"],
-        ["report", "--season", "2024"],
+        (["backtest", "--season", "2024"], "no race facts for 2024"),
+        (["report", "--season", "2024"], "tyresim backtest --season 2024"),
     ],
 )
-def test_unimplemented_commands_exit_3(argv: list[str]) -> None:
+def test_backtest_and_report_without_inputs_exit_1(
+    argv: list[str], message: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TYRESIM_ARTIFACTS_DIR", str(tmp_path / "artifacts"))
+    monkeypatch.setenv("TYRESIM_REPORTS_DIR", str(tmp_path / "reports"))
     result = runner.invoke(app, argv)
-    assert result.exit_code == 3
-    assert "not implemented" in result.output
+    assert result.exit_code == 1
+    assert message in result.output
 
 
 @pytest.mark.parametrize("command", ["simulate", "optimise"])

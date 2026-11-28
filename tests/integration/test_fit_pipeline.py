@@ -17,7 +17,7 @@ from tests.conftest import FIXTURE_DIR, REPO_ROOT
 from tyresim.cli import app
 from tyresim.models.degradation import DegFit
 from tyresim.models.registry import load_artifact, sidecar_path
-from tyresim.models.season import SeasonDeg, race_artifact_path
+from tyresim.models.season import SEASON_DEG_VERSION, SeasonDeg, race_artifact_path
 
 pytestmark = pytest.mark.integration
 runner = CliRunner()
@@ -126,6 +126,10 @@ def test_artifacts_load_with_provenance(fitted: str, workdir: Path) -> None:
     )
     assert season_deg.rounds == (1, 2)
     assert season_meta.training_rounds == (1, 2)
+    # deg-season-2: the pooled fresh-tyre gaps are saved (ADR 0010); 2 races < min_races,
+    # so each pair is kept unpooled.
+    assert season_meta.model_version == SEASON_DEG_VERSION
+    assert season_deg.gaps and all(not g.pooled for g in season_deg.gaps.values())
 
 
 def test_features_written(fitted: str, workdir: Path) -> None:
