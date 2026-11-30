@@ -4,14 +4,60 @@
   "kind": "hindsight: each race's own fitted tyre model (see eval/backtest.py)",
   "n_sims": 10000,
   "season": 2026,
+  "season_gaps": [
+    {
+      "c_pair": [
+        1,
+        2
+      ],
+      "inverted": false,
+      "n_races": 2,
+      "pooled": false,
+      "season_mean_s": -0.009,
+      "tau2": null
+    },
+    {
+      "c_pair": [
+        2,
+        3
+      ],
+      "inverted": false,
+      "n_races": 5,
+      "pooled": true,
+      "season_mean_s": -0.14,
+      "tau2": 0.012
+    },
+    {
+      "c_pair": [
+        3,
+        4
+      ],
+      "inverted": true,
+      "n_races": 9,
+      "pooled": true,
+      "season_mean_s": 0.108,
+      "tau2": 0.0
+    },
+    {
+      "c_pair": [
+        4,
+        5
+      ],
+      "inverted": false,
+      "n_races": 10,
+      "pooled": true,
+      "season_mean_s": -0.18,
+      "tau2": 0.0
+    }
+  ],
   "seed": 42,
   "skipped": {
     "12": "wet race (the simulator covers dry races only)",
-    "13": "R13 Italian Grand Prix: only 2 measurable green-flag stops (need 5), so its pit loss isn't known; most stops were made under a Safety Car or red flag",
-    "15": "R15 Azerbaijan Grand Prix: only 2 measurable green-flag stops (need 5), so its pit loss isn't known; most stops were made under a Safety Car or red flag",
+    "13": "both variants: RaceModelError: R13 Italian Grand Prix: only 2 measurable green-flag stops (need 5), so its pit loss isn't known; most stops were made under a Safety Car or red flag",
+    "15": "both variants: RaceModelError: R15 Azerbaijan Grand Prix: only 2 measurable green-flag stops (need 5), so its pit loss isn't known; most stops were made under a Safety Car or red flag",
     "16": "wet race (the simulator covers dry races only)",
     "20": "wet race (the simulator covers dry races only)",
-    "21": "R21 Las Vegas Grand Prix: only 1 measurable green-flag stops (need 5), so its pit loss isn't known; most stops were made under a Safety Car or red flag",
+    "21": "both variants: RaceModelError: R21 Las Vegas Grand Prix: only 1 measurable green-flag stops (need 5), so its pit loss isn't known; most stops were made under a Safety Car or red flag",
     "5": "wet race (the simulator covers dry races only)"
   },
   "top_n": 10,
@@ -1193,7 +1239,8 @@
           "flags": [
             "softer_degrades_slower:SOFT<MEDIUM",
             "sigma_fallback",
-            "red_flag: free tyre change not modelled"
+            "red_flag: free tyre change not modelled",
+            "red_flag: simulated as a Safety Car (free tyre change not modelled)"
           ],
           "median_regret_s": {
             "model": 42.701,
@@ -3701,7 +3748,8 @@
           "flags": [
             "softer_degrades_slower:SOFT<MEDIUM",
             "sigma_fallback",
-            "red_flag: free tyre change not modelled"
+            "red_flag: free tyre change not modelled",
+            "red_flag: simulated as a Safety Car (free tyre change not modelled)"
           ],
           "median_regret_s": {
             "model": 13.778,
@@ -5238,7 +5286,8 @@
             "softer_degrades_slower:SOFT<MEDIUM",
             "sigma_fallback",
             "season_gap_inverted:C3->C4",
-            "red_flag: free tyre change not modelled"
+            "red_flag: free tyre change not modelled",
+            "red_flag: simulated as a Safety Car (free tyre change not modelled)"
           ],
           "median_regret_s": {
             "model": 45.75,
@@ -7760,7 +7809,8 @@
           "flags": [
             "softer_degrades_slower:SOFT<MEDIUM",
             "sigma_fallback",
-            "red_flag: free tyre change not modelled"
+            "red_flag: free tyre change not modelled",
+            "red_flag: simulated as a Safety Car (free tyre change not modelled)"
           ],
           "median_regret_s": {
             "model": 13.207,
@@ -8115,5 +8165,5 @@
       }
     }
   },
-  "version": "backtest-2"
+  "version": "backtest-3"
 }

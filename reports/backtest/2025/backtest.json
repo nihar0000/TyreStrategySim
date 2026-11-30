@@ -4,6 +4,52 @@
   "kind": "hindsight: each race's own fitted tyre model (see eval/backtest.py)",
   "n_sims": 10000,
   "season": 2025,
+  "season_gaps": [
+    {
+      "c_pair": [
+        1,
+        2
+      ],
+      "inverted": true,
+      "n_races": 3,
+      "pooled": true,
+      "season_mean_s": 0.116,
+      "tau2": 0.021
+    },
+    {
+      "c_pair": [
+        2,
+        3
+      ],
+      "inverted": false,
+      "n_races": 4,
+      "pooled": true,
+      "season_mean_s": -0.441,
+      "tau2": 0.028
+    },
+    {
+      "c_pair": [
+        3,
+        4
+      ],
+      "inverted": false,
+      "n_races": 10,
+      "pooled": true,
+      "season_mean_s": -0.063,
+      "tau2": 0.029
+    },
+    {
+      "c_pair": [
+        4,
+        5
+      ],
+      "inverted": false,
+      "n_races": 6,
+      "pooled": true,
+      "season_mean_s": -0.447,
+      "tau2": 0.015
+    }
+  ],
   "seed": 42,
   "skipped": {
     "12": "wet race (the simulator covers dry races only)",
@@ -11397,5 +11443,5 @@
       }
     }
   },
-  "version": "backtest-2"
+  "version": "backtest-3"
 }
