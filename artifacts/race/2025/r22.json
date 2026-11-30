@@ -1,16 +1,16 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "f5bd3e09159275c0",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "c04d01e2848ab535",
   "flags": [],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 45.0,
     "n_laps": 50.0
   },
-  "model_version": "race-facts-2",
+  "model_version": "race-facts-3",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "4fefbd46f783a79622c546904bd38c35a3ce1f2f1cb63c72ddc52f71d86c00f5",
+  "payload_sha256": "7543d4900fcbd6000122df489071b68e22777488f9b5b8adcf1d5a9dc43ea8e4",
   "race_name": "Las Vegas Grand Prix",
   "round": 22,
   "schema_version": 1,

@@ -1,16 +1,16 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "b185f57085390ca9",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "566189e8a40347f2",
   "flags": [],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 44.0,
     "n_laps": 52.0
   },
-  "model_version": "race-facts-2",
+  "model_version": "race-facts-3",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "af8e12e31195f48883b960432742b271c2db7db014b77d685ff5e1bf872a0d26",
+  "payload_sha256": "fbcf33c62a4d448e87a09b3d767441080e523060a9f929b396ffa7b8b5900f29",
   "race_name": "British Grand Prix",
   "round": 9,
   "schema_version": 1,

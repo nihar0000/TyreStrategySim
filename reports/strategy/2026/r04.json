@@ -28,7 +28,7 @@
       "MEDIUM",
       "SOFT"
     ],
-    "config_hash": "f69d82594525741a",
+    "config_hash": "b89574a8b516b139",
     "driver": null,
     "excluded_compounds": {},
     "flags": [
@@ -36,6 +36,8 @@
       "softer_degrades_slower:SOFT<MEDIUM",
       "sigma_fallback"
     ],
+    "offset_guard_share": {},
+    "offset_source": "gaps: race only (pooling off); order guard off",
     "pit": {
       "median_s": 19.89765,
       "median_se_s": 0.167138,
@@ -55,9 +57,9 @@
     },
     "provenance": {
       "deg": "0650b86f93ca",
-      "deg_git_sha": "c8b759c2",
+      "deg_git_sha": "c59ee711",
       "pit": "9f2e6b32fa7f",
-      "race_facts": "4a87e723681d"
+      "race_facts": "afee131075e9"
     },
     "safety_car": {
       "lap_factor": {

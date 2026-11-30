@@ -1,16 +1,16 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "b13cac116466dfc6",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "f1546d8b1b58bca5",
   "flags": [],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 54.0,
     "n_laps": 58.0
   },
-  "model_version": "race-facts-2",
+  "model_version": "race-facts-3",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "cd8893303764b6d25de2390869a66ca9514ff7b2b7fafab40dd29480bc979968",
+  "payload_sha256": "10d0227d50b78b3d7435a843868b1928833883a2ee77e391617b89ee00260f0b",
   "race_name": "Australian Grand Prix",
   "round": 3,
   "schema_version": 1,

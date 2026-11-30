@@ -1,18 +1,18 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "b13cac116466dfc6",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "f1546d8b1b58bca5",
   "flags": [
     "no_baseline: no finisher ran an all-dry, two-compound plan"
   ],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 51.0,
     "n_laps": 52.0
   },
-  "model_version": "race-facts-2",
+  "model_version": "race-facts-3",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "117c6126faa75f7713d7e0a8e218094d054f7e3c99217f5425e854af401313b1",
+  "payload_sha256": "99d52b6a655689ad711a19883f5b44e9c96aa989523075cfde9ab1eb23972066",
   "race_name": "British Grand Prix",
   "round": 12,
   "schema_version": 1,
