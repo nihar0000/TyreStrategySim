@@ -7,18 +7,25 @@ data/features/, docs/) and never calls an API.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import streamlit as st
 
-from tyresim.app_data import RaceEntry, available_races
-from tyresim.config import CONFIG_FILE_ENV_VAR, Settings
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+# Streamlit Community Cloud installs app/requirements.txt (the locked
+# third-party dependencies) but not this package itself, so the source tree
+# goes on the path. Locally, `uv sync` has installed it and this is a no-op.
+if str(REPO_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from tyresim.app_data import RaceEntry, available_races  # noqa: E402
+from tyresim.config import CONFIG_FILE_ENV_VAR, Settings  # noqa: E402
 
 if TYPE_CHECKING:
     from tyresim.sim.race import RaceModel
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Widget ranges for the Strategy page. These are UI limits, not model
 # thresholds: 2,000 simulated races keep a page refresh to a few seconds on

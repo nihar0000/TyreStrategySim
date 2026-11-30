@@ -1,0 +1,11 @@
+# Streamlit settings for local runs, Docker and Community Cloud.
+[server]
+headless = true
+
+[browser]
+# No usage statistics are sent from the app.
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#d62728"

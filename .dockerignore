@@ -1,0 +1,17 @@
+# Keep the build context small: the image needs src/, app/, configs/,
+# artifacts/, reports/, docs/, data/features/ and the lock files only.
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+.env
+.env.*
+data/raw
+data/clean
+notebooks
+tests
+*.docx

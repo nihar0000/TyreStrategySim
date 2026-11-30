@@ -36,6 +36,13 @@ jobs:
       - name: Mypy
         run: uv run mypy src
 
+      - name: App requirements match uv.lock
+        # Streamlit Community Cloud installs app/requirements.txt; it must be
+        # the locked dependency set. Regenerate with the command below.
+        run: >-
+          uv export --frozen --no-dev --no-hashes --no-emit-project --no-header
+          | diff - app/requirements.txt
+
   test:
     name: Tests
     runs-on: ubuntu-latest
