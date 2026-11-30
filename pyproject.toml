@@ -71,6 +71,10 @@ ignore = [
     "ANN401",  # allow Any in select places
 ]
 
+[tool.ruff.lint.isort]
+# app/_shared.py is imported by the Streamlit pages (app/ is on sys.path).
+known-first-party = ["tyresim", "_shared"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**"             = ["ANN", "TC", "E501"]  # tests: no type annotations, no TC moves, long lines ok
 "app/**"               = ["ANN"]

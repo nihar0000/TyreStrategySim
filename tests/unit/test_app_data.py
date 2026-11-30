@@ -99,11 +99,19 @@ def test_deg_comparison_rows() -> None:
         "mae": {"structured": 0.43, "constant": 0.44, "no_progress": 0.45, "gbm": None},
         "slope_error": {"structured": 0.09},
         "mae_prev": 0.5,
+        "mae_structured_on_prev": 0.41,
+        "n_stints_prev": 12,
     }
     rows = deg_comparison_rows(validation)
     assert rows[0] == ["Structured model (fuel/track + tyre curve)", "0.430", "0.090"]
     assert rows[1][2] == "-"
     assert len(rows) == 4  # gbm None is left out, previous race added
+    assert rows[-1] == [
+        "Baseline: the previous race's model (12 stints; structured 0.410 on them)",
+        "0.500",
+        "-",
+    ]
+    assert len(deg_comparison_rows({**validation, "mae_structured_on_prev": None})) == 3
     assert deg_comparison_rows(None) == []
     assert deg_comparison_rows({"mae": {}}) == []
 

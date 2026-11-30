@@ -168,7 +168,7 @@ _BASELINES: tuple[tuple[str, str], ...] = (
     ("structured", "Structured model (fuel/track + tyre curve)"),
     ("constant", "Baseline: constant pace per stint"),
     ("no_progress", "Baseline: linear deg, no fuel/track correction"),
-    ("gbm", "Comparison: gradient-boosted residual model"),
+    ("gbm", "Challenger: structured + gradient-boosted residuals"),
 )
 
 
@@ -183,8 +183,18 @@ def deg_comparison_rows(validation: dict[str, Any] | None) -> list[list[str]]:
             continue
         s = slope.get(key)
         rows.append([label, f"{mae[key]:.3f}", "-" if s is None else f"{s:.3f}"])
-    if validation.get("mae_prev") is not None:
-        rows.append(["Baseline: the previous race's model", f"{validation['mae_prev']:.3f}", "-"])
+    # Scored only on the stints both races' compounds cover, so it is shown
+    # next to the structured model's score on those same stints.
+    prev, own = validation.get("mae_prev"), validation.get("mae_structured_on_prev")
+    if prev is not None and own is not None:
+        n = validation.get("n_stints_prev", 0)
+        rows.append(
+            [
+                f"Baseline: the previous race's model ({n} stints; structured {own:.3f} on them)",
+                f"{prev:.3f}",
+                "-",
+            ]
+        )
     return rows
 
 
