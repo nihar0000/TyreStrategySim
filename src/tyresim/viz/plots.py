@@ -225,3 +225,137 @@ def stops_figure(races: list[dict[str, Any]], title: str) -> go.Figure:
         template="plotly_white",
     )
     return fig
+
+
+# ---------------------------------------------------------------------------
+# Strategy simulator figures (the Streamlit Strategy page)
+# ---------------------------------------------------------------------------
+
+# Neutral series colour for the baseline (the most common real plan).
+BASELINE_COLOUR = "#555555"
+
+
+def distribution_figure(times: np.ndarray, labels: list[str], baseline: str | None) -> go.Figure:
+    """Simulated race-time distribution of each plan, as box plots.
+
+    times: (n_plans, n_sims), the same simulated races for every plan (CRN).
+    Shown relative to the fastest plan's median, so the axis reads "seconds
+    slower" rather than a two-hour total.
+    """
+    ref = float(np.median(times, axis=1).min())
+    fig = go.Figure()
+    for row, label in zip(times, labels, strict=True):
+        is_base = label == baseline
+        fig.add_trace(
+            go.Box(
+                x=(row - ref).astype(np.float32),
+                name=f"{label} (baseline)" if is_base else label,
+                boxpoints=False,
+                marker_color=BASELINE_COLOUR if is_base else None,
+            )
+        )
+    fig.update_layout(
+        title="Simulated race time, relative to the best median",
+        xaxis_title="Seconds slower than the best plan's median (whiskers: full range)",
+        template="plotly_white",
+        showlegend=False,
+    )
+    fig.update_yaxes(autorange="reversed")
+    return fig
+
+
+def cumulative_gap_figure(gaps: dict[str, np.ndarray], reference: str) -> go.Figure:
+    """Expected cumulative time of each plan minus the reference plan, lap by lap."""
+    fig = go.Figure()
+    for label, gap in gaps.items():
+        laps = np.arange(1, gap.size + 1, dtype=np.int16)
+        fig.add_scatter(x=laps, y=gap.astype(np.float32), mode="lines", name=label)
+    fig.add_hline(y=0.0, line={"color": BASELINE_COLOUR, "dash": "dash"})
+    fig.update_layout(
+        title=f"Expected gap to {reference}, lap by lap (no Safety Car, no traffic)",
+        xaxis_title="Lap",
+        yaxis_title=f"Cumulative time vs {reference} (s, negative = ahead)",
+        template="plotly_white",
+        legend={"orientation": "h", "y": -0.2},
+    )
+    return fig
+
+
+def pit_window_figure(
+    plans: list[tuple[str, list[tuple[str, int]], list[tuple[int, int, int]]]], n_laps: int
+) -> go.Figure:
+    """Each plan's stints in compound colours, with each stop's pit window shaded.
+
+    plans: (label, [(compound, stint laps), ...], [(stop, first lap, last lap), ...]).
+    A window is the range of in-laps for that stop within the configured
+    tolerance of the sequence's best expected time: teams plan a window, not a lap.
+    """
+    fig = go.Figure()
+    seen: set[str] = set()
+    for label, stints, windows in plans:
+        start = 0
+        for compound, length in stints:
+            fig.add_bar(
+                y=[label],
+                x=[length],
+                base=[start],
+                orientation="h",
+                marker_color=COMPOUND_COLOURS.get(compound, "#1f77b4"),
+                marker_line={"color": "white", "width": 1},
+                name=compound.title(),
+                legendgroup=compound,
+                showlegend=compound not in seen,
+                hovertemplate=(
+                    f"{compound.title()}: laps {start + 1}-{start + length}<extra></extra>"
+                ),
+            )
+            seen.add(compound)
+            start += length
+        for stop, first, last in windows:
+            fig.add_scatter(
+                y=[label, label],
+                x=[first - 0.5, last + 0.5],
+                mode="lines",
+                line={"color": "black", "width": 6},
+                opacity=0.45,
+                name="pit window",
+                legendgroup="window",
+                showlegend="window" not in seen,
+                hovertemplate=f"stop {stop}: in-lap {first}-{last}<extra></extra>",
+            )
+            seen.add("window")
+    fig.update_layout(
+        title="Plans and pit windows (dark band: in-laps within tolerance of the best)",
+        barmode="overlay",
+        xaxis={"title": "Lap", "range": [0, n_laps]},
+        template="plotly_white",
+        legend={"orientation": "h", "y": -0.2},
+    )
+    fig.update_yaxes(autorange="reversed")
+    return fig
+
+
+def sc_sensitivity_figure(rows: list[tuple[str, float, float, float]]) -> go.Figure:
+    """Mean race time per plan with Safety Cars off, modelled and one forced.
+
+    rows: (label, mean with no SC, mean with modelled SC, mean with one SC forced),
+    each relative to the best plan in that column.
+    """
+    fig = go.Figure()
+    labels = [r[0] for r in rows]
+    columns = {
+        "No Safety Car": [r[1] for r in rows],
+        "Modelled risk": [r[2] for r in rows],
+        "One Safety Car forced": [r[3] for r in rows],
+    }
+    for name, values in columns.items():
+        best = min(values)
+        fig.add_bar(x=labels, y=[v - best for v in values], name=name)
+    fig.update_layout(
+        title="Safety Car sensitivity: seconds behind the best plan in each scenario",
+        barmode="group",
+        yaxis_title="Mean time behind the best plan (s)",
+        template="plotly_white",
+        legend={"orientation": "h", "y": -0.2},
+    )
+    return fig
