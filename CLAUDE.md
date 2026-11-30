@@ -37,7 +37,7 @@ uv run tyresim backtest --season 2026 [--rounds 1,3] [--n-sims N] [--seed S] [--
                                  # (runs with --rounds/--n-sims/--seed are written only with --out DIR)
 uv run tyresim report --season 2026   # reports/<season>/index.{md,html} from backtest + deg reports (no simulation)
 uv run pytest -m benchmark --benchmark-only --no-cov  # simulator budget: 10k sims x 20 plans x 70 laps < 3 s
-uv run streamlit run app/Home.py      # the app (artifacts, reports, data/features, docs only; no API)
+uv run streamlit run app/Home.py      # the app (configs, artifacts, reports, data/features, docs only; no API)
 uv export --frozen --no-dev --no-hashes --no-emit-project --no-header -o app/requirements.txt
                                  # after any dependency change (Streamlit Cloud installs it; CI diffs it)
 ```

@@ -57,10 +57,10 @@ def test_load_deg_returns_fit_laps_and_report_entries() -> None:
     race = next(r for r in available_races(cfg.artifacts_dir) if r.has_deg)
     view = load_deg(cfg, race.season, race.round)
     assert view.fit.round == race.round
+    assert isinstance(view.flags, tuple)
     assert view.summary is not None and view.summary["round"] == race.round
-    if view.laps is not None:  # shipped with the repo (data/features)
-        assert set(view.laps["compound"]) <= set(view.fit.spec.compounds)
-        assert len(view.laps) == view.summary["model_ready_laps"]
+    assert view.laps is not None  # shipped with the repo (data/features)
+    assert set(view.laps["compound"]) <= set(view.fit.spec.compounds)
 
 
 def test_load_deg_without_a_model_is_an_error(settings: Settings) -> None:
@@ -74,6 +74,16 @@ def test_load_deg_without_laps_still_loads(tmp_path) -> None:
     assert load_deg(cfg, race.season, race.round).laps is None
 
 
+def test_unreadable_laps_are_an_error(tmp_path) -> None:
+    cfg = _repo_settings().with_overrides(data_dir=tmp_path / "data")
+    race = next(r for r in available_races(cfg.artifacts_dir) if r.has_deg)
+    path = tmp_path / "data" / "features" / str(race.season) / f"r{race.round:02d}" / "laps.parquet"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"not a parquet file")
+    with pytest.raises(AppDataError, match="unreadable"):
+        load_deg(cfg, race.season, race.round)
+
+
 def test_deg_skipped_lists_the_reasons_in_round_order() -> None:
     rows = deg_skipped(_repo_settings(), 2026)
     assert rows, "2026 has races without a model (wet/disrupted, unfinished)"
@@ -82,8 +92,8 @@ def test_deg_skipped_lists_the_reasons_in_round_order() -> None:
     assert all(why for _, why in rows)
 
 
-def test_deg_skipped_without_a_report(settings: Settings) -> None:
-    assert deg_skipped(settings, 2026) == []
+def test_deg_skipped_without_a_report_is_unknown(settings: Settings) -> None:
+    assert deg_skipped(settings, 2026) is None
 
 
 def test_unreadable_report_is_an_error(settings: Settings) -> None:
@@ -212,3 +222,92 @@ def test_cumulative_gaps_end_at_the_expected_time_difference() -> None:
     packed = StrategySet.from_strategies(plans, race.compounds, race.n_laps)
     t = expected_times(race, packed)
     assert gaps["S-15-H"][-1] == pytest.approx(t[1] - t[0])
+
+
+# --- overrides reach the optimiser; scenario contracts -------------------------
+
+
+def _optimise(race, n_sims: int = 400):
+    from tyresim.sim.optimise import optimise
+
+    return optimise(
+        race,
+        n_sims=n_sims,
+        seed=3,
+        max_stops=2,
+        min_stint=5,
+        n_top=30,
+        per_family=5,
+        window_tolerance_s=1.0,
+        table_rows=10,
+    )
+
+
+def test_pit_loss_override_changes_the_recommended_stop_count() -> None:
+    # Steep wear: a cheap stop makes two stops pay, a dear one makes one stop win.
+    from tests.strategy_helpers import make_fit
+
+    fit = make_fit(
+        compounds=("HARD", "MEDIUM", "SOFT"),
+        offsets={"MEDIUM": -0.6, "SOFT": -1.2},
+        betas={"HARD": 0.08, "MEDIUM": 0.12, "SOFT": 0.2},
+    )
+    race = make_race_model(fit=fit)
+    cheap = _optimise(with_overrides(race, pit_loss_s=10.0)).rows[0].strategy
+    dear = _optimise(with_overrides(race, pit_loss_s=40.0)).rows[0].strategy
+    assert cheap.n_stops > dear.n_stops
+
+
+def test_sc_multiplier_zero_reaches_the_monte_carlo_stage() -> None:
+    race = make_race_model(sc_rate=0.05, vsc_rate=0.05, p_lap1=0.2)
+    rows = _optimise(with_overrides(race, sc_multiplier=0.0)).rows
+    for row in rows:
+        assert row.mean == pytest.approx(row.mean_no_sc)
+    busy = _optimise(race).rows
+    assert any(r.mean != pytest.approx(r.mean_no_sc) for r in busy)
+
+
+def test_multiplier_zero_in_model_mode_equals_off() -> None:
+    race = make_race_model(sc_rate=0.05, vsc_rate=0.05, p_lap1=0.2)
+    plans = _plans("M-20-H", "S-15-H")
+    np.testing.assert_array_equal(
+        distribution(with_overrides(race, sc_multiplier=0.0), plans, 300, 1, "model"),
+        distribution(race, plans, 300, 1, "off"),
+    )
+
+
+@pytest.mark.parametrize("mode", ["forced", "replay"])
+def test_fixed_scenarios_ignore_the_multiplier(mode) -> None:
+    from dataclasses import replace
+
+    from tyresim.features.race_facts import ScEvent
+
+    race = replace(make_race_model(sc_rate=0.02, vsc_rate=0.02), sc_events=(ScEvent("SC", 18, 21),))
+    plans = _plans("M-20-H", "S-15-H")
+    np.testing.assert_array_equal(
+        distribution(race, plans, 300, 1, mode),
+        distribution(with_overrides(race, sc_multiplier=3.0), plans, 300, 1, mode),
+    )
+
+
+def test_sc_probability_stays_a_probability() -> None:
+    race = with_overrides(make_race_model(sc_rate=0.4, vsc_rate=0.4), sc_multiplier=3.0)
+    assert sc_probability(race) == 1.0  # rates sum past 1 per lap: certainty, not above it
+
+
+def test_corrupt_race_facts_sidecar_is_an_app_error(tmp_path) -> None:
+    season = tmp_path / "race" / "2026"
+    season.mkdir(parents=True)
+    (season / "r01.joblib").write_bytes(b"x")
+    (season / "r01.json").write_text("{broken", encoding="utf-8")
+    with pytest.raises(AppDataError):
+        available_races(tmp_path)
+
+
+def test_every_shipped_deg_model_has_its_laps() -> None:
+    cfg = _repo_settings()
+    for race in (r for r in available_races(cfg.artifacts_dir) if r.has_deg):
+        view = load_deg(cfg, race.season, race.round)
+        assert view.laps is not None, f"{race.season} R{race.round}: data/features not shipped"
+        assert view.summary is not None, f"{race.season} R{race.round}: not in fits.json"
+        assert len(view.laps) == view.summary["model_ready_laps"]

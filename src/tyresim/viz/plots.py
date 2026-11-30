@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import plotly.graph_objects as go
+from plotly.colors import qualitative
 
 from tyresim.models.degradation import DegFit, deg_curve, design_matrix, predict
 
@@ -43,11 +44,27 @@ def tyre_effect(fit: DegFit, df: pd.DataFrame) -> np.ndarray:
     return df["lap_time_s"].to_numpy() - predict(fit.spec, fit.params, df) + tyre
 
 
-def deg_curve_figure(fit: DegFit, df: pd.DataFrame, level: float = 0.8) -> go.Figure:
-    """Fitted degradation curve per compound, bootstrap band, clean laps by driver."""
+# Qualitative palette for colouring laps by car (26 distinct colours, a full grid).
+DRIVER_COLOURS: tuple[str, ...] = tuple(qualitative.Alphabet)
+
+
+def deg_curve_figure(
+    fit: DegFit, df: pd.DataFrame, level: float = 0.8, *, colour_by_driver: bool = False
+) -> go.Figure:
+    """Fitted degradation curve per compound, bootstrap band, clean laps.
+
+    Laps are coloured by compound, or by car (colour_by_driver), which shows
+    whether one driver's laps sit apart from the curve; the curves and bands
+    always keep the compound colours.
+    """
     fig = go.Figure()
     data = df[df["compound"].isin(fit.spec.compounds)]
     effect = tyre_effect(fit, data)
+    # One colour per car of this race (a grid is at most 22-24 cars, the palette has 26).
+    car_colour = {
+        int(d): DRIVER_COLOURS[i % len(DRIVER_COLOURS)]
+        for i, d in enumerate(sorted(data["driver_number"].unique()))
+    }
     tail = (1.0 - level) / 2.0
     for compound in fit.spec.compounds:
         colour = COMPOUND_COLOURS.get(compound, "#1f77b4")
@@ -58,14 +75,16 @@ def deg_curve_figure(fit: DegFit, df: pd.DataFrame, level: float = 0.8) -> go.Fi
         # Compact encodings (int16 ages and car numbers, float32 seconds) keep a
         # season's page a few hundred KB: float64 plus a "car N" string per
         # point doubled it, with no visible difference at plotting precision.
+        cars = sub["driver_number"].to_numpy(dtype=np.int16)
+        point_colour: Any = [car_colour[int(d)] for d in cars] if colour_by_driver else colour
         fig.add_trace(
             go.Scatter(
                 x=sub["tyre_age"].to_numpy(dtype=np.int16),
                 y=effect[rows].astype(np.float32),
                 mode="markers",
-                marker={"size": 5, "opacity": 0.35, "color": colour},
+                marker={"size": 5, "opacity": 0.35, "color": point_colour},
                 name=f"{label} laps",
-                customdata=sub["driver_number"].to_numpy(dtype=np.int16),
+                customdata=cars,
                 hovertemplate="age %{x}: %{y:.2f} s (car %{customdata})<extra></extra>",
             )
         )
@@ -244,7 +263,8 @@ def distribution_figure(
     paired=False: each plan's race time relative to the best median, so the
     axis reads "seconds slower" rather than a two-hour total. Safety Cars
     move every plan together, so these boxes are wide and overlap.
-    paired=True: race by race, each plan minus the first plan (the best):
+    paired=True: race by race, each plan minus the first plan (the caller
+    passes the recommended plan first):
     the shared Safety Car swing cancels and what is left is the difference
     the choice of plan makes, which is what a strategist compares.
     """
@@ -352,7 +372,7 @@ def sc_sensitivity_figure(rows: list[tuple[str, float, float, float]]) -> go.Fig
     """Mean race time per plan with Safety Cars off, modelled and one forced.
 
     rows: (label, mean with no SC, mean with modelled SC, mean with one SC forced),
-    each relative to the best plan in that column.
+    absolute mean race times; each column is plotted relative to its own best plan.
     """
     fig = go.Figure()
     labels = [r[0] for r in rows]

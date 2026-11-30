@@ -31,4 +31,6 @@ if adrs:
         )
         with st.expander(title):
             st.markdown(text)
+else:
+    st.warning("docs/adr/ is missing from this deployment, so the design decisions can't be shown.")
 footer()

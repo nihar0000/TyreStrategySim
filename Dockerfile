@@ -45,7 +45,7 @@ COPY app/ app/
 COPY .streamlit/ .streamlit/
 
 ENV PATH="/app/.venv/bin:$PATH"
-ENV PYTHONPATH="/app/src:$PYTHONPATH"
+ENV PYTHONPATH=/app/src
 # Never buffer stdout/stderr so logs appear in Docker without delay
 ENV PYTHONUNBUFFERED=1
 
@@ -53,6 +53,7 @@ USER appuser
 
 EXPOSE 8501
 
-# Default: the Streamlit app on port 8501. For the CLI:
-#   docker run --rm --entrypoint tyresim <image> optimise --season 2026 --circuit japan
+# Default: the Streamlit app on port 8501. For the CLI (the baked-in reports/ is
+# read-only for the non-root user, so write runs elsewhere with --out):
+#   docker run --rm --entrypoint tyresim <image> optimise --season 2026 --circuit japan --out /tmp/strategy
 ENTRYPOINT ["python", "-m", "streamlit", "run", "app/Home.py", "--server.port=8501", "--server.address=0.0.0.0"]

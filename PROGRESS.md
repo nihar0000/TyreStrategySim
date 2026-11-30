@@ -532,8 +532,50 @@ the stacked PRs later.
   dominated by the Safety Car swing that every plan shares, which hides the plan differences.
 - 📝 Pit windows are drawn as each plan's stints with window bands, not a heatmap: the same
   information, and it reads like a strategy chart.
-- 📝 App UI ranges (n_sims 1k–10k, default 2k; SC multiplier 0–3) are named constants in
-  `app/_shared.py`, not config. They are widget limits, not model thresholds.
+- 📝 App UI ranges (n_sims 1k–10k, default 2k; SC multiplier 0–3; pit-loss input 5–60 s) are
+  named constants in `app/_shared.py`, not config. They are widget limits, not model thresholds.
+- 📝 The spec's "SC-sensitivity toggle" is delivered as a chart of all three scenarios side by
+  side (no SC / modelled / one forced), the "Rank, no SC / one SC" table column, and an SC-mode
+  selector for the distribution chart. The SC multiplier changes the modelled risk only.
+
+### PR review (`/pr-review-toolkit:review-pr`, 4 agents: code, silent failures, tests, comments)
+All README and model-card numbers were re-derived from `reports/` and matched. Fixed:
+- **Missing or bad data is now visible, not silent:**
+  - Degradation no longer says "No physics flags" when the race isn't in fits.json; it falls back
+    to the artifact's flag codes and warns;
+  - an unreadable artifact or laps file shows an error, not a traceback;
+  - a missing fits.json is reported as "unknown", not "none skipped";
+  - Home handles a None regret median and missing backtest reports;
+  - the selector lists races it leaves out and why;
+  - replay mode says how many real periods it replays, or that there were none.
+- **Strategy page:**
+  - the baseline's own row no longer shows "0 %" for P(beats baseline), and it is labelled;
+  - the pit-loss input is clamped and warns outside the 10–40 s check;
+  - the distribution and gap calculations are inside the error handling;
+  - widgets are keyed;
+  - P(any SC) stays at or below 1 when the scaled rates sum past 1 per lap. A new test caught the
+    old formula giving 0 there.
+- **Degradation laps can be coloured by driver** (spec §10). The band text now comes from the fit
+  (number of draws), not a typed 200.
+- **Docker:** the CLI example writes with `--out` (reports/ is read-only for the non-root user),
+  and `PYTHONPATH=/app/src`.
+- **Docs:**
+  - model card: race exclusion (disruption only), the SC multiplier (config) vs the VSC
+    multiplier (data), predictive intervals vs the average-curve band, versioning, skip reasons;
+  - Backtest page scope, the "model race time" wording, configs/ listed as read.
+- **Tests added:**
+  - the pit-loss override changes the recommended stop count;
+  - SC multiplier 0 makes mean = mean with no SC in the Monte Carlo stage;
+  - multiplier 0 equals "off", and forced/replay ignore the multiplier;
+  - page runs with a no-baseline race, a race that can't be simulated, every SC mode, laps
+    missing, and driver colours;
+  - every shipped deg model has its laps, and they are the rows it was fitted on;
+  - the loopback guard still blocks other addresses, with proxy variables cleared.
+- **Deferred:**
+  - pin the uv image in the Dockerfile;
+  - raise the `streamlit>=1.40` floor (the pages use 1.4x+ APIs; the lock pins 1.67.0);
+  - mark races without a pit-loss model as unsimulable before loading them (the page shows why
+    today).
 
 ## Phase 6
 (not started)

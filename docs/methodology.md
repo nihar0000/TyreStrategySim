@@ -617,14 +617,19 @@ artifacts and reports. It never fits a model or calls an API.
   - the **Safety Car risk multiplier** scales the per-lap and lap-1 risk (§4), capped at
     certainty. 0 gives a race with no neutralisations, and 2 means "twice as likely as history
     suggests". Safety Car risk is the least certain input, so checking whether the ranking
-    survives a calmer or busier race is how a strategist judges a plan's robustness;
+    survives a calmer or busier race is how a strategist judges a plan's robustness. It
+    changes the modelled risk only: the "one Safety Car forced" and "replay" scenarios are
+    fixed by definition and ignore it;
   - the **pit-loss override** replaces the race's median green-flag stop cost (§3). The spread
-    and the slow-stop tail are kept. The trade between one and two stops hinges on this number.
+    and the slow-stop tail are kept; the median itself is then treated as known, so its
+    estimation uncertainty is dropped. The trade between one and two stops hinges on this number.
 
   The **distribution chart** shows each plan race by race against the best plan by default,
   using the same simulated races. A Safety Car slows every plan together, so the raw race-time
   boxes are wide and overlap. The race-by-race gap removes that shared swing and leaves the
   difference the plan itself makes (common random numbers, §5). The **lap-by-lap gap chart**
   uses expected values (no noise, no Safety Car), so it adds up exactly to the stage-1
-  expected times that the ranking starts from.
+  expected times that the ranking starts from. It is drawn against the most common real plan,
+  so its end value differs from the table's "gap to best", which is a Monte Carlo mean (with
+  Safety Cars) against the best plan.
 - **Backtest**: the season reports of §7, interactive.

@@ -11,7 +11,7 @@ data, config and seed reproduces them exactly.
 | What it is | A per-race lap-time model that separates tyre degradation from fuel burn and track evolution, plus a Monte Carlo race simulator and a strategy optimiser built on it |
 | Outputs | Degradation curves per race × compound with bootstrap intervals; ranked pit strategies with mean, P10/P50/P90, CVaR-90, P(beats the most common real plan), Safety Car sensitivity and pit windows |
 | Seasons | 2024, 2025, 2026, each modelled separately (the 2026 regulation reset means the regimes are never pooled) |
-| Version | Degradation, pit-loss, race-facts and backtest artifacts carry their model version and data/config hashes in JSON sidecars; the registry refuses mismatched versions |
+| Version | Degradation, pit-loss and race-facts artifacts carry their model version, data and config hashes and git SHA in JSON sidecars, and the registry refuses schema mismatches; backtest reports record their version, config hash and seed |
 | Code | `src/tyresim/` · decisions in `docs/adr/` · method in `docs/methodology.md` |
 
 ## Intended use
@@ -33,13 +33,16 @@ position or traffic effects (overtaking, undercut, overcut).
 - **Cleaning.** Every rule is a flag column, and no rows are silently dropped. The rules remove
   in/out laps, lap 1, non-green laps (SC/VSC/red/yellow), deleted laps, traffic laps (gap to the
   car ahead below 1.5 s), non-dry compounds and rolling-median outliers (k × MAD). A race that
-  loses too many laps is excluded from fitting. Per-rule shares are in each season's
+  loses more than 50 % of its laps to disruption (Safety Car/VSC/red/yellow, missing data,
+  rain) is excluded from fitting; traffic and outlier removals don't count towards that
+  (ADR 0002). Per-rule shares are in each season's
   `cleaning_report.json`.
 - **Coverage.**
   - Races fitted / skipped: 20 / 4 in 2024; 20 / 3 in 2025 (plus 1 not ingested: 2025 Round 1,
-    whose stint data fails schema validation); 17 / 4 in 2026.
-  - The skipped races are wet or disrupted, unfinished at ingest time, or too weakly identified
-    (2024 Monaco).
+    whose stint data fails schema validation); 17 / 4 in 2026 (plus 2 not ingested: R22 and R23
+    were not finished at ingest time).
+  - The skipped races are wet or disrupted, plus 2024 Monaco (too weakly identified: only 178 of
+    1,000 bootstrap attempts separated fuel from tyre age).
 
 ## Model
 
@@ -53,8 +56,10 @@ position or traffic effects (overtaking, undercut, overcut).
   stint are correlated. Slopes are partially pooled towards the season mean for the same Pirelli
   C-number, weighted by precision.
 - **Pit loss.** Measured per circuit from in/out-lap pairs against a fuel-corrected reference.
-  There is a slow-stop tail, and SC/VSC multipliers are taken from data where enough stops exist,
-  otherwise from config (the source is recorded).
+  There is a slow-stop tail. Under a VSC the stop's share of the green cost is measured from data
+  when the season has enough such stops (otherwise config); under a Safety Car it is the
+  configured 0.4, because lap times can't measure it reliably (methodology §3.3). The source is
+  recorded.
 - **Safety Car / VSC.** A per-lap hazard with a lap-1 bump: the season rate scaled by the venue's
   history in the other seasons, never the race's own Safety Cars (ADR 0008). Event durations are
   empirical.
@@ -101,8 +106,9 @@ degradation slope, softer degrading slower than harder, pit loss outside 10–40
 - **Hindsight.** A race is simulated with its own fitted tyre curves and pit loss, which tests
   the optimiser rather than a pre-race forecast. Fitting on Friday practice is the planned next
   step.
-- **Intervals under-cover** (68–75 % against a nominal 80 %): the uncertainty shown is somewhat
-  too narrow.
+- **Predictive intervals under-cover** (68–75 % against a nominal 80 %), so stint-to-stint spread
+  is somewhat underestimated. The bands on the degradation plots are the uncertainty of the
+  *average* curve, not where an individual stint will fall.
 - **Soft-heavy recommendations** drive the largest regrets (for example 2026 Barcelona and
   Monaco). In 2026 the softer compound degraded faster in only 13 of 26 compound pairs, against
   19/25 in 2024. That is treated as real tyre behaviour and flagged, not forced (methodology

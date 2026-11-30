@@ -10,7 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import streamlit as st  # noqa: E402
 
 from _shared import footer, settings  # noqa: E402
-from tyresim.eval.backtest_report import ReportError, figures, load_inputs  # noqa: E402
+from tyresim.eval.backtest_report import (  # noqa: E402
+    ReportError,
+    _rate,
+    figures,
+    load_inputs,
+)
 
 st.set_page_config(page_title="F1 Tyre Strategy Simulator", page_icon="🏁", layout="wide")
 
@@ -27,8 +32,8 @@ st.markdown(
 cfg = settings()
 
 
-def _rate(d: dict) -> str:
-    return f"{d['hits'] / d['judged']:.0%}" if d["judged"] else "-"
+def _sec(value: float | None) -> str:
+    return "-" if value is None else f"{value:+.1f} s"
 
 
 st.subheader("Hindsight backtest: the recommendation vs what the top 10 did")
@@ -50,13 +55,13 @@ for season, inputs in loaded.items():
     cols[0].metric(f"{season}: races", s["n_races"])
     cols[1].metric(
         "Median regret",
-        f"{s['regret_model']['median_s']:+.1f} s",
+        _sec(s["regret_model"]["median_s"]),
         help="Simulated race time of a top-10 finisher's real plan minus the recommended "
         "plan's, on the same simulated races; median over drivers, then over races.",
     )
     cols[2].metric(
         "Regret, real SCs",
-        f"{s['regret_replay']['median_s']:+.1f} s",
+        _sec(s["regret_replay"]["median_s"]),
         help="The same, with the race's real Safety Cars replayed in every simulated race.",
     )
     cols[3].metric(
@@ -67,7 +72,13 @@ for season, inputs in loaded.items():
     )
     cols[4].metric("Stop count agrees", _rate(s["stop_agreement"]))
 
-if loaded:
+if not loaded:
+    st.warning(
+        "No backtest reports in this deployment (reports/backtest/). "
+        "Run `tyresim backtest --season <year>`."
+    )
+else:
+    st.caption("A dash means no race of that season could be judged on that measure.")
     latest = max(loaded)
     st.plotly_chart(figures(loaded[latest])[0], width="stretch")
 

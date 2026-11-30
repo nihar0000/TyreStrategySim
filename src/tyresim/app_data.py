@@ -16,7 +16,8 @@ nothing else (with_overrides):
   - a pit-loss override replaces this race's median green stop cost (the
     spread and slow-stop tail stay). Why: pit-lane changes (speed limit,
     lane length) or a different garage position shift that cost, and the
-    trade between one and two stops hinges on it.
+    trade between one and two stops hinges on it. The median is then treated as
+    known, so its estimation uncertainty is dropped.
 """
 
 from __future__ import annotations
@@ -116,6 +117,7 @@ class DegView:
     """Everything the Degradation page shows for one race."""
 
     fit: DegFit
+    flags: tuple[str, ...]  # physics-flag codes from the artifact's sidecar (always present)
     laps: pd.DataFrame | None  # the rows the model was fitted on; None if not shipped
     summary: dict[str, Any] | None  # this race's entry in reports/deg/<season>/fits.json
     validation: dict[str, Any] | None  # this race's entry in validation.json
@@ -135,25 +137,35 @@ def load_deg(cfg: Settings, season: int, round_num: int) -> DegView:
         msg = f"{season} R{round_num} has no degradation model"
         raise AppDataError(msg)
     try:
-        fit, _ = load_artifact(path, KIND_RACE, DegFit)
+        fit, meta = load_artifact(path, KIND_RACE, DegFit)
     except ArtifactError as exc:
         raise AppDataError(str(exc)) from exc
     laps_path = features_laps_path(cfg.data_dir, season, round_num)
-    laps = model_frame(read_parquet(laps_path)) if laps_path.exists() else None
+    laps = None
+    if laps_path.exists():
+        try:
+            laps = model_frame(read_parquet(laps_path))
+        except (OSError, ValueError, KeyError) as exc:  # pyarrow errors are ValueErrors
+            msg = f"{laps_path} is unreadable: {type(exc).__name__}: {exc}"
+            raise AppDataError(msg) from exc
     deg_dir = cfg.reports_dir / "deg" / str(season)
     return DegView(
         fit=fit,
+        flags=tuple(meta.flags),
         laps=laps,
         summary=_race_entry(_read_json(deg_dir / "fits.json"), round_num),
         validation=_race_entry(_read_json(deg_dir / "validation.json"), round_num),
     )
 
 
-def deg_skipped(cfg: Settings, season: int) -> list[tuple[str, str]]:
-    """(race, why) for every race of the season without a degradation model."""
+def deg_skipped(cfg: Settings, season: int) -> list[tuple[str, str]] | None:
+    """(race, why) for every race of the season without a degradation model.
+
+    None when the season's fits.json isn't there: "unknown", not "none skipped".
+    """
     fits = _read_json(cfg.reports_dir / "deg" / str(season) / "fits.json")
     if fits is None:
-        return []
+        return None
     rows = [(f"R{r}", str(why)) for r, why in fits.get("not_ingested", {}).items()]
     rows += [
         (f"R{r['round']} {r['race_name']}", str(r["skipped"]))
@@ -238,8 +250,15 @@ def with_overrides(
 
 
 def sc_probability(race: RaceModel) -> float:
-    """P(at least one Safety Car or VSC) under the race's (possibly scaled) risk."""
-    return race.hazard.p_any(race.n_laps)
+    """P(at least one Safety Car or VSC) under the race's (possibly scaled) risk.
+
+    Same formula as ScHazard.p_any (per-lap SC and VSC rates added, overlaps
+    ignored), but with that per-lap sum capped at 1: a scaled-up risk can push
+    it past 1, where p_any's power term stops being a probability.
+    """
+    h = race.hazard
+    per_lap = min(1.0, sum(h.rate.values()))
+    return 1.0 - (1.0 - h.p_lap1) * (1.0 - per_lap) ** max(race.n_laps - 1, 0)
 
 
 def distribution(

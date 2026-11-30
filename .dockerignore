@@ -1,5 +1,5 @@
 # Keep the build context small: the image needs src/, app/, configs/,
-# artifacts/, reports/, docs/, data/features/ and the lock files only.
+# artifacts/, reports/, docs/, data/features/, .streamlit/, pyproject.toml and uv.lock only.
 .git
 .venv
 **/__pycache__

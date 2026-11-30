@@ -38,7 +38,8 @@ jobs:
 
       - name: App requirements match uv.lock
         # Streamlit Community Cloud installs app/requirements.txt; it must be
-        # the locked dependency set. Regenerate with the command below.
+        # the locked dependency set. Regenerate it with the uv export command in
+        # CLAUDE.md (same flags, plus -o app/requirements.txt).
         run: >-
           uv export --frozen --no-dev --no-hashes --no-emit-project --no-header
           | diff - app/requirements.txt

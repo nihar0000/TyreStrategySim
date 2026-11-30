@@ -26,7 +26,9 @@ from tyresim.eval.backtest_report import (  # noqa: E402
 st.set_page_config(page_title="Backtest", page_icon="🏁", layout="wide")
 st.title("Hindsight backtest")
 st.markdown(
-    "For every dry race with an official result, the optimiser's recommendation is compared "
+    "For every dry race the simulator can model (an official result and enough green-flag "
+    "stops to measure pit loss; the others are listed below), the optimiser's recommendation "
+    "is compared "
     "with the plans the **top 10 finishers** actually ran: did they stop inside the model's "
     "pit window, and how much slower (in simulated race time) was their plan than the "
     "recommendation? That difference is the **regret**."

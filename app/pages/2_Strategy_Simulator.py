@@ -14,7 +14,11 @@ from _shared import (  # noqa: E402
     N_SIMS_DEFAULT,
     N_SIMS_MAX,
     N_SIMS_STEP,
+    PIT_LOSS_INPUT_MAX_S,
+    PIT_LOSS_INPUT_MIN_S,
+    PIT_LOSS_INPUT_STEP_S,
     SC_MULTIPLIER_MAX,
+    SC_MULTIPLIER_STEP,
     footer,
     pick_race,
     race_model,
@@ -29,7 +33,7 @@ from tyresim.app_data import (  # noqa: E402
 from tyresim.sim.engine import SimulationError  # noqa: E402
 from tyresim.sim.optimise import OptimiseError, OptimiseResult, optimise  # noqa: E402
 from tyresim.sim.race import RaceModel, RaceModelError  # noqa: E402
-from tyresim.sim.strategy import Strategy  # noqa: E402
+from tyresim.sim.strategy import Strategy, StrategyError  # noqa: E402
 from tyresim.viz.plots import (  # noqa: E402
     cumulative_gap_figure,
     distribution_figure,
@@ -48,7 +52,7 @@ st.markdown(
 
 cfg = settings()
 SC_MODE_HELP = {
-    "model": "random Safety Cars and VSCs from this circuit's fitted risk",
+    "model": "random Safety Cars and VSCs (season risk adjusted for this venue's history)",
     "off": "no neutralisations",
     "forced": "exactly one Safety Car per race, at a random lap",
     "replay": "the race's real Safety Car / VSC periods, in every simulated race",
@@ -116,30 +120,41 @@ except RaceModelError as exc:
     st.stop()
 
 with st.sidebar.form("sim-controls"):
-    n_sims = st.slider("Simulated races", N_SIMS_STEP, N_SIMS_MAX, N_SIMS_DEFAULT, N_SIMS_STEP)
+    n_sims = st.slider(
+        "Simulated races", N_SIMS_STEP, N_SIMS_MAX, N_SIMS_DEFAULT, N_SIMS_STEP, key="sim-n-sims"
+    )
     sc_mult = st.slider(
         "Safety Car risk multiplier",
         0.0,
         SC_MULTIPLIER_MAX,
         1.0,
-        0.25,
-        help="Scales this circuit's fitted per-lap Safety Car / VSC risk. 0 = a clean race.",
+        SC_MULTIPLIER_STEP,
+        help="Scales this circuit's fitted per-lap Safety Car / VSC risk (the 'model' mode "
+        "the ranking uses). 0 = a clean race. 'forced' and 'replay' ignore it.",
+        key="sim-sc-mult",
     )
-    use_pit = st.checkbox("Override pit loss")
+    use_pit = st.checkbox("Override pit loss", key="sim-use-pit")
+    fitted_pit = float(base_race.pit.median_s)
     pit_value = st.number_input(
         "Median pit loss (s)",
-        min_value=5.0,
-        max_value=60.0,
-        value=round(float(base_race.pit.median_s), 1),
-        step=0.5,
+        min_value=PIT_LOSS_INPUT_MIN_S,
+        max_value=PIT_LOSS_INPUT_MAX_S,
+        # Clamped so an implausible fitted value can't break the widget; the
+        # page warns about it below.
+        value=round(min(max(fitted_pit, PIT_LOSS_INPUT_MIN_S), PIT_LOSS_INPUT_MAX_S), 1),
+        step=PIT_LOSS_INPUT_STEP_S,
         help="Time lost by a green-flag stop vs staying out (pit lane + stationary).",
+        key="sim-pit",
     )
-    max_stops = st.select_slider("Most stops", options=[1, 2, 3], value=cfg.max_stops)
-    seed = int(st.number_input("Seed", min_value=0, value=cfg.random_seed, step=1))
+    max_stops = st.select_slider(
+        "Most stops", options=[1, 2, 3], value=cfg.max_stops, key="sim-max-stops"
+    )
+    seed = int(st.number_input("Seed", min_value=0, value=cfg.random_seed, step=1, key="sim-seed"))
     sc_mode = st.selectbox(
         "Safety Cars in the distribution chart",
         list(SC_MODE_HELP),
         format_func=lambda m: f"{m}: {SC_MODE_HELP[m]}",
+        key="sim-sc-mode",
     )
     st.form_submit_button("Simulate", type="primary")
 
@@ -151,6 +166,12 @@ cols[0].metric("Laps", race.n_laps)
 cols[1].metric("Compounds", " / ".join(c[0] for c in race.compounds))
 cols[2].metric("Median pit loss", f"{race.pit.median_s:.1f} s")
 cols[3].metric("P(Safety Car or VSC)", f"{sc_probability(race):.0%}")
+if not cfg.pit_loss_min_s <= base_race.pit.median_s <= cfg.pit_loss_max_s:
+    st.warning(
+        f"The fitted median pit loss ({base_race.pit.median_s:.1f} s) is outside the plausible "
+        f"{cfg.pit_loss_min_s:g}-{cfg.pit_loss_max_s:g} s band; "
+        "treat this race's results with care."
+    )
 if race.excluded_compounds:
     st.info(
         "Not in the search: "
@@ -168,13 +189,18 @@ best = result.rows[0]
 base = result.baseline
 st.success(
     f"**Recommended: {best.strategy.label}** ({best.strategy.n_stops} stop"
-    f"{'s' if best.strategy.n_stops > 1 else ''}), expected race time {_clock(best.mean)} "
-    f"(P10-P90 {_clock(best.p10)} to {_clock(best.p90)})."
+    f"{'s' if best.strategy.n_stops > 1 else ''}), expected model race time {_clock(best.mean)} "
+    f"(P10-P90 {_clock(best.p10)} to {_clock(best.p90)}; no standing start, so compare plans, "
+    "not the clock with the real race)."
     + (
-        f" It beats the most common real plan, {base.strategy.label}, in "
+        ""
+        if base is None
+        else " It is the most common real plan here."
+        if base.strategy == best.strategy
+        else f" It beats the most common real plan, {base.strategy.label}, in "
         f"{best.p_beats_baseline:.0%} of simulated races."
-        if base is not None and best.p_beats_baseline is not None and base is not best
-        else ""
+        if best.p_beats_baseline is not None
+        else f" The most common real plan was {base.strategy.label}."
     )
 )
 if base is None:
@@ -185,14 +211,21 @@ elif result.baseline_note:
 table = pd.DataFrame(
     [
         {
-            "Plan": s.strategy.label,
+            "Plan": (
+                f"{s.strategy.label} (baseline)"
+                if base is not None and s.strategy == base.strategy
+                else s.strategy.label
+            ),
             "Stops": s.strategy.n_stops,
             "Mean": _clock(s.mean),
             "Gap to best (s)": round(s.mean - best.mean, 1),
             "Gap P10 / P90 (s)": f"{s.gap_p10:+.1f} / {s.gap_p90:+.1f}",
             "Spread P10-P90 (s)": round(s.p90 - s.p10, 1),
             "Bad-case CVaR-90 (s)": round(s.cvar90 - best.mean, 1),
-            "P(beats baseline)": None if s.p_beats_baseline is None else s.p_beats_baseline,
+            # The baseline's own row would read 0 % (it never beats itself): left blank.
+            "P(beats baseline)": (
+                None if base is not None and s.strategy == base.strategy else s.p_beats_baseline
+            ),
             "Rank, no SC / one SC": f"{s.rank_no_sc} / {s.rank_forced_sc}",
             "Pit windows (in-laps)": ", ".join(
                 f"stop {w.stop}: {w.first}-{w.last}" for w in result.windows_for(s.strategy.family)
@@ -219,7 +252,33 @@ shown = list(result.rows[:5])
 if base is not None and base not in shown:
     shown.append(base)
 labels = tuple(s.strategy.label for s in shown)
-times = _distribution(entry.season, entry.round, labels, n_sims, seed, sc_mode, sc_mult, pit_loss)
+try:
+    times = _distribution(
+        entry.season, entry.round, labels, n_sims, seed, sc_mode, sc_mult, pit_loss
+    )
+    reference = base.strategy if base is not None else best.strategy
+    gaps = cumulative_gaps(race, [s.strategy for s in result.rows[:3]], reference)
+except (SimulationError, StrategyError) as exc:
+    st.error(f"Couldn't draw the distribution: {exc}")
+    footer()
+    st.stop()
+if sc_mode == "replay":
+    events = race.sc_events
+    if events:
+        st.caption(
+            f"Replaying the race's {len(events)} real neutralisation period(s): "
+            + ", ".join(f"{e.kind} laps {e.start_lap}-{e.end_lap}" for e in events)
+            + ". The ranking above uses the modelled Safety Car risk."
+        )
+    else:
+        st.info(
+            "This race has no recorded Safety Car / VSC periods, so replay is the same as "
+            "'off'. The ranking above uses the modelled risk."
+        )
+elif sc_mode != "model":
+    st.caption(
+        f"This chart uses Safety Cars '{sc_mode}'; the ranking above uses the modelled risk."
+    )
 view = st.radio(
     "Distribution view",
     ["Gap to the best plan, race by race", "Race time"],
@@ -236,8 +295,6 @@ st.plotly_chart(
     ),
     width="stretch",
 )
-reference = base.strategy if base is not None else best.strategy
-gaps = cumulative_gaps(race, [s.strategy for s in result.rows[:3]], reference)
 st.plotly_chart(cumulative_gap_figure(gaps, reference.label), width="stretch")
 
 plans = [
