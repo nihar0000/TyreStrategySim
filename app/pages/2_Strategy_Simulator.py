@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import numpy as np  # noqa: E402, TC002
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
@@ -96,7 +97,7 @@ def _distribution(
     sc_mode: str,
     sc_mult: float,
     pit_loss: float | None,
-):
+) -> np.ndarray:
     race = _overridden(season, round_num, sc_mult, pit_loss)
     return distribution(race, [Strategy.parse(x) for x in labels], n_sims, seed, sc_mode)
 
@@ -226,15 +227,19 @@ table = pd.DataFrame(
             "P(beats baseline)": (
                 None if base is not None and s.strategy == base.strategy else s.p_beats_baseline
             ),
-            "Rank, no SC / one SC": f"{s.rank_no_sc} / {s.rank_forced_sc}",
+            "Rank, no SC / one SC": (
+                "-" if s.rank_no_sc is None else f"{s.rank_no_sc} / {s.rank_forced_sc}"
+            ),
             "Pit windows (in-laps)": ", ".join(
                 f"stop {w.stop}: {w.first}-{w.last}" for w in result.windows_for(s.strategy.family)
             ),
         }
-        for s in result.rows
+        # The baseline gets its own row when it isn't the best of its sequence, so its
+        # gap, spread and CVaR are shown next to the plans it is compared with.
+        for s in [*result.rows, *([base] if base is not None and base not in result.rows else [])]
     ]
 )
-st.subheader("Ranked plans (best of each compound sequence)")
+st.subheader("Ranked plans (best of each compound sequence, plus the baseline)")
 st.dataframe(
     table,
     hide_index=True,

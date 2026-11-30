@@ -110,7 +110,7 @@ degradation slope, softer degrading slower than harder, pit loss outside 10–40
   is somewhat underestimated. The bands on the degradation plots are the uncertainty of the
   *average* curve, not where an individual stint will fall.
 - **Soft-heavy recommendations** drive the largest regrets (for example 2026 Barcelona and
-  Monaco). In 2026 the softer compound degraded faster in only 13 of 26 compound pairs, against
+  Monaco). In 2026 the softer compound degraded faster in only 13 of 26 adjacent compound pairs, against
   19/25 in 2024. That is treated as real tyre behaviour and flagged, not forced (methodology
   §2.8). A gap-pooling fix was tested and left off (ADR 0010).
 - **Simplifications.**

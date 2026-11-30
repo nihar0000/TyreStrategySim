@@ -45,6 +45,7 @@ if race is not None:
         view = _deg(race.season, race.round)
     except AppDataError as exc:
         st.error(str(exc))
+        footer()
         st.stop()
     fit, summary = view.fit, view.summary
     compounds = list(fit.spec.compounds)

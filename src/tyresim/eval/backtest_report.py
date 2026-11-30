@@ -101,6 +101,10 @@ def _rate(d: dict[str, Any]) -> str:
     return f"{d['hits']}/{d['judged']} ({d['hits'] / d['judged']:.0%})"
 
 
+# Public name for callers outside the report (the Streamlit home page).
+rate_text = _rate
+
+
 def _yes(x: bool | None) -> str:
     return "-" if x is None else ("yes" if x else "no")
 

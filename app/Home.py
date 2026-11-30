@@ -12,9 +12,9 @@ import streamlit as st  # noqa: E402
 from _shared import footer, settings  # noqa: E402
 from tyresim.eval.backtest_report import (  # noqa: E402
     ReportError,
-    _rate,
     figures,
     load_inputs,
+    rate_text,
 )
 
 st.set_page_config(page_title="F1 Tyre Strategy Simulator", page_icon="🏁", layout="wide")
@@ -66,11 +66,11 @@ for season, inputs in loaded.items():
     )
     cols[3].metric(
         "In pit window",
-        _rate(s["window_hit_drivers"]),
+        rate_text(s["window_hit_drivers"]),
         help="Top-10 drivers whose stops fell inside the model's pit window "
         "for the compound sequence they ran.",
     )
-    cols[4].metric("Stop count agrees", _rate(s["stop_agreement"]))
+    cols[4].metric("Stop count agrees", rate_text(s["stop_agreement"]))
 
 if not loaded:
     st.warning(

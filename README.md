@@ -140,7 +140,7 @@ Re-running `fit` and `backtest` with the same data, config and seed gives byte-i
   telemetry. Some stint boundaries are a lap off. 2025 Round 1 is not ingested because its
   stint data fails schema validation.
 - **2026 regulation reset.** New cars and tyres mean little data per circuit, and seasons are
-  never pooled. In 2026 the softer compound degraded faster in only 13 of 26 compound pairs
+  never pooled. In 2026 the softer compound degraded faster in only 13 of 26 adjacent compound pairs
   (19/25 in 2024). That is flagged in every report rather than forced.
 - **Soft-heavy recommendations** are the largest source of disagreement with the teams. A
   pooling fix was tried and rejected because it didn't help ([ADR 0010](docs/adr/0010-fresh-tyre-gap-pooling-and-order-guard.md)).

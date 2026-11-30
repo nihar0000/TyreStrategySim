@@ -521,6 +521,25 @@ the stacked PRs later.
   match the reports.
 - ✅ Benchmark 0.15 s mean (budget 3 s).
 
+### QA (`qa-engineer`)
+- Verdict **PASS WITH ISSUES (minor only)**:
+  - lint, types and the full suite pass, with coverage at 96 % on models/ and sim/ and 97 %
+    overall;
+  - app/requirements.txt matches uv.lock;
+  - every README and model-card number matches reports/.
+- Minors fixed:
+  - the baseline gets its own table row when it isn't the best of its sequence;
+  - a public `rate_text` replaces the private `_rate` import on Home;
+  - a footer on the Degradation error path;
+  - a return type on `_distribution`;
+  - "adjacent compound pairs" wording.
+- Its 12 edge-case tests are committed (`tests/unit/test_app_data_edges.py`), including
+  `sc_probability` against the simulator's own draws, within 1.5 points.
+- Left as minor:
+  - `sc_probability` adds the SC and VSC rates per lap, so it slightly overstates the risk;
+  - the Dockerfile copies the whole local data/features folder;
+  - the test socket guard doesn't block DNS lookups.
+
 ### Phase 5 acceptance (PROJECT_SPEC §12)
 - ⏳ Public app URL: waiting on the owner (repo public, then Deploy on share.streamlit.io with
   `app/Home.py`).
