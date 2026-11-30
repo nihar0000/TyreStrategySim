@@ -178,6 +178,24 @@ def _build(**overrides: object) -> object:
 
 
 class TestBuild:
+    def test_replay_events_come_from_the_race_facts(self) -> None:
+        # Without this plumbing, replay scoring would silently simulate an
+        # all-green race and equal the no-Safety-Car regret.
+        from tyresim.models.safety_car import GREEN_STATE, SC_STATE, VSC_STATE
+        from tyresim.sim.engine import draw_race
+
+        facts = make_facts(
+            events=(("SC", 20, 23), ("VSC", 30, 31)),
+            baseline=Baseline((M, H), (25,), 10, 18),
+            stint_caps={H: 45, M: 38, S: 22},
+        )
+        race = _build(facts=facts)
+        assert race.sc_events == facts.sc_events
+        state = draw_race(race, 8, 3, "replay").state
+        assert (state[:, 19:23] == SC_STATE).all()
+        assert (state[:, 29:31] == VSC_STATE).all()
+        assert (state[:, :19] == GREEN_STATE).all() and (state[:, 31:] == GREEN_STATE).all()
+
     def test_pieces(self) -> None:
         race = _build()
         assert race.compounds == (H, M)
@@ -303,6 +321,42 @@ class TestLoad:
         race = load_race_model(2024, "1", Settings(artifacts_dir=art))
         assert race.beta_source == "race only (nothing to pool)"
         assert race.offset_source.startswith("gaps: race only")
+
+    def test_pooling_without_a_season_artifact_is_refused(self, art: Path) -> None:
+        # "Fix on" must not quietly run unpooled and still be labelled pooled.
+        cfg = Settings(artifacts_dir=art, sim_pool_offsets=True)
+        with pytest.raises(RaceModelError, match="no season degradation artifact"):
+            load_race_model(2024, "1", cfg)
+
+    def test_backtest_publishes_the_season_gaps(self, art: Path) -> None:
+        # QA: what the report's season-gap table (and ADR 0010's numbers) come from.
+        from tyresim.eval.backtest import season_gaps
+        from tyresim.models.pooling import PooledGap
+
+        cfg = Settings(artifacts_dir=art)
+        assert season_gaps(cfg, 2024) == ()  # no season artifact: nothing to publish
+        gaps = {
+            (3, 4): PooledGap(2024, (3, 4), 0.108, 0.0, True, ()),  # pooled, inverted
+            (1, 2): PooledGap(2024, (1, 2), 0.2, 0.01, False, ()),  # unpooled: never "inverted"
+            (2, 3): PooledGap(2024, (2, 3), -0.14, 0.012, True, ()),
+        }
+        season = SeasonDeg(2024, (1,), -0.05, {}, gaps)
+        meta = _meta(KIND_SEASON, 0, "season", model_version=SEASON_DEG_VERSION)
+        save_artifact(season, meta, season_artifact_path(art, 2024))
+        out = season_gaps(cfg, 2024)
+        assert [g["c_pair"] for g in out] == [[1, 2], [2, 3], [3, 4]]
+        by_pair = {tuple(g["c_pair"]): g for g in out}
+        assert by_pair[(1, 2)]["inverted"] is False and by_pair[(1, 2)]["tau2"] is None
+        assert by_pair[(3, 4)]["inverted"] is True and by_pair[(3, 4)]["season_mean_s"] == 0.108
+        assert by_pair[(2, 3)]["inverted"] is False and by_pair[(2, 3)]["pooled"] is True
+
+    def test_outdated_season_artifact_is_not_published_as_no_gaps(self, art: Path) -> None:
+        from tyresim.eval.backtest import BacktestError, season_gaps
+
+        meta = _meta(KIND_SEASON, 0, "season", model_version="deg-1")
+        save_artifact(SeasonDeg(2024, (1,), -0.05, {}), meta, season_artifact_path(art, 2024))
+        with pytest.raises(BacktestError, match="--models deg"):
+            season_gaps(Settings(artifacts_dir=art), 2024)
 
     def test_old_season_artifact_is_refused(self, art: Path) -> None:
         # A deg-season-1 artifact has no pooled gaps: refit rather than run without the fix.

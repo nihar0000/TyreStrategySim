@@ -45,8 +45,10 @@ regret, pit-window hit rate and stop-count agreement. Two choices decide what th
 
 - The headline numbers measure agreement with expert decisions under the same information about
   tyres. Low regret with real Safety Cars replayed and high regret with modelled ones points to
-  strategy driven by Safety Car luck. The opposite points to a model disagreement.
-- Known biases, reported per race: a real plan that started on a used set is simulated on new
+  a team plan that exploited Safety Car luck. The opposite (regret rising under replay) means the
+  real Safety Cars hurt the team's plan relative to the recommendation: bad luck, not a
+  disagreement. A model disagreement is high regret under **both** modes.
+- Known biases, reported per race: a real plan with any stint started on a used set is simulated on new
   tyres (it looks slightly better than it was), and a red flag is simulated as a Safety Car without
   its free tyre change.
 - Teams optimise position, not time, so positive regret isn't proof of a team error. That caveat

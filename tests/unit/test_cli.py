@@ -135,6 +135,15 @@ class TestIngest:
         assert seen["args"] == (2024, [1, 3])
         assert "Ingested 1 round(s), 0 failed" in result.output
 
+    def test_results_warning_is_printed(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from dataclasses import replace
+
+        warned = replace(_result("ok"), results_warnings=((1, "results not refreshed (down)"),))
+        monkeypatch.setattr("tyresim.data.ingest.ingest_season", lambda *a, **k: warned)
+        result = runner.invoke(app, ["ingest", "--season", "2024"])
+        assert result.exit_code == 0, result.output
+        assert "RESULTS WARNING  results not refreshed (down)" in result.output
+
     def test_any_failed_round_exits_1(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(
             "tyresim.data.ingest.ingest_season", lambda *a, **k: _result("ok", "failed")

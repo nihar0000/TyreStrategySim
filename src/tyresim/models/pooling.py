@@ -254,7 +254,9 @@ class PooledGap:
 
         Physically backwards, so it is not used as a shrinkage target (owner
         decision, 2026-11-27): the races keep their own gap, the order guard
-        still applies, and the pair is flagged season_gap_inverted.
+        still applies, and the pair is flagged season_gap_inverted. Only a
+        pooled pair (at least min_races races) is skipped and flagged; an
+        unpooled pair isn't pooled anyway, so it gets no flag.
         """
         return self.season_mean > 0.0
 

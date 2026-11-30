@@ -20,6 +20,14 @@ Choices made here, and why:
   - Compounds the degradation model couldn't fit at this race ("thin":
     too few clean laps) are left out of the strategy search and listed:
     thin data there usually means teams judged that tyre uncompetitive.
+  - Fresh-tyre offsets (ADR 0010, off by default): the gap between adjacent
+    compounds can be shrunk towards the season gap for the same C-number
+    pair (sim_pool_offsets), and an order guard can force soft <= medium <=
+    hard when new (sim_offset_order_guard). Both are off by default because
+    the backtest found they didn't improve agreement with the teams.
+  - The race's real Safety Car periods (sc_events) are carried for the
+    "replay" Safety Car mode, which the backtest uses to separate a team's
+    Safety Car luck from its plan (ADR 0011).
 """
 
 from __future__ import annotations
@@ -159,7 +167,8 @@ class RaceModel:
     flags: tuple[str, ...] = ()
     # The race's real SC / VSC / red-flag periods (sc_mode="replay", ADR 0011).
     sc_events: tuple[ScEvent, ...] = ()
-    offset_source: str = "race only"  # how the fresh-tyre offsets were set (ADR 0010)
+    # How the fresh-tyre offsets were set (ADR 0010); adjust_offsets writes the real text.
+    offset_source: str = "gaps: race only (pooling off); order guard off"
     # Per compound: share of draws the physical-order guard changed.
     offset_guard: Mapping[str, float] = field(default_factory=dict)
 
@@ -315,9 +324,12 @@ def adjust_offsets(
             out[:, cols] = guarded + sub[:, :1]
             shares = {comps[i]: float(x) for i, x in zip(cols, moved_share, strict=True)}
         changed = [f"{c} {x:.0%}" for c, x in shares.items() if x > 0]
-        parts.append(
-            "order guard changed " + ", ".join(changed) if changed else "order guard: no change"
-        )
+        if not cols:
+            parts.append("order guard: no searched compound to check")
+        elif changed:
+            parts.append("order guard changed " + ", ".join(changed))
+        else:
+            parts.append("order guard: no change")
     else:
         parts.append("order guard off")
     return OffsetAdjustment(out, "; ".join(parts), shares, tuple(inverted))
@@ -571,6 +583,14 @@ def load_race_model(
                 f"reads {SEASON_DEG_VERSION}; run `tyresim fit --season {season} --models deg`"
             )
             raise RaceModelError(msg)
+    if cfg.sim_pool_offsets and season_deg is None:
+        # Without this, "fix on" would quietly run unpooled and still be
+        # labelled "pooled gaps" in the backtest report.
+        msg = (
+            f"sim_pool_offsets is on but {season} has no season degradation artifact; "
+            f"run `tyresim fit --season {season} --models deg`"
+        )
+        raise RaceModelError(msg)
     try:
         history = load_all_race_facts(art)
         season_pit = load_pit_models(art, season)

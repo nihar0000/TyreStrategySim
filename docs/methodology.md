@@ -497,12 +497,14 @@ to change more than half of the draws is flagged `offset_order_guard`, so the ca
 disagreed with physics stay visible.
 
 **Result: the fix is off by default.** The backtest (§7) ran the optimiser with and without it.
-It didn't help: the median top-10 regret was 3.2 s with it vs 3.0 s without in 2024, 3.1 vs 3.2 s in
-2025 and 10.3 vs 8.9 s in 2026, and drivers stopped inside the model's pit window less often with it
-on in every season (39 % vs 44 %, 41 % vs 48 %, 45 % vs 54 %). The reason shows at 2026 Barcelona.
-There the soft fitted 0.41 s/lap slower than the hard when new and the medium 0.31 s/lap faster, so
-the guard pulled both to the hard's pace. That took away the medium's advantage rather than the
-soft's. The remaining soft preference comes from the slopes (in 2026 the softer tyres were fitted to
+It didn't help: drivers stopped inside the model's pit window less often with it on in every
+season (39 % vs 44 %, 41 % vs 48 %, 45 % vs 54 %), and the compound order matched the teams no more
+often. (Regret is scored in each variant's own tyre model, so it isn't a like-for-like comparison;
+for the record, the median was 3.2 vs 3.0 s in 2024, 3.1 vs 3.1 s in 2025 and 10.3 vs 8.9 s in
+2026.) The reason shows at 2026 Barcelona. There the soft fitted 0.41 s/lap slower than the hard
+when new and the medium 0.31 s/lap faster, so the guard changed about 60 % of both compounds' draws,
+pulling them towards the hard's pace. That takes away the medium's advantage as well as the soft's
+deficit. The remaining soft preference comes from the slopes (in 2026 the softer tyres were fitted to
 wear no faster than the harder ones, §2.8), not from the offsets. The switches
 (`sim_pool_offsets`, `sim_offset_order_guard`) stay, so the comparison can be re-run as data grows.
 
@@ -511,11 +513,12 @@ wear no faster than the harder ones, §2.8), not from the offsets. The switches
 - **Single car, time only.** Teams optimise finishing position (traffic, rivals, undercuts); this
   optimises the car's own race time. Position-aware simulation is a stretch goal.
 - **Hindsight on tyres and pit loss.** A race is simulated with its own fitted degradation and pit
-  loss ("knowing how the tyres behaved"); only the Safety Car risk leaves the race out.
+  loss ("knowing how the tyres behaved"). The Safety Car risk, the slow-stop tail and the SC/VSC
+  pit-loss multipliers leave the race out.
 - **The soft tyre is favoured where it is modelled** (owner-reviewed, 2026-11-24; measured in
   Phase 4). Where the soft is fitted, the optimiser often prefers soft-heavy plans teams didn't run.
-  These are the biggest regrets in the backtest: 2026 Barcelona M-18-S-42-S, 47 s against the top
-  10's median; 2025 Singapore H-26-S, 24 s; 2025 Bahrain M-19-S-38-S, 17 s. The cause is the
+  These are the biggest regrets in the backtest: 2026 Barcelona 47 s and Monaco 43 s, 2025
+  Singapore 24 s, 2024 Japan and Singapore 19 s (top-10 median, §7.3). The cause is the
   per-race compound parameters, which are noisy on few soft laps. Teams also save soft sets for
   qualifying and track position, which the model doesn't see. The planned fix (§6.1) was tried and
   didn't help, so it is off.
@@ -533,18 +536,20 @@ finishers** (`tyresim backtest`, `tyresim report`):
 - **Regret**: the simulated race time of a team's real plan minus the recommendation's, on the
   **same** simulated races (common random numbers, §5.2), averaged over 10,000 races. Positive
   means the team's plan was slower *in our model*. The per-race number is the median over the
-  top 10. Regret is scored on simulated races that are independent of the ones that chose the
+  top-10 plans that could be scored (a wet stint or an unfitted compound can't be; the report
+  shows how many were, "Scored n/10"). Regret is scored on simulated races that are independent of the ones that chose the
   recommendation. Scoring on the same ones would favour it slightly, because it won on exactly
   those races (a "winner's curse").
 - **Replay**: the same, but every simulated race gets the race's **real** Safety Cars, VSCs and red
   flags. A team that pitted under a real Safety Car gets the cheap stop it really got. If regret
-  falls under replay, the team's plan exploited Safety Car luck the model can't plan for; if not,
-  the model genuinely disagrees.
+  falls under replay, the team's plan exploited Safety Car luck the model can't plan for. If it
+  rises, the real Safety Cars hurt the team's plan (bad luck). High regret under **both** is a
+  genuine model disagreement.
 - **Timing**: did a driver stop inside the model's pit window for the compound sequence *they*
-  ran? This is kept separate from **sequence**: did the model pick the same compound order as most
-  of the top 10?
-- **Stop count**: did the model pick the stop count most of the top 10 used? (A tie counts as "no
-  clear majority" and isn't judged.)
+  ran? This is kept separate from **sequence**: did the model pick the top 10's single most
+  common compound order?
+- **Stop count**: did the model pick the top 10's single most common stop count (a plurality, not
+  necessarily a majority)? A tie for most common isn't judged.
 
 ### 7.2 Read this before the numbers
 
@@ -554,7 +559,7 @@ finishers** (`tyresim backtest`, `tyresim report`):
 - **Time, not position.** Teams optimise finishing position: track position, undercuts, rivals.
   The model minimises one car's time with no traffic. Positive regret is a disagreement, not proof
   of a team error.
-- **Known biases, counted per race in the report**: plans that started on a used set (simulated on
+- **Known biases, counted per race in the report**: plans with any stint started on a used set (simulated on
   new tyres, so they look slightly better), cars short of the full distance (simulated to the full
   distance; their stop laps are their own laps while replayed Safety Cars are in leader laps), and
   plans outside the optimiser's search space (still scored). A red flag is simulated as a Safety
@@ -567,7 +572,7 @@ From `reports/<season>/index.md` (`reports/backtest/<season>/backtest.json`):
 | Season | Races | Median top-10 regret (model / replay) | Races with regret ≤ 5 s (model) | Timing hit | Stop count agrees | Sequence agrees |
 |---|---|---|---|---|---|---|
 | 2024 | 18 | 3.0 s / 3.9 s | 12 / 18 | 64 / 144 (44 %) | 15 / 18 | 2 / 16 |
-| 2025 | 20 | 3.2 s / 3.1 s | 12 / 20 | 79 / 163 (48 %) | 15 / 19 | 2 / 17 |
+| 2025 | 20 | 3.1 s / 3.1 s | 12 / 20 | 79 / 163 (48 %) | 15 / 19 | 2 / 17 |
 | 2026 | 14 | 8.9 s / 8.7 s | 5 / 14 | 40 / 74 (54 %) | 11 / 14 | 4 / 12 |
 
 What this says:
@@ -575,19 +580,22 @@ What this says:
 1. **Stop count: mostly right.** The model picks the teams' stop count at about four races in
    five.
 2. **Compound order: mostly different, and cheap.** The model rarely picks the top 10's most
-   common sequence. A large share of the disagreements are the same two compounds in the other
-   order (HARD → MEDIUM where teams ran MEDIUM → HARD: 7 of 18 races in 2024, 8 of 20 in 2025),
-   and those cost the teams only 0.3–4.4 s in the model. In a time-only model with no standing start
-   and no first-lap traffic, the order barely matters. Teams start on the medium for launch grip
+   common sequence. Many of the disagreements are the same two compounds in the other order
+   (HARD → MEDIUM where teams ran MEDIUM → HARD; compare the Recommended and Baseline columns of
+   the per-race table), and those usually cost the teams only a few seconds in the model. In a
+   time-only model with no standing start and no first-lap traffic, the order barely matters. Teams start on the medium for launch grip
    and track position at the start, which the model doesn't simulate.
 3. **Typical disagreement is a few seconds in 2024–2025, larger in 2026.** In 2024–2025 the median
-   regret is about 3 s, roughly a tenth of a second a lap. 2026, the first season of new cars and
+   regret is about 3 s, about 0.05 s a lap. 2026, the first season of new cars and
    tyres with fewer usable races, sits near 9 s.
 4. **The big regrets are soft-heavy recommendations** (§6.2): 2026 Barcelona 47 s, Monaco 43 s,
    2025 Singapore 24 s, 2024 Japan and Singapore 19 s. That is where the model most needs work.
 5. **Safety Car luck explains some gaps.** Replaying the real Safety Cars cuts the regret at races
    where teams pitted under them (2026 China +2.3 s → −15.8 s and Japan +0.7 s → −7.2 s: there the
-   teams beat the recommendation). At most races it changes little.
+   teams beat the recommendation). In 2024 and 2025 it changes little at most races (within 2 s
+   at 15 of 18 and 15 of 20); in 2026 it moves 9 of 14 races by more than 2 s. Some go up (2026
+   Barcelona, Austria, Britain and Belgium; 2024 Miami 1.4 → 16.3 s): there the real Safety Cars
+   hurt the teams' plans relative to the recommendation (bad luck, not a model disagreement).
 
 ### 7.4 What would make it better
 

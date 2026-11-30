@@ -190,9 +190,10 @@ Observed on 2024 R1 (Bahrain), 2024 R21 (São Paulo) and 2026 R7 (Barcelona), 20
 | `laps` | int | no | Laps completed. Equal to OpenF1's lap count for every classified car; a retirement is one lower in Jolpica (OpenF1 counts the lap it stopped on), and a car that didn't start has 0 Jolpica laps and no OpenF1 laps |
 | `grid` | int | no | 0 = pit-lane start |
 
-**Check at ingest:** every car with OpenF1 laps must appear in the results, or the round's results
-are refused (that would mean the two sources number cars differently and positions would be joined
-to the wrong cars). All 68 races of 2024–2026 passed this check.
+**Check at ingest:** every car with OpenF1 laps must appear in the results, and each classified
+car's lap count must agree with its OpenF1 laps within `RESULTS_LAPS_TOLERANCE` (1 lap), or the
+round's results are refused (that would mean the two sources number cars differently and positions
+would be joined to the wrong cars). All 68 races of 2024–2026 passed both checks.
 
 ### `manifest.json` (`data/raw/{season}/manifest.json`)
 

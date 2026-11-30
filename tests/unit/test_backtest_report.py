@@ -39,6 +39,10 @@ def _race(rnd: int, rec: str = "M-20-H", **kw: Any) -> dict[str, Any]:
         "window_judged": 4,
         "n_top": 10,
         "n_scored": 9,
+        "n_used_sets": 2,
+        "n_unconfirmed": 0,
+        "n_partial_distance": 1,
+        "n_outside_search": 0,
         "top": [
             {
                 "driver": 1,
@@ -59,9 +63,9 @@ def _race(rnd: int, rec: str = "M-20-H", **kw: Any) -> dict[str, Any]:
     return row | kw
 
 
-def _summary(n: int) -> dict[str, Any]:
+def _summary(n: int, median_s: float = 1.5) -> dict[str, Any]:
     share = {"hits": 1, "judged": n, "rate": 1 / n}
-    reg = {"races": n, "median_s": 1.5, "mean_s": 2.25, "within_tolerance": share}
+    reg = {"races": n, "median_s": median_s, "mean_s": 2.25, "within_tolerance": share}
     return {
         "n_races": n,
         "regret_model": reg,
@@ -70,6 +74,9 @@ def _summary(n: int) -> dict[str, Any]:
         "window_hit_baseline": share,
         "stop_agreement": share,
         "sequence_agreement": {"hits": 0, "judged": n, "rate": 0.0},
+        "stop_ties": 0,
+        "sequence_ties": 1,
+        "biased_plans": {"n_partial_distance": 1, "n_used_sets": 2},
         "recommended_stops": {"1": n},
         "tolerance_s": 5.0,
     }
@@ -78,7 +85,7 @@ def _summary(n: int) -> dict[str, Any]:
 def _backtest(season: int = 2025) -> dict[str, Any]:
     races = [_race(4), _race(21)]
     return {
-        "version": "backtest-2",
+        "version": "backtest-3",
         "default_variant": "fix_off",
         "season": season,
         "seed": 42,
@@ -86,11 +93,34 @@ def _backtest(season: int = 2025) -> dict[str, Any]:
         "config_hash": "abcd",
         "top_n": 10,
         "kind": "hindsight: each race's own fitted tyre model",
+        # Distinct numbers per variant, so a swapped column would show.
         "variants": {
-            v: {"settings": {}, "summary": _summary(2), "races": races}
-            for v in ("fix_on", "fix_off")
+            "fix_on": {
+                "settings": {},
+                "summary": _summary(2, median_s=7.7),
+                "races": [r | {"offset_source": "gaps pooled: SOFT vs MEDIUM"} for r in races],
+            },
+            "fix_off": {"settings": {}, "summary": _summary(2), "races": races},
         },
         "skipped": {"10": "wet race", "2": "no pit-loss model"},
+        "season_gaps": [
+            {
+                "c_pair": [1, 2],
+                "n_races": 3,
+                "season_mean_s": 0.116,
+                "tau2": 0.0,
+                "pooled": True,
+                "inverted": True,
+            },
+            {
+                "c_pair": [2, 3],
+                "n_races": 9,
+                "season_mean_s": -0.31,
+                "tau2": 0.01,
+                "pooled": True,
+                "inverted": False,
+            },
+        ],
     }
 
 
@@ -104,20 +134,38 @@ def _write(reports: Path, season: int = 2025, validation: bool = True) -> None:
         summary = {
             "beats_constant": 14,
             "compared_constant": 20,
+            "beats_no_progress": 15,
+            "compared_no_progress": 20,
+            "beats_prev_race": 12,
+            "compared_prev_race": 19,
+            "gbm_beats_structured": 3,
+            "compared_gbm": 20,
+            "loro_beats_constant": 6,
+            "compared_loro": 20,
+            "fwd_beats_constant": 5,
+            "compared_fwd": 19,
             "coverage_predictive": 0.68,
             "interval_level": 0.8,
             "n_coverage": 659,
             "median_mae_structured": 0.389,
         }
         (deg / "validation.json").write_text(json.dumps({"summary": summary}), encoding="utf-8")
+        # The shape `tyresim fit` writes: flags are {"code", "message"} objects.
         fits = {
+            "not_ingested": {"1": "failed: stints failed schema validation"},
             "races": [
                 {
                     "round": 4,
                     "race_name": "Bahrain",
-                    "flags": ["softer_degrades_slower:MEDIUM<HARD"],
-                }
-            ]
+                    "flags": [
+                        {
+                            "code": "softer_degrades_slower:MEDIUM<HARD",
+                            "message": "MEDIUM beta below HARD beta",
+                        }
+                    ],
+                },
+                {"round": 5, "race_name": "Saudi", "flags": []},
+            ],
         }
         (deg / "fits.json").write_text(json.dumps(fits), encoding="utf-8")
 
@@ -153,10 +201,74 @@ def test_html_is_self_contained_and_escaped(tmp_path: Path) -> None:
     assert "<Night>" not in page
 
 
-def test_deg_files_are_optional(tmp_path: Path) -> None:
+def test_missing_deg_files_are_reported_not_hidden(tmp_path: Path) -> None:
     _write(tmp_path, validation=False)
     md = report_markdown(load_inputs(tmp_path, 2025))
-    assert "Degradation model vs baselines" not in md
+    assert "## Degradation model vs baselines" in md
+    assert "Not available: reports/deg/2025/validation.json is missing" in md
+    assert "Not available: reports/deg/2025/fits.json is missing" in md
+
+
+def test_physics_flags_render_code_and_message(tmp_path: Path) -> None:
+    _write(tmp_path)
+    md = report_markdown(load_inputs(tmp_path, 2025))
+    assert "softer_degrades_slower:MEDIUM<HARD: MEDIUM beta below HARD beta" in md
+    assert "R5 Saudi" not in md  # a race without flags gets no row
+
+
+def test_unknown_physics_flag_shape_is_an_error(tmp_path: Path) -> None:
+    _write(tmp_path)
+    path = tmp_path / "deg" / "2025" / "fits.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["races"][0]["flags"] = [42]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ReportError, match="missing a field"):
+        write_report(tmp_path, 2025)
+
+
+def test_rounds_never_ingested_are_listed(tmp_path: Path) -> None:
+    _write(tmp_path)
+    md = report_markdown(load_inputs(tmp_path, 2025))
+    assert "- R1: not ingested (failed: stints failed schema validation)" in md
+    assert md.index("- R1:") < md.index("- R2:")
+
+
+def test_headline_is_the_default_variant_and_columns_are_not_swapped(tmp_path: Path) -> None:
+    from tyresim.eval.backtest_report import variant_rows
+
+    _write(tmp_path)
+    inputs = load_inputs(tmp_path, 2025)
+    md = report_markdown(inputs)
+    headline = md[md.index("## Headline") : md.index("## Soft-bias fix")]
+    assert "fix off, the default" in headline and "+1.5 s" in headline and "+7.7 s" not in headline
+    head, rows = variant_rows(inputs["backtest"]["variants"])
+    assert head[1].startswith("Fix on") and head[2].startswith("Fix off")
+    assert rows[0] == ["Median regret, modelled SC", "+7.7 s", "+1.5 s"]
+
+
+def test_other_variant_offsets_and_flags_are_shown(tmp_path: Path) -> None:
+    _write(tmp_path)
+    md = report_markdown(load_inputs(tmp_path, 2025))
+    assert "## Per race (soft-bias fix on): offsets and flags" in md
+    assert "gaps pooled: SOFT vs MEDIUM" in md
+
+
+def test_rates_are_computed_from_counts_not_the_rounded_rate() -> None:
+    from tyresim.eval.backtest_report import _rate
+
+    # 58/147 = 39.46 %; the stored 3-decimal rate 0.395 would print 40 %.
+    assert _rate({"hits": 58, "judged": 147, "rate": 0.395}) == "58/147 (39%)"
+    assert _rate({"hits": 0, "judged": 0, "rate": None}) == "-"
+
+
+def test_missing_summary_key_is_an_error_not_a_zero(tmp_path: Path) -> None:
+    _write(tmp_path)
+    path = tmp_path / "backtest" / "2025" / "backtest.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    del data["variants"]["fix_off"]["summary"]["stop_ties"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ReportError, match="stop_ties"):
+        write_report(tmp_path, 2025)
 
 
 def test_missing_backtest_says_what_to_run(tmp_path: Path) -> None:
@@ -240,7 +352,8 @@ def test_html_lists_skipped_rounds_and_physics_flags(tmp_path: Path) -> None:
     _write(tmp_path)
     page = report_html(load_inputs(tmp_path, 2025))
     assert "Not backtested" in page and "no pit-loss model" in page
-    assert "softer_degrades_slower:MEDIUM&lt;HARD" in page
+    assert "softer_degrades_slower:MEDIUM&lt;HARD: MEDIUM beta below HARD beta" in page
+    assert "offsets and flags" in page
 
 
 def test_stops_figure_keeps_real_zero_stop_plans() -> None:
@@ -255,3 +368,10 @@ def test_stops_figure_keeps_real_zero_stop_plans() -> None:
     # Row "1" (recommended one stop): one real 0-stop plan, one real 1-stop plan.
     assert z[0][:2] == [1, 1]
     assert sum(map(sum, z)) == 2
+
+
+def test_season_gaps_are_published(tmp_path: Path) -> None:
+    _write(tmp_path)
+    md = report_markdown(load_inputs(tmp_path, 2025))
+    assert "| C1 -> C2 | 3 | +0.116 | yes | no (inverted) |" in md
+    assert "| C2 -> C3 | 9 | -0.310 | yes | yes |" in md

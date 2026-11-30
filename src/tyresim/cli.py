@@ -156,6 +156,8 @@ def ingest(
         name = _ascii(status.race_name)
         line = f"[{season} R{status.round:02d}] {name[:26]:<26} {status.status.upper()}"
         typer.echo(f"{line}  {_ascii(status.reason)}" if status.reason else line)
+    for round_num, note in result.results_warnings:
+        typer.echo(f"[{season} R{round_num:02d}] RESULTS WARNING  {_ascii(note)}")
     typer.echo(
         f"Ingested {result.n_ok} round(s), {result.n_failed} failed. "
         f"Manifest content_hash={result.manifest.content_hash}"
@@ -698,7 +700,8 @@ def backtest(
     n_sims: Annotated[int | None, typer.Option("--n-sims", min=2, help="Simulated races.")] = None,
     seed: Annotated[int | None, typer.Option("--seed", min=0, help="Random seed.")] = None,
     out: Annotated[
-        Path | None, typer.Option("--out", help="Write the JSON here instead (any settings).")
+        Path | None,
+        typer.Option("--out", help="Write backtest.json into this directory (any settings)."),
     ] = None,
 ) -> None:
     """Hindsight strategy backtest: the recommendation vs the top-10 finishers' real plans.

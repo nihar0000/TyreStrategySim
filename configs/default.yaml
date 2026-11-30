@@ -224,8 +224,8 @@ stint_boundary_snap_laps: 2
 # harder one when fresh, draw by draw. Both are switches so the backtest can
 # compare the optimiser with and without the fix.
 # OFF by default (owner decision 2026-11-27): the 2024-2026 backtest found the
-# fix doesn't help (median top-10 regret 3.2/3.0 s, 3.1/3.2 s, 10.3/8.9 s with
-# it on/off; pit-window timing agreement lower with it on in every season).
+# fix doesn't help: pit-window timing agreement is lower with it on in every season
+# (39/44 %, 41/48 %, 45/54 % on/off) and compound-order agreement is no better.
 # See ADR 0010 and reports/<season>/index.md.
 sim_pool_offsets: false
 sim_offset_order_guard: false
@@ -240,7 +240,7 @@ sim_offset_guard_flag_share: 0.5
 # choice for points, not a gamble from the back).
 backtest_top_n: 10
 # Headline: share of races where the top-N's median regret is at most this many
-# seconds (about two tenths a lap over a race: inside the noise of one stop).
+# seconds (0.07-0.10 s a lap over a 50-70-lap race: inside the noise of one stop).
 backtest_regret_tolerance_s: 5.0
 
 # ── Pit loss (PROJECT_SPEC §7.2) ──────────────────────────────────────────────

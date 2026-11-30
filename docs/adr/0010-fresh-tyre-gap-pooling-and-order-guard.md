@@ -46,8 +46,9 @@ the fix.
    together (ADR 0005). The pooled gaps are saved in the season artifact (`SeasonDeg.gaps`,
    artifact version `deg-season-2`; older season artifacts are refused with a refit message).
    **Exception: an inverted season average.** If the season's typical gap for a pair is itself
-   backwards (softer slower when new: 2026 C3 → C4 averages +0.07 s/lap over 9 races, 2025 C1 → C2
-   +0.17 s/lap over 3), it isn't used as a target. Pooling towards it would push correctly ordered
+   backwards (softer slower when new: 2026 C3 → C4 averages +0.108 s/lap over 9 races, 2025
+   C1 → C2 +0.116 s/lap over 3; the season-gap table in `reports/<season>/index.md`), it isn't
+   used as a target. Pooling towards it would push correctly ordered
    races into the wrong order. Those races keep their own gap, the guard below still applies, and
    the race is flagged `season_gap_inverted:C3->C4` (owner decision after QA, 2026-11-27).
 2. **Order guard.** In every bootstrap draw, a softer compound may not be slower than a harder one
@@ -78,7 +79,7 @@ pace, not wear.
 ## Why the gaps are so noisy
 
 QA found the root cause: the fresh-tyre offset is an extrapolation to age 0, and across bootstrap
-draws it is strongly anti-correlated with the slope (correlation −0.8 to −0.98 at most races). A
+draws it is strongly anti-correlated with the slope (negatively correlated in most race × compound fits, often strongly). A
 compound fitted to wear a little faster gets a slightly faster "new" pace, and vice versa. Pooling
 the gap at a reference age (about 10 laps, where the two are uncorrelated) was considered. It
 doesn't by itself enforce the fresh-tyre order, because at 10 laps a softer tyre can legitimately
@@ -98,15 +99,20 @@ be slower after wearing more, so it was set aside (owner decision).
 Both variants were backtested on every usable dry race of 2024–2026
 (`reports/backtest/<season>/backtest.json`, ADR 0011):
 
-| Season | Median top-10 regret, fix on / off | Timing hit, on / off |
-|---|---|---|
-| 2024 (18 races) | 3.2 / 3.0 s | 58/147 (39 %) / 64/144 (44 %) |
-| 2025 (20 races) | 3.1 / 3.2 s | 70/169 (41 %) / 79/163 (48 %) |
-| 2026 (14 races) | 10.3 / 8.9 s | 35/78 (45 %) / 40/74 (54 %) |
+| Season | Timing hit, fix on / off | Sequence agrees, on / off | Median top-10 regret, on / off (model; replay) |
+|---|---|---|---|
+| 2024 (18 races) | 58/147 (39 %) / 64/144 (44 %) | 1/16 / 2/16 | 3.2 / 3.0 s; 3.6 / 3.9 s |
+| 2025 (20 races) | 70/169 (41 %) / 79/163 (48 %) | 2/17 / 2/17 | 3.1 / 3.1 s; 2.4 / 3.1 s |
+| 2026 (14 races) | 35/78 (45 %) / 40/74 (54 %) | 4/12 / 4/12 | 10.3 / 8.9 s; 9.6 / 8.7 s |
 
-The fix didn't improve agreement with the teams in any season, and it made 2026 worse. At 2026
-Barcelona the soft fitted +0.41 s/lap and the medium −0.31 s/lap against the hard when new. The
-guard pulled both to the hard's pace, which removed the medium's advantage rather than the soft's.
+The comparable evidence is agreement with the teams. Each variant's regret is scored in its own
+tyre model, so regret is shown for completeness but isn't a like-for-like comparison (with the
+fix on, replay regret is even lower in 2024 and 2025). With the fix on, drivers stopped inside the
+model's window less often in every season, and sequence agreement was no better. At 2026 Barcelona the
+soft fitted +0.41 s/lap and the medium −0.31 s/lap against the hard when new (fresh-tyre pace,
+seconds per lap). The medium-vs-hard gap was pooled (weight 0.26) and the guard changed 61 % of the
+medium draws and 60 % of the soft draws (the fix-on table in `reports/2026/index.md`), pulling both
+towards the hard's pace. That takes away the medium's advantage as well as the soft's deficit.
 The soft preference that remains comes from the slopes, not the offsets.
 
 **Decision:** `sim_pool_offsets` and `sim_offset_order_guard` default to `false`. The code, tests

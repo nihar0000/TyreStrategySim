@@ -61,14 +61,21 @@ from __future__ import annotations
 import json
 from collections import Counter
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import numpy.typing as npt
 
 from tyresim.data.clean import NEUTRAL_RED
-from tyresim.features.race_facts import RaceFacts, RealStrategy
+from tyresim.features.race_facts import RACE_FACTS_VERSION, RaceFacts, RealStrategy
 from tyresim.models.registry import ArtifactError, load_artifact
+from tyresim.models.season import (
+    KIND_SEASON,
+    SEASON_DEG_VERSION,
+    SeasonDeg,
+    season_artifact_path,
+)
 from tyresim.models.season_strategy import KIND_RACE_FACTS, race_facts_path
 from tyresim.sim.engine import SimulationError, draw_race, simulate
 from tyresim.sim.optimise import (
@@ -82,7 +89,7 @@ from tyresim.sim.race import RaceModelError, load_race_model
 from tyresim.sim.strategy import MAX_STOPS, Strategy, StrategyError, StrategySet
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     import structlog
 
@@ -91,7 +98,8 @@ if TYPE_CHECKING:
 
 FloatArray = npt.NDArray[np.float64]
 
-BACKTEST_VERSION = "backtest-2"
+# backtest-3: season_gaps, results notes in flags, races with nothing to score skipped.
+BACKTEST_VERSION = "backtest-3"
 SC_SCORING = ("model", "replay")
 # Regret is scored on the draws of seed + this offset, independent of the
 # draws that chose the recommendation (no winner's curse).
@@ -218,6 +226,9 @@ class Regret:
 
     @classmethod
     def of(cls, diff: FloatArray) -> Regret:
+        if diff.size == 0 or not np.isfinite(diff).all():
+            msg = "regret needs at least one simulated race and finite race times"
+            raise BacktestError(msg)
         p10, p90 = np.quantile(diff, [0.1, 0.9])
         return cls(float(diff.mean()), float(p10), float(p90))
 
@@ -347,13 +358,19 @@ class RaceBacktest:
 
 
 class BacktestError(RuntimeError):
-    """A race can't be backtested (no recommendation, no top finishers)."""
+    """A race can't be backtested (no recommendation, no scorable top-finisher plan)."""
 
 
 def backtest_race(
     race: RaceModel, facts: RaceFacts, cfg: Settings, *, n_sims: int, seed: int
 ) -> RaceBacktest:
     """Recommend a plan for one race and score the top finishers' real plans against it."""
+    if (race.season, race.round) != (facts.season, facts.round):
+        msg = (
+            f"race model is {race.season} R{race.round} but the race facts are "
+            f"{facts.season} R{facts.round}"
+        )
+        raise BacktestError(msg)
     if not facts.has_results:
         msg = (
             f"R{facts.round} {facts.race_name}: no official classification (ingest --results-only)"
@@ -383,9 +400,16 @@ def backtest_race(
         flags.append(f"top_finishers_short:{len(top)}/{cfg.backtest_top_n}")
     if any(e.kind == NEUTRAL_RED for e in facts.sc_events):
         flags.append("red_flag: free tyre change not modelled")
+    flags.extend(facts.notes)  # e.g. cars missing from the official classification
     plans = [real_plan(s, race, cfg.sim_min_stint_laps) for s in top]
     scorable = [p for p in plans if p.strategy is not None]
     unscored = tuple(p for p in plans if p.strategy is None)
+    if not scorable:
+        # A race with nothing to score would count as "backtested" while
+        # adding nothing to the regret medians: skip it with the reason.
+        why = "; ".join(f"#{p.driver}: {p.reason}" for p in unscored) or "no classified cars"
+        msg = f"R{facts.round} {facts.race_name}: no top-finisher plan can be scored ({why})"
+        raise BacktestError(msg)
 
     # One set of plans, deduplicated, simulated on common draws per mode.
     unique: list[Strategy] = [rec]
@@ -398,7 +422,11 @@ def backtest_race(
 
     def regret(s: Strategy) -> dict[str, Regret]:
         i = unique.index(s)
-        return {m: Regret.of(times[m][i] - times[m][0]) for m in SC_SCORING}
+        try:
+            return {m: Regret.of(times[m][i] - times[m][0]) for m in SC_SCORING}
+        except BacktestError as exc:
+            msg = f"R{facts.round} {facts.race_name}, plan {s.label}: {exc}"
+            raise BacktestError(msg) from exc
 
     def timing(p: RealPlan) -> bool | None:
         # The window of the sequence the driver ran (None if it isn't in the
@@ -492,10 +520,26 @@ def backtest_json(payload: dict[str, Any]) -> str:
 
 # The two variants the report compares (ADR 0010): the optimiser with the
 # pooled fresh-tyre gaps and the order guard, and with the race's raw offsets.
-VARIANTS: dict[str, dict[str, bool]] = {
-    "fix_on": {"sim_pool_offsets": True, "sim_offset_order_guard": True},
-    "fix_off": {"sim_pool_offsets": False, "sim_offset_order_guard": False},
-}
+VARIANTS: Mapping[str, Mapping[str, bool]] = MappingProxyType(
+    {
+        "fix_on": MappingProxyType({"sim_pool_offsets": True, "sim_offset_order_guard": True}),
+        "fix_off": MappingProxyType({"sim_pool_offsets": False, "sim_offset_order_guard": False}),
+    }
+)
+
+
+def _check_variant_keys() -> None:
+    # Settings ignores unknown keys, so a misspelt switch would make the two
+    # variants identical without any error: check the names once, at import.
+    from tyresim.config import Settings
+
+    unknown = {k for o in VARIANTS.values() for k in o} - set(Settings.model_fields)
+    if unknown:
+        msg = f"backtest VARIANTS name unknown settings: {sorted(unknown)}"
+        raise RuntimeError(msg)
+
+
+_check_variant_keys()
 
 
 def default_variant(cfg: Settings) -> str:
@@ -517,6 +561,7 @@ class SeasonBacktest:
     n_sims: int
     races: dict[str, tuple[RaceBacktest, ...]]  # by variant
     skipped: dict[int, str]  # round -> why it wasn't backtested
+    season_gaps: tuple[dict[str, Any], ...] = ()  # what the fix pools towards (ADR 0010)
 
     def to_dict(self, cfg: Settings) -> dict[str, Any]:
         return {
@@ -530,13 +575,14 @@ class SeasonBacktest:
             "kind": "hindsight: each race's own fitted tyre model (see eval/backtest.py)",
             "variants": {
                 v: {
-                    "settings": VARIANTS[v],
+                    "settings": dict(VARIANTS[v]),
                     "summary": summarise(rs, cfg.backtest_regret_tolerance_s),
                     "races": [r.to_dict() for r in rs],
                 }
                 for v, rs in self.races.items()
             },
             "skipped": {str(k): v for k, v in sorted(self.skipped.items())},
+            "season_gaps": list(self.season_gaps),
         }
 
 
@@ -560,6 +606,8 @@ def backtest_season(
     if not paths:
         msg = f"no race facts for {season}; run `tyresim fit --season {season}` first"
         raise BacktestError(msg)
+    shown = default_variant(cfg)  # fail before minutes of work, not after the first race
+    gaps = season_gaps(cfg, season, log)  # an outdated season artifact fails here too
     used_sims = cfg.n_sims if n_sims is None else n_sims
     used_seed = cfg.random_seed if seed is None else seed
     wanted = set(rounds) if rounds is not None else None
@@ -577,6 +625,12 @@ def backtest_season(
         except ArtifactError as exc:
             skipped[rnd] = str(exc)
             continue
+        if getattr(facts, "version", None) != RACE_FACTS_VERSION:
+            skipped[rnd] = (
+                f"race facts are version {getattr(facts, 'version', None)}, this code reads "
+                f"{RACE_FACTS_VERSION}; run `tyresim fit --season {season} --models race,pit`"
+            )
+            continue
         if not facts.dry:
             skipped[rnd] = "wet race (the simulator covers dry races only)"
             continue
@@ -584,19 +638,33 @@ def backtest_season(
             skipped[rnd] = "no official classification; run `tyresim ingest --results-only`"
             continue
         done: dict[str, RaceBacktest] = {}
+        failed: dict[str, str] = {}
         for v, vcfg in variant_cfg.items():
             try:
                 race = load_race_model(season, str(rnd), vcfg)
                 done[v] = backtest_race(race, facts, vcfg, n_sims=used_sims, seed=used_seed)
-            except (RaceModelError, BacktestError, OptimiseError, SimulationError) as exc:
-                skipped[rnd] = str(exc)
-                break
+            except (
+                RaceModelError,
+                BacktestError,
+                OptimiseError,
+                SimulationError,
+                StrategyError,
+            ) as exc:
+                failed[v] = f"{type(exc).__name__}: {exc}"
+        if failed:
+            # Both variants must cover the same races, so one failure drops the
+            # race from both. Say whether the cause depends on the variant.
+            reasons = set(failed.values())
+            if len(failed) == len(variant_cfg) and len(reasons) == 1:
+                skipped[rnd] = f"both variants: {reasons.pop()}"
+            else:
+                skipped[rnd] = "; ".join(f"{v}: {why}" for v, why in failed.items())
         if rnd in skipped:
             log.warning("backtest_skipped", season=season, round=rnd, reason=skipped[rnd])
             continue
         for v, r in done.items():
             kept[v].append(r)
-        on = done[default_variant(cfg)]
+        on = done[shown]
         log.info(
             "backtested",
             season=season,
@@ -610,5 +678,49 @@ def backtest_season(
         for rnd in missing:
             skipped[rnd] = "no race facts for this round"
     return SeasonBacktest(
-        season, used_seed, used_sims, {v: tuple(rs) for v, rs in kept.items()}, skipped
+        season,
+        used_seed,
+        used_sims,
+        {v: tuple(rs) for v, rs in kept.items()},
+        skipped,
+        gaps,
+    )
+
+
+def season_gaps(
+    cfg: Settings, season: int, log: structlog.BoundLogger | None = None
+) -> tuple[dict[str, Any], ...]:
+    """The season's fresh-tyre gaps per C-number pair, as the fix uses them.
+
+    Published with the backtest so the numbers ADR 0010 quotes come from a
+    pipeline output. Empty when the season artifact is missing (the fix-on
+    variant then refuses to run anyway); a broken or outdated artifact is an
+    error, so the report never shows "none" for gaps it couldn't read.
+    """
+    path = season_artifact_path(cfg.artifacts_dir, season)
+    if not path.exists():
+        if log is not None:
+            log.warning("season_gaps_missing", season=season, path=str(path))
+        return ()
+    try:
+        deg, meta = load_artifact(path, KIND_SEASON, SeasonDeg)
+    except ArtifactError as exc:
+        msg = f"{season} season degradation artifact is unreadable ({exc})"
+        raise BacktestError(msg) from exc
+    if meta.model_version != SEASON_DEG_VERSION:
+        msg = (
+            f"{season} season degradation artifact is {meta.model_version}, this code reads "
+            f"{SEASON_DEG_VERSION}; run `tyresim fit --season {season} --models deg`"
+        )
+        raise BacktestError(msg)
+    return tuple(
+        {
+            "c_pair": [ch, cs],
+            "n_races": len(g.races),
+            "season_mean_s": _r(g.season_mean),
+            "tau2": None if not g.pooled else _r(g.tau2),
+            "pooled": g.pooled,
+            "inverted": g.pooled and g.inverted,
+        }
+        for (ch, cs), g in sorted(deg.gaps.items())
     )

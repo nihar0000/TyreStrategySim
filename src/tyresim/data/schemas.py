@@ -238,7 +238,7 @@ RAW_TABLES: tuple[str, ...] = tuple(RAW_SCHEMAS)
 # complete, so older rounds without it stay valid and are backfilled with
 # `tyresim ingest --results-only`. Verified against real data (2024 R1, R21,
 # 2026 R7): `number` is the car number raced, equal to OpenF1 driver_number
-# (not permanentNumber: Verstappen raced #1 in 2024, permanent 3).
+# (not permanentNumber: Verstappen raced #1 in 2024; Jolpica's current permanentNumber is 3).
 RawResultsSchema = pa.DataFrameSchema(
     {
         "season": _SEASON,

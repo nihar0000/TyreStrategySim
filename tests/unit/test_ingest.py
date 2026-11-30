@@ -988,6 +988,41 @@ class TestResultsEdgeCases:
             )
         assert raw_table_path(settings.data_dir, 2024, 1, "results").exists()
 
+    def test_failed_results_refresh_is_reported_on_the_ok_round(self, settings: Settings) -> None:
+        # The round is still written, but the CLI must not print a bare OK.
+        result = ingest_season(
+            2024,
+            None,
+            settings,
+            LOG,
+            jolpica=FakeJolpica([entry(1)], {}),  # type: ignore[arg-type]
+            openf1=FakeOpenF1({1: openf1_records()}),  # type: ignore[arg-type]
+            today=date(2024, 12, 31),
+        )
+        (status,) = result.attempted
+        assert status.status == "ok"
+        # Not last_error: that means "cleaned from older files" to `tyresim clean`.
+        assert status.last_error == "" and status.last_error_at is None
+        ((rnd, note),) = result.results_warnings
+        assert rnd == 1
+        assert "results not refreshed" in note and "no classification" in note
+
+    def test_results_warning_says_when_the_old_classification_was_kept(
+        self, settings: Settings
+    ) -> None:
+        jolpica = FakeJolpica([entry(1)], {1: self.two_cars()})
+        kwargs = {
+            "jolpica": jolpica,
+            "openf1": FakeOpenF1({1: openf1_records()}),
+            "today": date(2024, 12, 31),
+        }
+        first = ingest_season(2024, None, settings, LOG, **kwargs)  # type: ignore[arg-type]
+        assert first.results_warnings == ()
+        jolpica.results = {}  # transient Jolpica outage on the re-ingest
+        second = ingest_season(2024, None, settings, LOG, **kwargs)  # type: ignore[arg-type]
+        ((_, note),) = second.results_warnings
+        assert "kept the previous classification" in note
+
     @pytest.mark.parametrize(
         "body",
         [

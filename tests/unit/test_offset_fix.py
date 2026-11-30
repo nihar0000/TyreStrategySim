@@ -415,6 +415,23 @@ def test_guard_ignores_a_compound_left_out_of_the_search() -> None:
     assert H not in adj.guard_share
 
 
+def test_guard_on_a_subset_anchors_on_the_hardest_searched_compound() -> None:
+    # HARD is left out of the search; SOFT fitted slower than MEDIUM must be
+    # pulled to MEDIUM (the hardest searched), with HARD and MEDIUM untouched.
+    fit = make_fit(compounds=(H, M, S), offsets={M: 0.4, S: 0.6}, c_numbers=C, n_draws=20)
+    raw = offset_draws(fit)
+    adj = adjust_offsets(fit, raw, None, pool=False, guard=True, searched=(M, S))
+    np.testing.assert_allclose(adj.offset[:, :2], raw[:, :2])
+    np.testing.assert_allclose(adj.offset[:, 2], adj.offset[:, 1])
+    assert adj.guard_share == {M: 0.0, S: 1.0}
+
+
+def test_guard_with_no_searched_compound_says_so() -> None:
+    fit = make_fit(compounds=(H, M), offsets={M: 0.4}, c_numbers={H: 1, M: 2}, n_draws=20)
+    adj = adjust_offsets(fit, offset_draws(fit), None, pool=False, guard=True, searched=())
+    assert "no searched compound" in adj.source
+
+
 def test_zero_width_gap_interval_is_left_out_not_fatal() -> None:
     fits = [_fit(r, {M: -0.3, S: -0.6}, draw_sd=0.0) for r in (1, 2, 3)]
     assert pool_gaps(fits, min_races=3, se_level=0.8) == {}

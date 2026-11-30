@@ -333,6 +333,17 @@ class TestBuild:
         assert f.notes == ()
         assert f.has_results
 
+    def test_results_for_another_round_are_refused(self) -> None:
+        # Joining the wrong round's classification would put wrong positions
+        # on the strategies and change who counts as the top 10.
+        data = RoundData.load(FIXTURE_DIR, 2024, 2)
+        clean, _ = apply_cleaning_rules(data, Settings(), LOG)
+        wrong = pd.read_parquet(FIXTURE_DIR / "raw" / "2024" / "r01" / "results.parquet")
+        with pytest.raises(RaceFactsError, match="results are for"):
+            build_race_facts(
+                clean, data.stints, data.race_control, venue="jeddah", cfg=Settings(), results=wrong
+            )
+
     def test_saudi_2024_top_ten(self, saudi: object) -> None:
         f = saudi
         top = f.top_finishers(10)

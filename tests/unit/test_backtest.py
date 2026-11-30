@@ -104,14 +104,48 @@ def test_regret_of_paired_differences() -> None:
     assert (r.p10, r.p90) == pytest.approx((1.4, 4.6))
 
 
+# One scorable plan, for tests that only need the recommendation (it doesn't
+# depend on the top finishers; a race with nothing to score is skipped).
+PROBE = (_real(99, ("MEDIUM", "HARD"), (25,), position=1),)
+
+
 class TestBacktestRace:
     def _facts(self, strategies: tuple[RealStrategy, ...], events=()) -> object:  # type: ignore[no-untyped-def]
         f = make_facts(n_laps=57, strategies=strategies, events=events)
         return replace(f, has_results=True)
 
+    def test_race_with_no_scorable_plan_is_skipped_not_counted(self) -> None:
+        race = make_race_model()
+        wet = (_real(1, ("WET", H), (5,), position=1),)
+        with pytest.raises(BacktestError, match="no top-finisher plan can be scored"):
+            backtest_race(race, self._facts(wet), CFG, n_sims=200, seed=1)
+        with pytest.raises(BacktestError, match="no classified cars"):
+            backtest_race(race, self._facts(()), CFG, n_sims=200, seed=1)
+
+    def test_race_model_and_facts_must_be_the_same_race(self) -> None:
+        race = replace(make_race_model(), round=2)
+        with pytest.raises(BacktestError, match="race facts are"):
+            backtest_race(race, self._facts(PROBE), CFG, n_sims=200, seed=1)
+
+    def test_red_flag_is_flagged_and_replayed_as_a_safety_car(self) -> None:
+        race = make_race_model()
+        out = backtest_race(
+            race, self._facts(PROBE, events=(("RED", 30, 32),)), CFG, n_sims=200, seed=1
+        )
+        assert "red_flag: free tyre change not modelled" in out.flags
+        assert out.sc_events == (("RED", 30, 32),)
+
+    def test_results_notes_reach_the_race_flags(self) -> None:
+        race = make_race_model()
+        facts = replace(
+            self._facts(PROBE), notes=("results_missing_cars: [44] have no official result",)
+        )
+        out = backtest_race(race, facts, CFG, n_sims=200, seed=1)
+        assert "results_missing_cars: [44] have no official result" in out.flags
+
     def test_recommendation_has_zero_regret_against_itself(self) -> None:
         race = make_race_model()
-        first = backtest_race(race, self._facts(()), CFG, n_sims=200, seed=1)
+        first = backtest_race(race, self._facts(PROBE), CFG, n_sims=200, seed=1)
         rec = first.recommended
         again = self._facts((_real(1, rec.compounds, rec.pit_laps, position=1),))
         out = backtest_race(race, again, CFG, n_sims=200, seed=1)
@@ -177,6 +211,50 @@ def test_summary_counts_from_race_rows() -> None:
     assert summary["window_hit_drivers"]["judged"] == 0
 
 
+def test_summary_aggregates_median_mean_and_boundary() -> None:
+    # Per-race medians -1, 2, 5 and 10 s: season median 3.5, mean 4.0, and
+    # 3 of 4 within 5 s (5.0 sits on the boundary and counts).
+    from tyresim.eval.backtest import ScoredPlan
+
+    race = make_race_model()
+    base = backtest_race(race, _with_results(PROBE), CFG, n_sims=200, seed=1)
+    plan = base.scored[0].plan
+
+    def with_regret(m: float) -> object:
+        r = Regret(m, m, m)
+        return replace(base, scored=(ScoredPlan(plan, {"model": r, "replay": r}, None),))
+
+    rows = [with_regret(m) for m in (-1.0, 2.0, 5.0, 10.0)]
+    s = summarise(rows, tolerance_s=5.0)  # type: ignore[arg-type]
+    assert s["n_races"] == 4
+    assert s["regret_model"]["races"] == 4
+    assert s["regret_model"]["median_s"] == 3.5
+    assert s["regret_model"]["mean_s"] == 4.0
+    assert s["regret_model"]["within_tolerance"] == {"hits": 3, "judged": 4, "rate": 0.75}
+
+
+def test_misspelt_variant_switch_is_caught(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # QA: Settings ignores unknown keys, so a typo would make both variants identical.
+    from types import MappingProxyType
+
+    from tyresim.eval import backtest as bt
+
+    with pytest.raises(TypeError):
+        bt.VARIANTS["fix_on"]["sim_pool_offsets"] = False  # type: ignore[index]
+    monkeypatch.setattr(
+        bt, "VARIANTS", MappingProxyType({"fix_on": MappingProxyType({"sim_pool_offset": True})})
+    )
+    with pytest.raises(RuntimeError, match="sim_pool_offset"):
+        bt._check_variant_keys()
+
+
+def test_regret_refuses_non_finite_or_empty_draws() -> None:
+    with pytest.raises(BacktestError, match="finite"):
+        Regret.of(np.array([1.0, np.nan]))
+    with pytest.raises(BacktestError, match="at least one"):
+        Regret.of(np.array([]))
+
+
 # ---------------------------------------------------------------------------
 # QA additions: CRN pairing with the optimiser, replay-only differences,
 # season orchestration and the CLI's write rules.
@@ -200,7 +278,7 @@ class TestPairing:
         from tyresim.sim.strategy import StrategySet
 
         race = make_race_model(sc_rate=0.02, vsc_rate=0.02, pit_sigma=1.0)
-        first = backtest_race(race, _with_results(()), CFG, n_sims=300, seed=5)
+        first = backtest_race(race, _with_results(PROBE), CFG, n_sims=300, seed=5)
         rec, other = first.recommended, first.optimise.rows[1].strategy
         out = backtest_race(
             race,
@@ -286,14 +364,13 @@ class TestSeason:
         assert [r.round for r in out.races["fix_on"]] == [1]
         assert [r.round for r in out.races["fix_off"]] == [1]
         assert "wet" in out.skipped[2]
-        assert "broken in this variant" in out.skipped[3]
+        assert out.skipped[3] == "fix_off: RaceModelError: R3 broken in this variant"
         assert "classification" in out.skipped[4]
         # Each variant really runs with its own switches.
         assert (1, True, True) in calls and (1, False, False) in calls
         payload = out.to_dict(cfg)
         assert payload["variants"]["fix_on"]["summary"]["n_races"] == 1
         assert payload["variants"]["fix_off"]["summary"]["n_races"] == 1
-        assert backtest_json(payload) == backtest_json(out.to_dict(cfg))
 
     def test_requested_rounds_without_facts_are_reported(self, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
         from tyresim.eval.backtest import backtest_season
@@ -303,6 +380,37 @@ class TestSeason:
         assert [r.round for r in out.races["fix_on"]] == [2]
         assert out.skipped == {9: "no race facts for this round"}
         assert {c[0] for c in calls} == {2}
+
+    def test_a_cause_shared_by_both_variants_says_so(self, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+        from tyresim.eval import backtest as bt
+        from tyresim.sim.race import RaceModelError
+
+        cfg, _ = self._setup(tmp_path, monkeypatch, {1: self._facts(1)})
+
+        def no_pit(season, circuit, vcfg):  # type: ignore[no-untyped-def]
+            raise RaceModelError("R1 has no pit-loss model")
+
+        monkeypatch.setattr(bt, "load_race_model", no_pit)
+        out = bt.backtest_season(2024, cfg, LOG, n_sims=50, seed=1)
+        assert out.skipped[1] == "both variants: RaceModelError: R1 has no pit-loss model"
+
+    def test_outdated_race_facts_say_to_refit_not_to_ingest(self, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+        from tyresim.eval.backtest import backtest_season
+
+        old = replace(self._facts(1), version="race-facts-2")
+        cfg, calls = self._setup(tmp_path, monkeypatch, {1: old, 2: self._facts(2)})
+        out = backtest_season(2024, cfg, LOG, n_sims=50, seed=1)
+        assert "race-facts-2" in out.skipped[1] and "--models race,pit" in out.skipped[1]
+        assert [r.round for r in out.races["fix_off"]] == [2]
+
+    def test_mismatched_fix_switches_fail_before_any_race(self, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+        from tyresim.eval.backtest import backtest_season
+
+        cfg, calls = self._setup(tmp_path, monkeypatch, {1: self._facts(1)})
+        mixed = cfg.with_overrides(sim_pool_offsets=True, sim_offset_order_guard=False)
+        with pytest.raises(BacktestError, match="both on or both off"):
+            backtest_season(2024, mixed, LOG, n_sims=50, seed=1)
+        assert calls == []
 
     def test_no_race_facts_is_an_error(self, tmp_path) -> None:  # type: ignore[no-untyped-def]
         from tyresim.eval.backtest import backtest_season
@@ -367,7 +475,7 @@ class TestQaFixes:
         # A driver on another table sequence, stopping on that sequence's best
         # lap, is on time even though the recommendation is a different plan.
         race = make_race_model(pit_sigma=1.0)
-        first = backtest_race(race, _with_results(()), CFG, n_sims=200, seed=1)
+        first = backtest_race(race, _with_results(PROBE), CFG, n_sims=200, seed=1)
         other = next(
             r.strategy for r in first.optimise.rows if r.strategy.family != first.recommended.family
         )
@@ -412,12 +520,12 @@ class TestQaRound2:
 
     def test_baseline_is_judged_against_its_own_sequence_window(self) -> None:
         race = make_race_model(pit_sigma=1.0)
-        first = backtest_race(race, _with_results(()), CFG, n_sims=200, seed=1)
+        first = backtest_race(race, _with_results(PROBE), CFG, n_sims=200, seed=1)
         other = next(
             r.strategy for r in first.optimise.rows if r.strategy.family != first.recommended.family
         )
         out = backtest_race(
-            replace(race, baseline=other), _with_results(()), CFG, n_sims=200, seed=1
+            replace(race, baseline=other), _with_results(PROBE), CFG, n_sims=200, seed=1
         )
         assert out.baseline == other
         assert out.baseline_in_window is True
@@ -426,7 +534,7 @@ class TestQaRound2:
 
     def test_tied_races_are_counted_not_judged(self) -> None:
         race = make_race_model()
-        first = backtest_race(race, _with_results(()), CFG, n_sims=200, seed=1)
+        first = backtest_race(race, _with_results(PROBE), CFG, n_sims=200, seed=1)
         rec = first.recommended
         one_stop = _real(1, rec.compounds, rec.pit_laps)
         two_stop = _real(2, (H, M, H), (15, 35), position=2)

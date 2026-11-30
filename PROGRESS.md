@@ -396,13 +396,14 @@ Plan approved 2026-11-27. Owner decisions:
 | Season | Races | Median top-10 regret (model / replay) | ≤ 5 s | Timing hit | Stops agree | Sequence agrees |
 |---|---|---|---|---|---|---|
 | 2024 | 18 | 3.0 / 3.9 s | 12/18 | 44 % | 15/18 | 2/16 |
-| 2025 | 20 | 3.2 / 3.1 s | 12/20 | 48 % | 15/19 | 2/17 |
+| 2025 | 20 | 3.1 / 3.1 s | 12/20 | 48 % | 15/19 | 2/17 |
 | 2026 | 14 | 8.9 / 8.7 s | 5/14 | 54 % | 11/14 | 4/12 |
 
-- Fix on vs off, median regret: 3.2/3.0, 3.1/3.2, 10.3/8.9 s. Timing is lower with the fix on in
-  every season, so it is off by default (ADR 0010).
+- Fix on vs off: timing is lower with the fix on in every season (39/44 %, 41/48 %, 45/54 %) and
+  sequence agreement no better, so it is off by default (ADR 0010). Regret isn't comparable across
+  variants (each is scored in its own tyre model).
 - The model picks the teams' stop count about 4 races in 5, but rarely their compound order. Many
-  disagreements are H→M vs M→H, costing 0.3–4.4 s; the model doesn't simulate the start.
+  disagreements are H→M vs M→H, usually a few seconds; the model doesn't simulate the start.
 - The largest regrets are soft-heavy recommendations: 2026 Barcelona 47 s, Monaco 43 s, 2025
   Singapore 24 s.
 
@@ -425,10 +426,54 @@ Plan approved 2026-11-27. Owner decisions:
   Fixed together with the minors (tie handling, winner's curse, HTML sections, 0-stop plans,
   season check). Re-run: PASS WITH ISSUES; its minors fixed.
 
+### PR review (`/pr-review-toolkit:review-pr`, 5 agents, 2026-11-30)
+- Critical, fixed:
+  - the season reports showed **no physics flags** (fits.json flags are `{code, message}` objects
+    and the renderer kept only strings); now always rendered, "None." or "Not available" when
+    missing;
+  - doc numbers not backed by outputs: ADR 0010 season gaps (now +0.108 / +0.116 s/lap, published
+    in the report's new season-gap table), 2025 regret 3.2 → 3.1 s (the report prints 3.1 for both
+    variants), the report's 40 % → 39 % (rates now from counts), and the H→M count and slope–offset
+    correlation (now described qualitatively).
+- Important, fixed:
+  - a race with no scorable top-10 plan is skipped with the reason instead of counting as
+    backtested;
+  - fix on without a season artifact is refused (it ran unpooled under a "pooled" label);
+  - the fix-on variant's offsets and flags have their own table;
+  - missing report keys raise instead of printing 0, `non_finite` flags are no longer hidden, and a
+    missing deg file says "Not available";
+  - skip reasons name the variant and the exception, `StrategyError` no longer aborts a season,
+    mismatched fix switches fail before any race, and outdated race facts say to refit;
+  - a failed results refresh on an ingested round is printed (last_error), and a rejected previous
+    results file is logged with why;
+  - race model and facts must be the same race; results notes reach the race flags; regret refuses
+    NaN; VARIANTS are immutable and checked against Settings;
+  - docs: rising regret under replay is Safety Car bad luck, not disagreement; regret isn't
+    comparable across variants; 5 s ≈ 0.07–0.10 s/lap; leave-the-race-out list; "any stint on a
+    used set"; rounds never ingested are listed as not backtested with the manifest's reason (2025 R1: its
+    stints failed schema validation at ingest; 2026 R22-23 not run yet).
+  - Tests added for each, plus replay events reaching a model built from facts, summary
+    aggregation (median / mean / boundary), the variant columns, wrong-round results, the red flag
+    and guard anchoring on a subset.
+- backtest-3 (season gaps, notes in flags); 2024–2026 backtests and reports re-run: headline
+  numbers unchanged.
+- qa-engineer on the fixes: PASS WITH ISSUES, 2 MAJOR, both fixed:
+  - the results warning had been put in RoundStatus.last_error, which `clean` reads as "cleaned
+    from older files" and a backfill never cleared; it is now IngestResult.results_warnings,
+    printed as RESULTS WARNING;
+  - rounds never ingested were all labelled "no OpenF1 data"; the report now shows the
+    manifest's reason.
+  Minors fixed: skip reasons say "both variants" when the cause doesn't depend on the fix; an
+  unreadable or outdated season artifact is an error, not "no gaps"; a NaN regret names the plan;
+  an ADR sentence not backed by an output reworded; CLI warning and kept-classification tests added.
+- Deferred (no wrong numbers today): Literal types for SC / scoring modes and variants, splitting
+  RealPlan, frozen arrays and mappings in RaceModel, per-variant config hash in backtest.json,
+  RealStrategy.confirmed length check, results-schema position uniqueness.
+
 ### Known issues / debt
 - Hindsight only. A real pre-race forecast needs FP2 long runs (Phase 6).
 - Soft-heavy recommendations: the slopes, not the offsets (ADR 0010 result). Candidates: joint
-  pooling of slope and offset (they are anti-correlated −0.8 to −0.98), FP2 data, position-aware
+  pooling of slope and offset (their bootstrap draws are usually strongly anti-correlated), FP2 data, position-aware
   sim.
 - A results backfill rewrites the manifest's git_sha / config_hash, and results change the manifest
   content hash that deg artifacts record as data_hash (deg models don't read results). Design note.

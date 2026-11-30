@@ -689,7 +689,11 @@ def check_results_cover_laps(results: pd.DataFrame, laps: pd.DataFrame) -> None:
 
 
 def previous_results(
-    data_dir: Path, season: int, round_num: int, laps: pd.DataFrame
+    data_dir: Path,
+    season: int,
+    round_num: int,
+    laps: pd.DataFrame,
+    log: structlog.BoundLogger | None = None,
 ) -> pd.DataFrame | None:
     """The round's results already on disk, if they still match the new laps.
 
@@ -710,7 +714,17 @@ def previous_results(
         KeyError,
         pa.ArrowException,
         pandera.errors.SchemaErrors,
-    ):
+    ) as exc:
+        # Corrupt file, schema drift and laps that no longer match all end up
+        # here; say which, since the old classification is then dropped.
+        if log is not None:
+            log.warning(
+                "previous_results_rejected",
+                season=season,
+                round=round_num,
+                error=type(exc).__name__,
+                reason=str(exc)[:300],
+            )
         return None
     return df
 
@@ -1018,6 +1032,9 @@ def build_manifest(
 class IngestResult:
     manifest: Manifest
     attempted: tuple[RoundStatus, ...]
+    # Rounds written without fresh results (Jolpica failed): (round, why). Kept
+    # out of RoundStatus.last_error, which means "cleaned from older files".
+    results_warnings: tuple[tuple[int, str], ...] = ()
 
     @property
     def n_ok(self) -> int:
@@ -1167,9 +1184,21 @@ def _ingest_season(
 
     sessions = openf1.get_race_sessions(season)
     attempted: list[RoundStatus] = []
+    results_warnings: list[tuple[int, str]] = []
     run_error: BaseException | None = None
     try:
-        _ingest_rounds(season, schedule, sessions, cfg, log, jolpica, openf1, today, attempted)
+        _ingest_rounds(
+            season,
+            schedule,
+            sessions,
+            cfg,
+            log,
+            jolpica,
+            openf1,
+            today,
+            attempted,
+            results_warnings,
+        )
     except BaseException as exc:
         run_error = exc
         raise
@@ -1185,7 +1214,9 @@ def _ingest_season(
             if run_error is None:
                 raise
             log.error("manifest_not_saved", season=season, reason=str(manifest_exc))
-    result = IngestResult(manifest=manifest, attempted=tuple(attempted))
+    result = IngestResult(
+        manifest=manifest, attempted=tuple(attempted), results_warnings=tuple(results_warnings)
+    )
     log.info(
         "ingest_complete",
         season=season,
@@ -1206,8 +1237,10 @@ def _ingest_rounds(
     openf1: OpenF1Client,
     today: date,
     attempted: list[RoundStatus],
+    results_warnings: list[tuple[int, str]],
 ) -> None:
-    """Ingest each scheduled round, appending its status to `attempted`."""
+    """Ingest each scheduled round, appending its status to `attempted` (and a
+    note to `results_warnings` when its official results couldn't be refreshed)."""
 
     for entry in schedule:
 
@@ -1251,12 +1284,18 @@ def _ingest_rounds(
             log.warning("round_has_no_pit_stops", season=season, round=entry.round)
         # The classification is auxiliary: if Jolpica hasn't published it yet
         # the round is still written, and `ingest --results-only` adds it later.
+        results_note = ""
         try:
             tables["results"] = fetch_results(season, entry.round, jolpica, tables["laps"])
         except IngestError as exc:
-            kept = previous_results(cfg.data_dir, season, entry.round, tables["laps"])
+            kept = previous_results(cfg.data_dir, season, entry.round, tables["laps"], log)
             if kept is not None:
                 tables["results"] = kept
+            results_note = (
+                f"results not refreshed ({exc}); "
+                + ("kept the previous classification" if kept is not None else "no classification")
+                + "; run `tyresim ingest --results-only` later"
+            )
             log.warning(
                 "results_not_refreshed",
                 season=season,
@@ -1277,6 +1316,8 @@ def _ingest_rounds(
             dir=round_dirname(entry.round),
             **{f"rows_{t}": len(tables[t]) for t in RAW_TABLES},
         )
+        if results_note:
+            results_warnings.append((entry.round, results_note))
         attempted.append(status("ok", session_key=session_key))
 
 

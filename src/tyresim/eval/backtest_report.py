@@ -94,9 +94,11 @@ def _s(x: float | None, fmt: str = "+.1f") -> str:
 
 
 def _rate(d: dict[str, Any]) -> str:
-    if not d or d.get("judged", 0) == 0:
+    # The percentage comes from the counts, not the stored (rounded) rate:
+    # 58/147 is 39 %, while the 3-decimal rate 0.395 would print 40 %.
+    if d["judged"] == 0:
         return "-"
-    return f"{d['hits']}/{d['judged']} ({d['rate']:.0%})"
+    return f"{d['hits']}/{d['judged']} ({d['hits'] / d['judged']:.0%})"
 
 
 def _yes(x: bool | None) -> str:
@@ -123,7 +125,7 @@ def headline_rows(summary: dict[str, Any]) -> list[tuple[str, str]]:
         ),
         ("Same, with the race's real Safety Cars replayed", _s(rr["median_s"])),
         (
-            f"Races where the top 10 lost <= {tol:g} s to the recommendation (modelled SC)",
+            f"Races where the top 10's median regret is <= {tol:g} s (modelled SC)",
             _rate(rm["within_tolerance"]),
         ),
         ("Same, real Safety Cars replayed", _rate(rr["within_tolerance"])),
@@ -137,19 +139,19 @@ def headline_rows(summary: dict[str, Any]) -> list[tuple[str, str]]:
         ),
         (
             "Recommended stop count = the top 10's single most common "
-            f"(ties not judged: {summary.get('stop_ties', 0)})",
+            f"(ties not judged: {summary['stop_ties']})",
             _rate(summary["stop_agreement"]),
         ),
         (
             "Recommended compound sequence = the top 10's single most common "
-            f"(ties not judged: {summary.get('sequence_ties', 0)})",
+            f"(ties not judged: {summary['sequence_ties']})",
             _rate(summary["sequence_agreement"]),
         ),
         (
             "Scored top-10 plans with a known bias: used sets / unconfirmed stops / "
             "short of full distance / outside the search space",
             " / ".join(
-                str(summary.get("biased_plans", {}).get(k, 0))
+                str(summary["biased_plans"].get(k, 0))
                 for k in ("n_used_sets", "n_unconfirmed", "n_partial_distance", "n_outside_search")
             ),
         ),
@@ -213,7 +215,7 @@ def race_rows(races: list[dict[str, Any]]) -> tuple[list[str], list[list[str]]]:
             else "-"
         )
         mr = r["median_regret_s"]
-        flags = [f for f in r["flags"] if not f.startswith("non_finite")]
+        flags = r["flags"]
         rows.append(
             [
                 str(r["round"]),
@@ -226,7 +228,7 @@ def race_rows(races: list[dict[str, Any]]) -> tuple[list[str], list[list[str]]]:
                 _yes(r["stop_agreement"]),
                 f"{r['n_scored']}/{r['n_top']}",
                 "/".join(
-                    str(r.get(k, 0))
+                    str(r[k])
                     for k in (
                         "n_used_sets",
                         "n_unconfirmed",
@@ -246,7 +248,7 @@ def deg_rows(validation: dict[str, Any] | None) -> list[tuple[str, str]]:
     s = validation["summary"]
 
     def of(a: str, b: str) -> str:
-        return f"{s.get(a)} of {s.get(b)}"
+        return f"{s[a]} of {s[b]}"
 
     return [
         (
@@ -271,8 +273,8 @@ def deg_rows(validation: dict[str, Any] | None) -> list[tuple[str, str]]:
             of("fwd_beats_constant", "compared_fwd"),
         ),
         (
-            f"Predictive interval coverage (target {s.get('interval_level', 0):.0%})",
-            f"{s['coverage_predictive']:.0%} over {s.get('n_coverage')} stints"
+            f"Predictive interval coverage (target {s['interval_level']:.0%})",
+            f"{s['coverage_predictive']:.0%} over {s['n_coverage']} stints"
             if s.get("coverage_predictive") is not None
             else "-",
         ),
@@ -291,15 +293,76 @@ def deg_rows(validation: dict[str, Any] | None) -> list[tuple[str, str]]:
     ]
 
 
-def physics_flag_rows(fits: dict[str, Any] | None) -> list[tuple[str, str]]:
-    if fits is None:
-        return []
+def _flag_text(f: Any) -> str:
+    """One physics flag from fits.json: {"code", "message"} (a bare code is accepted)."""
+    if isinstance(f, dict):
+        return f"{f['code']}: {f['message']}"
+    if isinstance(f, str):
+        return f
+    msg = f"unexpected physics flag {f!r} in fits.json"
+    raise TypeError(msg)
+
+
+def physics_flag_rows(fits: dict[str, Any]) -> list[tuple[str, str]]:
+    """Every race's physics flags (hard rule 10: they must reach the report)."""
     out = []
-    for r in fits.get("races", []):
-        flags = [f for f in r.get("flags", []) if isinstance(f, str)]
+    for r in fits["races"]:
+        flags = [_flag_text(f) for f in r["flags"]]
         if flags:
             out.append((f"R{r['round']} {_ascii(r['race_name'])}", "; ".join(flags)))
     return out
+
+
+def other_variant_rows(races: list[dict[str, Any]]) -> tuple[list[str], list[list[str]]]:
+    """The non-default variant's recommendation, offsets and flags per race,
+    so the on-vs-off comparison shows what the fix actually did."""
+    head = ["Rd", "Race", "Recommended", "Top-10 median regret (model / replay)"]
+    head += ["Offsets", "Flags"]
+    rows = [
+        [
+            str(r["round"]),
+            _ascii(r["race_name"]),
+            r["recommended"],
+            f"{_s(r['median_regret_s']['model'])} / {_s(r['median_regret_s']['replay'])}",
+            _ascii(r["offset_source"]),
+            "; ".join(_ascii(f) for f in r["flags"]) or "-",
+        ]
+        for r in races
+    ]
+    return head, rows
+
+
+def gap_rows(gaps: list[dict[str, Any]]) -> tuple[list[str], list[list[str]]]:
+    """Season fresh-tyre gaps per C-number pair: what the fix pools towards."""
+    head = ["Pair (harder -> softer)", "Races", "Season gap (s/lap)", "Pooled", "Used as target"]
+    rows = [
+        [
+            f"C{g['c_pair'][0]} -> C{g['c_pair'][1]}",
+            str(g["n_races"]),
+            f"{g['season_mean_s']:+.3f}",
+            _yes(g["pooled"]),
+            "no (inverted)" if g["inverted"] else _yes(g["pooled"]),
+        ]
+        for g in gaps
+    ]
+    return head, rows
+
+
+def skipped_rows(inputs: dict[str, Any]) -> list[tuple[str, str]]:
+    """Rounds not backtested, including rounds that were never ingested."""
+    skipped = dict(inputs["backtest"]["skipped"])
+    fits = inputs["fits"]
+    # fits.json not_ingested is {round: why} from the ingest manifest.
+    for rnd, why in (fits["not_ingested"] if fits is not None else {}).items():
+        skipped.setdefault(str(rnd), f"not ingested ({why})")
+    return [(f"R{k}", _ascii(v)) for k, v in sorted(skipped.items(), key=lambda kv: int(kv[0]))]
+
+
+def _not_available(what: str, season: int) -> str:
+    return (
+        f"Not available: reports/deg/{season}/{what} is missing; "
+        f"run `tyresim fit --season {season}`."
+    )
 
 
 CAVEATS = [
@@ -314,9 +377,9 @@ CAVEATS = [
     "simulated races (common random numbers). It is reported with random Safety Cars (what the "
     "optimiser plans for) and with the race's real Safety Cars replayed, which credits a team "
     "that pitted under a real Safety Car.",
-    "Real plans that started on a used set are simulated on new tyres, cars short of the full "
-    "distance (lapped or a late retirement) are simulated to the full distance, and plans "
-    "outside the optimiser's search space are still scored; each "
+    "Real plans with any stint started on a used set are simulated on new tyres, cars short "
+    "of the full distance (lapped or a late retirement) are simulated to the full distance, "
+    "and plans outside the optimiser's search space are still scored; each "
     "is counted per race (Biased column). A red flag is simulated as a Safety Car (its free tyre "
     "change is not modelled) and flagged. **Timing** is judged against the window of the "
     "sequence each driver actually ran; **sequence** agreement is reported separately.",
@@ -345,6 +408,17 @@ def _md_pairs(
     return _md_table(list(head), [list(r) for r in rows])
 
 
+GAPS_NOTE = (
+    "Softer minus harder compound, fresh-tyre pace in s/lap (negative = softer faster, the "
+    "physical order), precision-weighted over the season's races. A pair needs at least "
+    "pooling_min_races races to be pooled; an inverted season gap is not used as a target."
+)
+
+VARIANT_NOTE = (
+    "Each variant's regret is scored in its own tyre model, so regret is not comparable across "
+    "variants; timing and agreement with the teams are."
+)
+
 VARIANT_LABEL = {
     "fix_on": "soft-bias fix on",
     "fix_off": "soft-bias fix off",
@@ -357,10 +431,21 @@ def _default(bt: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     return f"{VARIANT_LABEL.get(name, name)}, the default", bt["variants"][name]
 
 
+def _other(bt: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """(label, variant) of the variant that isn't the default."""
+    others = [v for v in bt["variants"] if v != bt["default_variant"]]
+    if len(others) != 1:
+        msg = f"backtest.json has variants {sorted(bt['variants'])}; expected fix_on and fix_off"
+        raise KeyError(msg)
+    name = others[0]
+    return VARIANT_LABEL.get(name, name), bt["variants"][name]
+
+
 def report_markdown(inputs: dict[str, Any]) -> str:
     bt = inputs["backtest"]
     season = bt["season"]
     label, on = _default(bt)
+    other_label, other = _other(bt)
     lines = [
         f"# {season} season: strategy backtest",
         "",
@@ -377,8 +462,7 @@ def report_markdown(inputs: dict[str, Any]) -> str:
         "",
         "## Soft-bias fix: on vs off (ADR 0010)",
         "",
-        "Each variant's regret is scored in its own tyre model; agreement with the teams is "
-        "comparable across variants.",
+        VARIANT_NOTE,
         "",
         *_md_table(*variant_rows(bt["variants"])),
         "",
@@ -386,33 +470,37 @@ def report_markdown(inputs: dict[str, Any]) -> str:
         "",
         *_md_table(*race_rows(on["races"])),
         "",
+        f"## Per race ({other_label}): offsets and flags",
+        "",
+        *_md_table(*other_variant_rows(other["races"])),
+        "",
+        "### Season fresh-tyre gaps the fix pools towards",
+        "",
+        GAPS_NOTE,
+        "",
+        *(_md_table(*gap_rows(bt["season_gaps"])) if bt["season_gaps"] else ["None saved."]),
+        "",
     ]
-    if bt["skipped"]:
-        lines += ["## Not backtested", ""]
+    skipped = skipped_rows(inputs)
+    if skipped:
+        lines += ["## Not backtested", "", *[f"- {k}: {v}" for k, v in skipped], ""]
+    lines += ["## Degradation model vs baselines (held out)", ""]
+    if inputs["validation"] is None:
+        lines += [_not_available("validation.json", season), ""]
+    else:
         lines += [
-            f"- R{k}: {_ascii(v)}"
-            for k, v in sorted(bt["skipped"].items(), key=lambda kv: int(kv[0]))
-        ]
-        lines.append("")
-    deg = deg_rows(inputs["validation"])
-    if deg:
-        lines += [
-            "## Degradation model vs baselines (held out)",
-            "",
             f"From reports/deg/{season}/validation.json; see reports/deg/{season}/report.md for "
             "the per-race table.",
             "",
-            *_md_pairs(deg),
+            *_md_pairs(deg_rows(inputs["validation"])),
             "",
         ]
-    flags = physics_flag_rows(inputs["fits"])
-    if flags:
-        lines += [
-            "## Physics flags from the degradation fits",
-            "",
-            *_md_pairs(flags, ("Race", "Flags")),
-            "",
-        ]
+    lines += ["## Physics flags from the degradation fits", ""]
+    if inputs["fits"] is None:
+        lines += [_not_available("fits.json", season), ""]
+    else:
+        flags = physics_flag_rows(inputs["fits"])
+        lines += [*(_md_pairs(flags, ("Race", "Flags")) if flags else ["None."]), ""]
     lines += ["Interactive figures: [index.html](index.html).", ""]
     return "\n".join(lines)
 
@@ -441,9 +529,8 @@ def figures(inputs: dict[str, Any]) -> list[go.Figure]:
     label, default = _default(bt)
     races = default["races"]
     season = bt["season"]
-    other_name = next(v for v in bt["variants"] if v != bt["default_variant"])
-    other = bt["variants"][other_name]["races"]
-    other_label = VARIANT_LABEL.get(other_name, other_name)
+    other_label, other_variant = _other(bt)
+    other = other_variant["races"]
     return [
         regret_figure(races, f"{season}: median top-10 regret per race ({label})"),
         regret_figure(other, f"{season}: median top-10 regret per race ({other_label})"),
@@ -458,6 +545,8 @@ def report_html(inputs: dict[str, Any]) -> str:
     """Tables first, then the interactive figures (figures_html's layout)."""
     bt = inputs["backtest"]
     label, on = _default(bt)
+    other_label, other = _other(bt)
+    season = bt["season"]
     sections = [
         "<p>"
         + html.escape(
@@ -469,28 +558,38 @@ def report_html(inputs: dict[str, Any]) -> str:
         + "</ul>",
         f"<h2>Headline ({html.escape(label)})</h2>"
         + _html_table(["Measure", "Value"], [list(r) for r in headline_rows(on["summary"])]),
-        "<h2>Soft-bias fix: on vs off</h2>" + _html_table(*variant_rows(bt["variants"])),
+        "<h2>Soft-bias fix: on vs off (ADR 0010)</h2>"
+        + f"<p>{html.escape(VARIANT_NOTE)}</p>"
+        + _html_table(*variant_rows(bt["variants"])),
         f"<h2>Per race ({html.escape(label)})</h2>" + _html_table(*race_rows(on["races"])),
+        f"<h2>Per race ({html.escape(other_label)}): offsets and flags</h2>"
+        + _html_table(*other_variant_rows(other["races"])),
+        "<h3>Season fresh-tyre gaps the fix pools towards</h3>"
+        + f"<p>{html.escape(GAPS_NOTE)}</p>"
+        + (
+            _html_table(*gap_rows(bt["season_gaps"])) if bt["season_gaps"] else "<p>None saved.</p>"
+        ),
     ]
-    if bt["skipped"]:
-        skipped = sorted(bt["skipped"].items(), key=lambda kv: int(kv[0]))
+    skipped = skipped_rows(inputs)
+    if skipped:
         sections.append(
-            "<h2>Not backtested</h2>"
-            + _html_table(["Round", "Why"], [[f"R{k}", _ascii(v)] for k, v in skipped])
+            "<h2>Not backtested</h2>" + _html_table(["Round", "Why"], [list(r) for r in skipped])
         )
-    deg = deg_rows(inputs["validation"])
-    if deg:
-        sections.append(
-            "<h2>Degradation model vs baselines (held out)</h2>"
-            + _html_table(["Measure", "Value"], [list(r) for r in deg])
+    deg_html = (
+        f"<p>{html.escape(_not_available('validation.json', season))}</p>"
+        if inputs["validation"] is None
+        else _html_table(["Measure", "Value"], [list(r) for r in deg_rows(inputs["validation"])])
+    )
+    sections.append("<h2>Degradation model vs baselines (held out)</h2>" + deg_html)
+    if inputs["fits"] is None:
+        flags_html = f"<p>{html.escape(_not_available('fits.json', season))}</p>"
+    else:
+        flags = physics_flag_rows(inputs["fits"])
+        flags_html = (
+            _html_table(["Race", "Flags"], [list(r) for r in flags]) if flags else "<p>None.</p>"
         )
-    flags = physics_flag_rows(inputs["fits"])
-    if flags:
-        sections.append(
-            "<h2>Physics flags from the degradation fits</h2>"
-            + _html_table(["Race", "Flags"], [list(r) for r in flags])
-        )
-    page = figures_html(figures(inputs), f"{bt['season']} season: strategy backtest")
+    sections.append("<h2>Physics flags from the degradation fits</h2>" + flags_html)
+    page = figures_html(figures(inputs), f"{season} season: strategy backtest")
     style = (
         "<style>body{font-family:system-ui,sans-serif;max-width:1200px;margin:auto;padding:0 16px}"
         "table{border-collapse:collapse;font-size:13px;margin:8px 0 24px}"
