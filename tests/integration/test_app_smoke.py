@@ -54,7 +54,7 @@ def test_home_shows_the_headline_numbers() -> None:
     at = _run("Home.py")
     labels = [m.label for m in at.metric]
     assert any("races" in label for label in labels)
-    assert any(label == "Median regret, top 10" for label in labels)
+    assert any(label == "Median regret" for label in labels)
 
 
 def test_degradation_page_renders_a_race() -> None:

@@ -49,14 +49,18 @@ for season, inputs in loaded.items():
     cols = st.columns(5)
     cols[0].metric(f"{season}: races", s["n_races"])
     cols[1].metric(
-        "Median regret, top 10",
+        "Median regret",
         f"{s['regret_model']['median_s']:+.1f} s",
         help="Simulated race time of a top-10 finisher's real plan minus the recommended "
         "plan's, on the same simulated races; median over drivers, then over races.",
     )
-    cols[2].metric("Same, real Safety Cars replayed", f"{s['regret_replay']['median_s']:+.1f} s")
+    cols[2].metric(
+        "Regret, real SCs",
+        f"{s['regret_replay']['median_s']:+.1f} s",
+        help="The same, with the race's real Safety Cars replayed in every simulated race.",
+    )
     cols[3].metric(
-        "Stopped inside the window",
+        "In pit window",
         _rate(s["window_hit_drivers"]),
         help="Top-10 drivers whose stops fell inside the model's pit window "
         "for the compound sequence they ran.",

@@ -235,28 +235,41 @@ def stops_figure(races: list[dict[str, Any]], title: str) -> go.Figure:
 BASELINE_COLOUR = "#555555"
 
 
-def distribution_figure(times: np.ndarray, labels: list[str], baseline: str | None) -> go.Figure:
+def distribution_figure(
+    times: np.ndarray, labels: list[str], baseline: str | None, *, paired: bool = False
+) -> go.Figure:
     """Simulated race-time distribution of each plan, as box plots.
 
     times: (n_plans, n_sims), the same simulated races for every plan (CRN).
-    Shown relative to the fastest plan's median, so the axis reads "seconds
-    slower" rather than a two-hour total.
+    paired=False: each plan's race time relative to the best median, so the
+    axis reads "seconds slower" rather than a two-hour total. Safety Cars
+    move every plan together, so these boxes are wide and overlap.
+    paired=True: race by race, each plan minus the first plan (the best):
+    the shared Safety Car swing cancels and what is left is the difference
+    the choice of plan makes, which is what a strategist compares.
     """
-    ref = float(np.median(times, axis=1).min())
+    if paired:
+        values = times - times[0][None, :]
+        title = f"Race-by-race gap to {labels[0]} (same simulated races)"
+        axis = f"Seconds slower than {labels[0]} in the same race (whiskers: full range)"
+    else:
+        values = times - float(np.median(times, axis=1).min())
+        title = "Simulated race time, relative to the best median"
+        axis = "Seconds slower than the best plan's median (whiskers: full range)"
     fig = go.Figure()
-    for row, label in zip(times, labels, strict=True):
+    for row, label in zip(values, labels, strict=True):
         is_base = label == baseline
         fig.add_trace(
             go.Box(
-                x=(row - ref).astype(np.float32),
+                x=row.astype(np.float32),
                 name=f"{label} (baseline)" if is_base else label,
                 boxpoints=False,
                 marker_color=BASELINE_COLOUR if is_base else None,
             )
         )
     fig.update_layout(
-        title="Simulated race time, relative to the best median",
-        xaxis_title="Seconds slower than the best plan's median (whiskers: full range)",
+        title=title,
+        xaxis_title=axis,
         template="plotly_white",
         showlegend=False,
     )

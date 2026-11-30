@@ -148,7 +148,7 @@ race = with_overrides(base_race, sc_multiplier=sc_mult, pit_loss_s=pit_loss)
 
 cols = st.columns(4)
 cols[0].metric("Laps", race.n_laps)
-cols[1].metric("Compounds", ", ".join(c.title() for c in race.compounds))
+cols[1].metric("Compounds", " / ".join(c[0] for c in race.compounds))
 cols[2].metric("Median pit loss", f"{race.pit.median_s:.1f} s")
 cols[3].metric("P(Safety Car or VSC)", f"{sc_probability(race):.0%}")
 if race.excluded_compounds:
@@ -220,14 +220,25 @@ if base is not None and base not in shown:
     shown.append(base)
 labels = tuple(s.strategy.label for s in shown)
 times = _distribution(entry.season, entry.round, labels, n_sims, seed, sc_mode, sc_mult, pit_loss)
-left, right = st.columns(2)
-left.plotly_chart(
-    distribution_figure(times, list(labels), base.strategy.label if base else None),
+view = st.radio(
+    "Distribution view",
+    ["Gap to the best plan, race by race", "Race time"],
+    horizontal=True,
+    help="Safety Cars slow every plan together; the race-by-race gap removes that shared "
+    "swing and shows the difference the plan itself makes.",
+)
+st.plotly_chart(
+    distribution_figure(
+        times,
+        list(labels),
+        base.strategy.label if base else None,
+        paired=view.startswith("Gap"),
+    ),
     width="stretch",
 )
 reference = base.strategy if base is not None else best.strategy
 gaps = cumulative_gaps(race, [s.strategy for s in result.rows[:3]], reference)
-right.plotly_chart(cumulative_gap_figure(gaps, reference.label), width="stretch")
+st.plotly_chart(cumulative_gap_figure(gaps, reference.label), width="stretch")
 
 plans = [
     (

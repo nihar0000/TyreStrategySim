@@ -480,5 +480,60 @@ Plan approved 2026-11-27. Owner decisions:
 - OpenF1 stint boundaries a lap off at 11 races (deg features), the CI benchmark baseline, and the
   Phase 3 deferred latent items are unchanged.
 
-## Phases 5–6
+## Phase 5: App, docs, deploy (2026-11-30, branch `feat/phase5-app`)
+
+Plan approved 2026-11-30. Owner decisions: deploy to Streamlit Community Cloud (the owner makes
+the repo public and clicks Deploy); commit `data/features/*/rNN/laps.parquet` (68 files, about
+1.3 MB) so the Degradation page can plot real laps; branch from `feat/phase4-backtest` and open
+the stacked PRs later.
+
+### Done ✅
+- ✅ `src/tyresim/app_data.py`: the app's typed, tested layer. It loads races, deg fits, laps and
+  report entries; applies the what-if controls (`with_overrides`: Safety Car multiplier capped at
+  certainty, pit-loss override recorded as the source); and computes the CRN distribution and
+  expected lap times (summing exactly to the stage-1 time).
+- ✅ `viz/plots.py`: distribution (raw or race-by-race paired gap to the best plan),
+  cumulative-gap, pit-window (stints in compound colours plus window bands) and SC-sensitivity
+  figures.
+- ✅ `app/`: Home (headline from `reports/backtest`), Degradation, Strategy Simulator (n_sims,
+  SC multiplier, pit-loss override, max stops, seed, SC mode), Backtest, Methodology (plus the
+  ADRs). Thin pages; `st.cache_*` on the loaders and the optimiser.
+- ✅ Deploy:
+  - `app/requirements.txt` from `uv export`; CI diffs it against `uv.lock`. A file in the
+    entrypoint folder takes precedence on Community Cloud;
+  - the app puts `src/` on the path, so no package install is needed;
+  - `.streamlit/config.toml`;
+  - the Dockerfile now serves the app on port 8501 with the artifacts baked in. The builder uses
+    `/app`, so the venv script shebangs resolve;
+  - `.dockerignore`.
+- ✅ Docs:
+  - README, results first: screenshots, backtest and baseline tables, mermaid architecture,
+    a 5-command quick start, the deploy steps, limitations and the disclaimer;
+  - `docs/MODEL_CARD.md`;
+  - methodology §8 "Using the app";
+  - CLAUDE.md commands.
+- ✅ Tests:
+  - `test_app_data.py` and `test_plots.py`;
+  - `tests/integration/test_app_smoke.py`: Streamlit AppTest runs every page, every season on
+    Degradation and Backtest, and the Strategy page with overrides. Sockets are limited to
+    loopback because Windows asyncio needs a local socket pair.
+- ✅ Checked by hand in Chrome on the local app: every page renders, and the headline numbers
+  match the reports.
+- ✅ Benchmark 0.15 s mean (budget 3 s).
+
+### Phase 5 acceptance (PROJECT_SPEC §12)
+- ⏳ Public app URL: waiting on the owner (repo public, then Deploy on share.streamlit.io with
+  `app/Home.py`).
+- ✅ README has a hero screenshot, headline numbers, an architecture diagram, a quick start in
+  ≤ 5 commands and a limitations section. The live link is added after deployment.
+
+### Decisions
+- 📝 Strategy page distribution defaults to the paired race-by-race gap. Raw race-time boxes are
+  dominated by the Safety Car swing that every plan shares, which hides the plan differences.
+- 📝 Pit windows are drawn as each plan's stints with window bands, not a heatmap: the same
+  information, and it reads like a strategy chart.
+- 📝 App UI ranges (n_sims 1k–10k, default 2k; SC multiplier 0–3) are named constants in
+  `app/_shared.py`, not config. They are widget limits, not model thresholds.
+
+## Phase 6
 (not started)

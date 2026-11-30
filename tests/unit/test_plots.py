@@ -23,6 +23,14 @@ def test_distribution_is_relative_to_the_best_median_and_marks_the_baseline() ->
     assert fig.data[1].marker.color == BASELINE_COLOUR
 
 
+def test_paired_distribution_is_race_by_race_against_the_first_plan() -> None:
+    times = np.array([[100.0, 200.0, 300.0], [101.0, 199.0, 303.0]])
+    fig = distribution_figure(times, ["A", "B"], baseline=None, paired=True)
+    np.testing.assert_allclose(fig.data[0].x, [0.0, 0.0, 0.0])
+    np.testing.assert_allclose(fig.data[1].x, [1.0, -1.0, 3.0])
+    assert "gap to A" in fig.layout.title.text
+
+
 def test_cumulative_gap_has_one_line_per_plan() -> None:
     fig = cumulative_gap_figure({"A": np.zeros(5), "B": np.arange(5.0)}, reference="A")
     assert [t.name for t in fig.data] == ["A", "B"]
