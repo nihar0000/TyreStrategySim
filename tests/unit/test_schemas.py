@@ -66,6 +66,20 @@ class TestRawSchemas:
         with pytest.raises(pandera.errors.SchemaErrors):
             validate_raw("laps", laps)
 
+    def test_pre_race_notice_at_lap_zero_allowed(self) -> None:
+        # OpenF1 logs pre-race notices at lap 0 (2026 Australia).
+        rc = raw()["race_control"]
+        rc["lap_number"] = rc["lap_number"].astype("Int64")
+        rc.loc[0, "lap_number"] = 0
+        validate_raw("race_control", rc)
+
+    def test_negative_race_control_lap_fails(self) -> None:
+        rc = raw()["race_control"]
+        rc["lap_number"] = rc["lap_number"].astype("Int64")
+        rc.loc[0, "lap_number"] = -1
+        with pytest.raises(pandera.errors.SchemaErrors):
+            validate_raw("race_control", rc)
+
     def test_stint_end_before_start_fails(self) -> None:
         stints = raw()["stints"]
         stints.loc[3, "lap_end"] = int(stints.loc[3, "lap_start"]) - 2

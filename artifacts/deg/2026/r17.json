@@ -1,0 +1,26 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:MEDIUM": 0.047818,
+    "beta:SOFT": 0.063494,
+    "cv_mae": 0.649047,
+    "cv_mae_linear": 0.649047,
+    "gamma": -0.046863,
+    "sigma_pooled": 0.357756
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "f545901c83c21a82f20d2df6b9f391e5f74e231294d6655e18a983921c62fede",
+  "race_name": "Singapore Grand Prix",
+  "round": 17,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    17
+  ]
+}

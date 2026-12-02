@@ -1,0 +1,28 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "eb5e387d9219ac51",
+  "flags": [
+    "thin_data:HARD"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:MEDIUM": 0.046062,
+    "beta:SOFT": 0.061458,
+    "cv_mae": 0.383701,
+    "cv_mae_linear": 0.383701,
+    "gamma": -0.04383,
+    "sigma_pooled": 0.260528
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "9be97b43cde6a76e50eb36d3ba9ff39c1d17807785be81831ed8db0493df1479",
+  "race_name": "Mexico City Grand Prix",
+  "round": 20,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    20
+  ]
+}

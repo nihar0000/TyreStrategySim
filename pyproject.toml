@@ -95,7 +95,7 @@ strict = true
 # Third-party stubs are incomplete; silence import errors for them.
 # Add modules here as they are imported in src/.
 [[tool.mypy.overrides]]
-module = ["structlog.*", "pandera.*", "pyarrow.*"]
+module = ["structlog.*", "pandera.*", "pyarrow.*", "sklearn.*", "joblib.*", "scipy.*", "plotly.*"]
 ignore_missing_imports = true
 
 # pandera's DataFrameSchema.__init__ has no type annotations in the installed stubs.

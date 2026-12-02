@@ -1,0 +1,29 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [
+    "thin_data:SOFT",
+    "sigma_fallback"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.055759,
+    "beta:MEDIUM": 0.10329,
+    "cv_mae": 0.739507,
+    "cv_mae_linear": 0.739507,
+    "gamma": -0.088611,
+    "sigma_pooled": 0.287147
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "1546fb5423bd4c208dd90223d94c9860a45ace9e10e5483e922ef9eac9252462",
+  "race_name": "Belgian Grand Prix",
+  "round": 14,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    14
+  ]
+}

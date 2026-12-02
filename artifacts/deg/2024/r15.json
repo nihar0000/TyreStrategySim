@@ -1,0 +1,27 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.039097,
+    "beta:MEDIUM": 0.050196,
+    "beta:SOFT": 0.058685,
+    "cv_mae": 0.325274,
+    "cv_mae_linear": 0.325274,
+    "gamma": -0.04028,
+    "sigma_pooled": 0.26985
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "3b680aaefb335aef35aca86eb9539025758e503e6638e5e5892d3596cded24c1",
+  "race_name": "Dutch Grand Prix",
+  "round": 15,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    15
+  ]
+}

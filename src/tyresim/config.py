@@ -48,8 +48,17 @@ _BOOTSTRAP_ENV_VARS = frozenset({CONFIG_FILE_ENV_VAR, LOG_JSON_ENV_VAR})
 # no stint (compound) data, so they cannot be cleaned or modelled.
 MIN_SUPPORTED_SEASON = 2023
 
+# Paths don't change results. The nominations file's *content* does, so its
+# hash is recorded separately in every degradation artifact.
 _HASH_EXCLUDED_FIELDS = frozenset(
-    {"f1tv_username", "f1tv_password", "data_dir", "artifacts_dir", "reports_dir"}
+    {
+        "f1tv_username",
+        "f1tv_password",
+        "data_dir",
+        "artifacts_dir",
+        "reports_dir",
+        "compound_nominations_file",
+    }
 )
 
 
@@ -176,6 +185,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     artifacts_dir: Path = Path("artifacts")
     reports_dir: Path = Path("reports")
+    compound_nominations_file: Path = Path("configs/compound_nominations.yaml")
 
     # ── Data ingestion ──────────────────────────────────────────────────────
     seasons: tuple[int, ...] = (2023, 2024, 2025, 2026)
@@ -195,11 +205,37 @@ class Settings(BaseSettings):
     gap_data_warn_fraction: float = Field(default=0.01, gt=0, le=1)
 
     # ── Degradation model ───────────────────────────────────────────────────
-    n_bootstrap: int = Field(default=200, ge=1)
+    n_bootstrap: int = Field(default=200, ge=10)  # a std needs 2+; intervals need many
     # [min, max] plausible range for the race-progress slope γ (s per lap).
     # γ < 0 is expected (fuel burn + track evolution make the car faster);
     # a value outside this band triggers a sanity flag, not a rejection.
     gamma_plausible_range: tuple[float, float] = (-0.15, 0.0)
+    deg_warmup_laps: int = Field(default=2, ge=0)
+    deg_cv_folds: int = Field(default=5, ge=2)
+    deg_min_cv_gain_s: float = Field(default=0.005, ge=0)
+    deg_min_laps_per_compound: int = Field(default=30, ge=5)
+    deg_min_stints_per_compound: int = Field(default=3, ge=1)
+    deg_min_multi_stint_drivers: int = Field(default=3, ge=1)
+    cliff_age_grid_size: int = Field(default=8, ge=1)
+    cliff_min_laps: int = Field(default=20, ge=1)
+    cliff_min_stints: int = Field(default=3, ge=1)
+    cliff_age_quantile_lo: float = Field(default=0.3, ge=0, lt=1)
+    cliff_age_quantile_hi: float = Field(default=0.9, gt=0, le=1)
+    warmup_min_stints: int = Field(default=3, ge=1)
+    bootstrap_max_attempts_factor: int = Field(default=5, ge=1)
+    sigma_min_laps_per_driver: int = Field(default=10, ge=2)
+    huber_epsilon: float = Field(default=1.35, gt=1)
+    huber_alpha: float = Field(default=1e-4, ge=0)
+    huber_max_iter: int = Field(default=1000, ge=100)
+    pooling_min_races: int = Field(default=3, ge=2)
+    deg_interval_level: float = Field(default=0.8, gt=0, lt=1)
+    validation_anchor_laps: int = Field(default=3, ge=1)
+    validation_min_eval_laps: int = Field(default=3, ge=2)
+    validation_bootstrap: int = Field(default=50, ge=10)
+    validation_min_compare_stints: int = Field(default=5, ge=1)
+    gbm_max_iter: int = Field(default=200, ge=10)
+    gbm_learning_rate: float = Field(default=0.05, gt=0, le=1)
+    gbm_min_samples_leaf: int = Field(default=20, ge=1)
 
     # ── Simulator ───────────────────────────────────────────────────────────
     n_sims: int = Field(default=10_000, ge=1)
@@ -286,6 +322,9 @@ class Settings(BaseSettings):
             raise ValueError(msg)
         if self.outlier_min_laps < self.outlier_rolling_window_laps:
             msg = "outlier_min_laps must be >= outlier_rolling_window_laps"
+            raise ValueError(msg)
+        if self.cliff_age_quantile_lo >= self.cliff_age_quantile_hi:
+            msg = "cliff_age_quantile_lo must be < cliff_age_quantile_hi"
             raise ValueError(msg)
         return self
 

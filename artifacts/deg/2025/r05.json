@@ -1,0 +1,26 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "eb5e387d9219ac51",
+  "flags": [],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.018648,
+    "beta:MEDIUM": 0.073575,
+    "cv_mae": 0.690003,
+    "cv_mae_linear": 0.705857,
+    "gamma": -0.058126,
+    "sigma_pooled": 0.305504
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "da032dd1de935c25a2c7eec3daea2ca8ef212d19cb61189b3b83389e904ddd76",
+  "race_name": "Saudi Arabian Grand Prix",
+  "round": 5,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    5
+  ]
+}

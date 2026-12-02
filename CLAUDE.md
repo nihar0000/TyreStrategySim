@@ -24,6 +24,7 @@ uv run tyresim --help            # CLI: ingest | clean | inspect | fit | simulat
 uv run tyresim ingest --season 2024 [--rounds 1,2]   # NETWORK: OpenF1 + Jolpica -> data/raw (owner's machine only)
 uv run tyresim clean --season 2024                   # data/raw -> data/clean + cleaning_report.json
 uv run tyresim inspect --season 2024 --round 1       # NETWORK: describe OpenF1 data -> reports/inspect/
+uv run tyresim fit --season 2024 [--circuit bahrain] [--skip-validation]  # deg model -> artifacts/deg + reports/deg (several minutes per season; run one season at a time)
 # Phase 5 (app/ not created yet): uv run streamlit run app/Home.py
 ```
 

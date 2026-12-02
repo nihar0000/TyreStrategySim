@@ -1,0 +1,30 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [
+    "softer_degrades_slower:SOFT<MEDIUM",
+    "sigma_fallback"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.054598,
+    "beta:MEDIUM": 0.076615,
+    "beta:SOFT": 0.05506,
+    "cv_mae": 0.541227,
+    "cv_mae_linear": 0.541227,
+    "gamma": -0.062959,
+    "sigma_pooled": 0.313908
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "13d7bfbf78129ef58bea8b9c9e79964286b4cb4ec6673a9a9700064e8937ea05",
+  "race_name": "United States Grand Prix",
+  "round": 18,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    18
+  ]
+}

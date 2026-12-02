@@ -1,0 +1,29 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [
+    "softer_degrades_slower:MEDIUM<HARD",
+    "thin_data:SOFT"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.034009,
+    "beta:MEDIUM": 0.032099,
+    "cv_mae": 0.584585,
+    "cv_mae_linear": 0.584585,
+    "gamma": -0.07064,
+    "sigma_pooled": 0.324032
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "34b8b3d0abbeeb79a0c3ffc63895ca97d052dfa06c8ec546a53fe025f36329e7",
+  "race_name": "United States Grand Prix",
+  "round": 19,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    19
+  ]
+}

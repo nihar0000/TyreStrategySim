@@ -1,0 +1,30 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "eb5e387d9219ac51",
+  "flags": [
+    "softer_degrades_slower:MEDIUM<HARD",
+    "thin_data:SOFT",
+    "sigma_fallback"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.033922,
+    "beta:MEDIUM": 0.032277,
+    "cv_mae": 0.708267,
+    "cv_mae_linear": 0.708267,
+    "gamma": -0.078955,
+    "sigma_pooled": 0.302271
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "9b56f251063ce15bcb54d2ca7470246a477684d2a9e8d664f0b971056a71c68c",
+  "race_name": "Qatar Grand Prix",
+  "round": 23,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    23
+  ]
+}

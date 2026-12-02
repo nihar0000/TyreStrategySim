@@ -1,0 +1,28 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [
+    "sigma_fallback"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.045424,
+    "beta:MEDIUM": 0.070613,
+    "cv_mae": 0.38299,
+    "cv_mae_linear": 0.38299,
+    "gamma": -0.054294,
+    "sigma_pooled": 0.320943
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "e1714c73d983b08281627b79b46dc3fdc378f617d9e671ed35ec4c508652a16f",
+  "race_name": "Australian Grand Prix",
+  "round": 3,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    3
+  ]
+}

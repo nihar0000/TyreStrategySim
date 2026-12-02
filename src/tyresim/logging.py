@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from pathlib import Path
 
 import structlog
 
@@ -24,15 +25,33 @@ from tyresim.config import LOG_JSON_ENV_VAR, bootstrap_env
 
 
 def git_sha() -> str:
-    """Return the current git commit SHA (first 8 chars), or 'unknown' outside a git repo."""
+    """The code's git commit SHA (first 8 chars), or 'unknown' if not in a git checkout.
+
+    Asks the repository this package lives in, not the current directory, so
+    a run started from anywhere records the version of the code that ran.
+    Appends "-dirty" when the package's tracked source has uncommitted edits:
+    then the SHA alone doesn't identify the code that produced an output.
+    """
+    here = Path(__file__).resolve().parent
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--short=8", "HEAD"],
             capture_output=True,
             text=True,
             check=False,
+            cwd=here,
         )
-        return result.stdout.strip() or "unknown"
+        sha = result.stdout.strip()
+        if not sha:
+            return "unknown"
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no", "--", "."],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=here,
+        )
+        return f"{sha}-dirty" if status.stdout.strip() else sha
     except FileNotFoundError:
         return "unknown"
 

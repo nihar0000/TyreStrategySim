@@ -1,0 +1,451 @@
+# Pirelli dry-compound nominations per race: which C-number is the event's
+# HARD, MEDIUM and SOFT.
+#
+# Why this file exists: OpenF1 reports only the event-relative label
+# (SOFT/MEDIUM/HARD). "SOFT" is the C3 at Suzuka but the C5 at Monaco, so
+# comparing or pooling tyre degradation across races needs the real C-number.
+# No API we use provides it, so it is curated by hand from Pirelli's own
+# pre-race press releases (press.pirelli.com). Every entry names its source.
+#
+# Rules (checked by src/tyresim/data/nominations.py when loaded):
+#   - C1 (hardest) to C6 (softest; C6 existed in 2025 only).
+#   - HARD < MEDIUM < SOFT (a gap is allowed: some 2025 races skipped a step).
+#   - race_name must match the ingested race for that round.
+# A race missing here still fits; it is flagged c_number_unknown and left out
+# of cross-race pooling. Never add an entry you could not source.
+
+"2024":
+  1:
+    race_name: Bahrain Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/pirelli-nominates-the-compounds-for-the-start-of-2024/
+  2:
+    race_name: Saudi Arabian Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/pirelli-nominates-the-compounds-for-the-start-of-2024/
+  3:
+    race_name: Australian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/pirelli-nominates-the-compounds-for-the-start-of-2024/
+  4:
+    race_name: Japanese Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/these-are-the-p-zero-compounds-for-suzuka-shanghai-and-miami/
+  5:
+    race_name: Chinese Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/these-are-the-p-zero-compounds-for-suzuka-shanghai-and-miami/
+  6:
+    race_name: Miami Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/these-are-the-p-zero-compounds-for-suzuka-shanghai-and-miami/
+  7:
+    race_name: Emilia Romagna Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/same-soft-trio-for-imola-monaco-and-montreal/
+  8:
+    race_name: Monaco Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/same-soft-trio-for-imola-monaco-and-montreal/
+  9:
+    race_name: Canadian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/same-soft-trio-for-imola-monaco-and-montreal/
+  10:
+    race_name: Spanish Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/no-surprises-for-the-compounds-for-spain-austria-and-great-britain/
+  11:
+    race_name: Austrian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/no-surprises-for-the-compounds-for-spain-austria-and-great-britain/
+  12:
+    race_name: British Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/no-surprises-for-the-compounds-for-spain-austria-and-great-britain/
+  13:
+    race_name: Hungarian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/all-compounds-on-track-over-next-three-races/
+  14:
+    race_name: Belgian Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/all-compounds-on-track-over-next-three-races/
+  15:
+    race_name: Dutch Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/all-compounds-on-track-over-next-three-races/
+  16:
+    race_name: Italian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/a-soft-september-for-pirelli-in-f1-compounds-confirmed-for-monza-baku-and-singapore/
+  17:
+    race_name: Azerbaijan Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/a-soft-september-for-pirelli-in-f1-compounds-confirmed-for-monza-baku-and-singapore/
+  18:
+    race_name: Singapore Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/a-soft-september-for-pirelli-in-f1-compounds-confirmed-for-monza-baku-and-singapore/
+  19:
+    race_name: United States Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/these-are-the-tyres-for-the-americas/
+  20:
+    race_name: Mexico City Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/these-are-the-tyres-for-the-americas/
+  21:
+    race_name: São Paulo Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/these-are-the-tyres-for-the-americas/
+  22:
+    race_name: Las Vegas Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/all-compounds-on-track-to-end-the-season/
+  23:
+    race_name: Qatar Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/all-compounds-on-track-to-end-the-season/
+  24:
+    race_name: Abu Dhabi Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/all-compounds-on-track-to-end-the-season/
+
+"2025":
+  # the release states the first four 2025 races repeat 2024's selections (2024: C3/C4/C5)
+  1:
+    race_name: Australian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/2025-compounds-something-new-for-jeddah/
+  # the release states the first four 2025 races repeat 2024's selections (2024: C2/C3/C4)
+  2:
+    race_name: Chinese Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/2025-compounds-something-new-for-jeddah/
+  3:
+    race_name: Japanese Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/2025-compounds-something-new-for-jeddah/
+  4:
+    race_name: Bahrain Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/2025-compounds-something-new-for-jeddah/
+  5:
+    race_name: Saudi Arabian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/2025-compounds-something-new-for-jeddah/
+  6:
+    race_name: Miami Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/pirelli-on-the-soft-side-for-miami-and-imola/
+  7:
+    race_name: Emilia Romagna Grand Prix
+    HARD: C4
+    MEDIUM: C5
+    SOFT: C6
+    source: https://press.pirelli.com/pirelli-on-the-soft-side-for-miami-and-imola/
+  # 'Monaco and Canada will see the softest trio ... the same selection as' Imola (C4/C5/C6)
+  8:
+    race_name: Monaco Grand Prix
+    HARD: C4
+    MEDIUM: C5
+    SOFT: C6
+    source: https://press.pirelli.com/from-monaco-to-montreal-all-the-compounds-in-play/
+  9:
+    race_name: Spanish Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/from-monaco-to-montreal-all-the-compounds-in-play/
+  # 'Monaco and Canada will see the softest trio ... the same selection as' Imola (C4/C5/C6)
+  10:
+    race_name: Canadian Grand Prix
+    HARD: C4
+    MEDIUM: C5
+    SOFT: C6
+    source: https://press.pirelli.com/from-monaco-to-montreal-all-the-compounds-in-play/
+  11:
+    race_name: Austrian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/both-new-and-familiar-for-spielberg-to-budapest/
+  12:
+    race_name: British Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/both-new-and-familiar-for-spielberg-to-budapest/
+  13:
+    race_name: Belgian Grand Prix
+    HARD: C1
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/both-new-and-familiar-for-spielberg-to-budapest/
+  14:
+    race_name: Hungarian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/both-new-and-familiar-for-spielberg-to-budapest/
+  15:
+    race_name: Dutch Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0/
+  16:
+    race_name: Italian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0/
+  17:
+    race_name: Azerbaijan Grand Prix
+    HARD: C4
+    MEDIUM: C5
+    SOFT: C6
+    source: https://press.pirelli.com/changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0/
+  18:
+    race_name: Singapore Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0/
+  19:
+    race_name: United States Grand Prix
+    HARD: C1
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0/
+  20:
+    race_name: Mexico City Grand Prix
+    HARD: C2
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0/
+  21:
+    race_name: São Paulo Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0/
+  22:
+    race_name: Las Vegas Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0/
+  23:
+    race_name: Qatar Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0/
+  24:
+    race_name: Abu Dhabi Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0/
+
+"2026":
+  1:
+    race_name: Australian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/complete-f1-tyre-range-for-the-first-three-grands-prix-of-2026/
+  2:
+    race_name: Chinese Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/complete-f1-tyre-range-for-the-first-three-grands-prix-of-2026/
+  3:
+    race_name: Japanese Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/complete-f1-tyre-range-for-the-first-three-grands-prix-of-2026/
+  4:
+    race_name: Miami Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/the-softest-trio-for-the-challenges-of-miami-and-montreal/
+  5:
+    race_name: Canadian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/the-softest-trio-for-the-challenges-of-miami-and-montreal/
+  6:
+    race_name: Monaco Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/the-tyre-compound-selections-for-monte-carlo-and-barcelona/
+  7:
+    race_name: Barcelona Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/the-tyre-compound-selections-for-monte-carlo-and-barcelona/
+  8:
+    race_name: Austrian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/the-full-pirelli-range-for-spielberg-and-silverstone/
+  9:
+    race_name: British Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/the-full-pirelli-range-for-spielberg-and-silverstone/
+  10:
+    race_name: Belgian Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/the-compounds-selected-for-belgium-and-hungary/
+  11:
+    race_name: Hungarian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/the-compounds-selected-for-belgium-and-hungary/
+  12:
+    race_name: Dutch Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/tyre-compounds-selected-for-zandvoort-monza-and-madrid/
+  13:
+    race_name: Italian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/tyre-compounds-selected-for-zandvoort-monza-and-madrid/
+  14:
+    race_name: Spanish Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/tyre-compounds-selected-for-zandvoort-monza-and-madrid/
+  15:
+    race_name: Azerbaijan Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/tyre-compound-selections-for-baku-sepang-and-singapore/
+  16:
+    race_name: Bahrain Grand Prix in Malaysia
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/tyre-compound-selections-for-baku-sepang-and-singapore/
+  17:
+    race_name: Singapore Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/tyre-compound-selections-for-baku-sepang-and-singapore/
+  18:
+    race_name: United States Grand Prix
+    HARD: C2
+    MEDIUM: C3
+    SOFT: C4
+    source: https://press.pirelli.com/the-compound-selection-for-austin-mexico-city-and-so-paulo/
+  19:
+    race_name: Mexico City Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/the-compound-selection-for-austin-mexico-city-and-so-paulo/
+  20:
+    race_name: Brazilian Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/the-compound-selection-for-austin-mexico-city-and-so-paulo/
+  21:
+    race_name: Las Vegas Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/tyre-compounds-selected-for-the-final-three-races-of-the-season/
+  22:
+    race_name: Qatar Grand Prix
+    HARD: C1
+    MEDIUM: C2
+    SOFT: C3
+    source: https://press.pirelli.com/tyre-compounds-selected-for-the-final-three-races-of-the-season/
+  23:
+    race_name: Abu Dhabi Grand Prix
+    HARD: C3
+    MEDIUM: C4
+    SOFT: C5
+    source: https://press.pirelli.com/tyre-compounds-selected-for-the-final-three-races-of-the-season/

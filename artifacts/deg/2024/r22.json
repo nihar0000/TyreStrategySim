@@ -1,0 +1,29 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "eb5f42f3f072c5f9",
+  "flags": [
+    "thin_data:SOFT",
+    "sigma_fallback"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.060739,
+    "beta:MEDIUM": 0.220671,
+    "cv_mae": 0.633823,
+    "cv_mae_linear": 0.649435,
+    "gamma": -0.075711,
+    "sigma_pooled": 0.479636
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "755c5516a74fe06f1c08e19a4317bce4aa5a134c93803ab94525ab5955be615d",
+  "race_name": "Las Vegas Grand Prix",
+  "round": 22,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    22
+  ]
+}

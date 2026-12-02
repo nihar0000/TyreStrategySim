@@ -7,6 +7,9 @@
 data_dir: data
 artifacts_dir: artifacts
 reports_dir: reports
+# Hand-curated Pirelli C-number for each race's HARD/MEDIUM/SOFT, with a
+# source URL per race (OpenF1 only reports the label). See the file header.
+compound_nominations_file: configs/compound_nominations.yaml
 
 # ── Data ingestion ─────────────────────────────────────────────────────────────
 # Primary seasons. 2026 is the main showcase; 2023–2025 for method validation.
@@ -77,6 +80,90 @@ n_bootstrap: 200
 # and the track rubbers in). Rough prior: fuel ~0.03–0.08 s/lap, track
 # evolution ~0.01–0.05 s/lap. Flag (but don't auto-reject) outside this range.
 gamma_plausible_range: [-0.15, 0.0]
+# Warm-up: a fresh set is slower for its first flying laps until it reaches
+# temperature. After a pit stop (stint >= 2), laps with laps_in_stint <= this
+# may get a per-compound warm-up term, if form selection accepts it. The
+# starting set is excluded: it is warm after the formation lap and lap 1.
+# Out-laps are already removed. 0 turns the warm-up form off.
+deg_warmup_laps: 2
+# Warm-up is only tried when at least this many stints show early post-stop
+# laps and as many show later laps to contrast them with.
+warmup_min_stints: 3
+# Grouped cross-validation folds (groups = driver-stints, because laps in one
+# stint are correlated: holding out single laps would leak the stint's level).
+deg_cv_folds: 5
+# A warm-up or cliff term is kept only if it cuts held-out MAE by at least
+# this many seconds. Stops the model adding shape that is just noise. The
+# gain is averaged over every lap of the race, while warm-up touches only
+# the ~2 laps after each stop (~4 % of laps): a real 0.8 s warm-up moves the
+# race-wide MAE by about 0.02 s at best (at most 4 % x 0.8 s), so the bar
+# sits well below that. Terms also need the physically right sign (warm-up
+# and cliff must slow the car; a cliff also needs beta >= 0 before it).
+deg_min_cv_gain_s: 0.005
+# A compound with fewer clean laps than this at a race is not fitted there
+# (flagged thin_data). Planned (Phase 3): the season-pooled estimate for its
+# C-number stands in for it in the simulator.
+deg_min_laps_per_compound: 30
+# ...and from at least this many stints. 35 laps from one driver's single
+# stint are really one observation of how that compound behaves; the
+# bootstrap (which resamples stints) can't estimate its uncertainty either.
+deg_min_stints_per_compound: 3
+# γ (fuel + track) is only identifiable from drivers with 2+ stints, because
+# tyre age resets at a stop while race lap doesn't. Fewer than this many such
+# drivers and the race is not fitted rather than fitted wrongly.
+deg_min_multi_stint_drivers: 3
+# Cliff search: candidate onset ages a* are cliff_age_grid_size quantiles,
+# from cliff_age_quantile_lo to _hi, of the compound's observed tyre ages
+# (a cliff in the first 30 % of stints or past the last 10 % can't be told
+# from warm-up or from a handful of very long stints). A cliff is accepted
+# only with at least cliff_min_laps clean laps from cliff_min_stints stints
+# past a*: claiming a cliff from two long stints would be over-reading the data.
+cliff_age_grid_size: 8
+cliff_age_quantile_lo: 0.3
+cliff_age_quantile_hi: 0.9
+cliff_min_laps: 20
+cliff_min_stints: 3
+# Bootstrap resamples that can't separate fuel/track from tyre age (too few
+# multi-stint drivers, or a curve term with no support) are redrawn. If more
+# than this many times n_bootstrap attempts are needed, the race is too
+# weakly identified to quote an interval and is not fitted.
+bootstrap_max_attempts_factor: 5
+# Per-driver lap noise needs this many laps; below it the driver uses the
+# race-wide sigma (the MAD of one lap is 0, i.e. a "perfect" driver).
+sigma_min_laps_per_driver: 10
+# Huber regression: squared loss for small residuals, absolute loss beyond
+# epsilon robust standard deviations, so the few slow laps cleaning missed
+# can't drag the slope. 1.35 keeps 95 % efficiency for normal noise. alpha is
+# a negligible L2 penalty on all coefficients; its purpose is to pin a
+# driver's coefficient at ~0 when a resample or CV fold has none of its laps.
+huber_epsilon: 1.35
+huber_alpha: 0.0001
+huber_max_iter: 1000
+# Partial pooling: shrink each race's deg slope towards the season mean for
+# that C-number. Needs at least this many races with that C-number to
+# estimate how much races really differ; with fewer, races stand alone.
+pooling_min_races: 3
+# Width of the reported uncertainty intervals (bootstrap percentiles). Also
+# sets the central interval each race's pooling se is read from (half-width
+# / z), so changing it changes the shrinkage weights too.
+deg_interval_level: 0.8
+# Validation: the first N clean laps of a held-out stint set its pace level
+# (every model and baseline gets the same anchor), the rest are predicted.
+# Only stints with at least validation_min_eval_laps laps left are scored.
+validation_anchor_laps: 3
+validation_min_eval_laps: 3
+# Bootstrap resamples per CV fold for the interval-calibration check (fewer
+# than n_bootstrap to keep validation fast; coverage needs ~50 to be stable).
+validation_bootstrap: 50
+# A race only counts in the "beats the previous race's model" headline when at
+# least this many stints could be matched on the same C-number: a win or loss
+# on two stints is noise.
+validation_min_compare_stints: 5
+# Gradient-boosting comparison model (fitted to the structured model's
+# residuals). Conservative settings: it is a challenger, not the product.
+gbm_max_iter: 200
+gbm_learning_rate: 0.05
+gbm_min_samples_leaf: 20
 
 # ── Simulator ─────────────────────────────────────────────────────────────────
 # 10,000 sims gives stable P10/P50/P90 and <1 % sampling noise on

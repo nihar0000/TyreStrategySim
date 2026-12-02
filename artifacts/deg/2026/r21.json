@@ -1,0 +1,31 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [
+    "negative_deg:MEDIUM",
+    "negative_deg:SOFT",
+    "softer_degrades_slower:SOFT<MEDIUM",
+    "sigma_fallback"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:MEDIUM": -0.009507,
+    "beta:SOFT": -0.027762,
+    "cv_mae": 0.542027,
+    "cv_mae_linear": 0.542027,
+    "gamma": -0.027019,
+    "sigma_pooled": 0.287546
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "0d2c1a666e8da4fe7e362e560194ff002d47edca68a5f07b11658d9aafba563c",
+  "race_name": "Las Vegas Grand Prix",
+  "round": 21,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    21
+  ]
+}

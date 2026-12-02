@@ -1,0 +1,29 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [
+    "thin_data:SOFT",
+    "sigma_fallback"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.037455,
+    "beta:MEDIUM": 0.130355,
+    "cv_mae": 0.5588,
+    "cv_mae_linear": 0.5588,
+    "gamma": -0.065727,
+    "sigma_pooled": 0.248508
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "6cab709fb3f17120bcf37fa6889c7d5ebea4cc5035f750fdb0be9e579c032cd5",
+  "race_name": "Chinese Grand Prix",
+  "round": 2,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    2
+  ]
+}

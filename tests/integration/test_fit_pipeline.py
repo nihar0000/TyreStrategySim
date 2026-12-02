@@ -1,0 +1,238 @@
+"""End to end on committed fixtures: clean -> fit (features, artifacts, report).
+
+Fixtures are 2024 Bahrain (dry), Saudi Arabia (dry, Safety Car) and São
+Paulo (wet, excluded by cleaning). No network, no credentials.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from tests.conftest import FIXTURE_DIR, REPO_ROOT
+from tyresim.cli import app
+from tyresim.models.degradation import DegFit
+from tyresim.models.registry import load_artifact, sidecar_path
+from tyresim.models.season import SeasonDeg, race_artifact_path
+
+pytestmark = pytest.mark.integration
+runner = CliRunner()
+
+
+@pytest.fixture(scope="module")
+def workdir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    root = tmp_path_factory.mktemp("fit")
+    shutil.copytree(FIXTURE_DIR / "raw", root / "data" / "raw")
+    return root
+
+
+def _env(root: Path) -> dict[str, str]:
+    return {
+        "TYRESIM_DATA_DIR": str(root / "data"),
+        "TYRESIM_ARTIFACTS_DIR": str(root / "artifacts"),
+        "TYRESIM_REPORTS_DIR": str(root / "reports"),
+        "TYRESIM_COMPOUND_NOMINATIONS_FILE": str(
+            REPO_ROOT / "configs" / "compound_nominations.yaml"
+        ),
+        # Smaller resampling keeps the test quick; the code path is identical.
+        "TYRESIM_N_BOOTSTRAP": "30",
+        "TYRESIM_VALIDATION_BOOTSTRAP": "10",
+    }
+
+
+@pytest.fixture(scope="module")
+def fitted(workdir: Path) -> str:
+    env = _env(workdir)
+    clean = runner.invoke(app, ["clean", "--season", "2024"], env=env)
+    assert clean.exit_code == 0, clean.output
+    result = runner.invoke(app, ["fit", "--season", "2024"], env=env)
+    assert result.exit_code == 0, result.output
+    return result.output
+
+
+def test_dry_races_fitted_wet_race_skipped(fitted: str) -> None:
+    assert "R01] Bahrain Grand Prix" in fitted
+    assert "R02] Saudi Arabian Grand Prix" in fitted
+    sp = next(line for line in fitted.splitlines() if "R21] Sao Paulo Grand Prix" in line)
+    assert "SKIPPED  race excluded" in sp
+    assert "Fitted 2 race(s), 1 skipped" in fitted
+
+
+def test_artifacts_load_with_provenance(fitted: str, workdir: Path) -> None:
+    path = race_artifact_path(workdir / "artifacts", 2024, 1)
+    fit, meta = load_artifact(path, "deg_race", DegFit)
+    assert fit.race_name == "Bahrain Grand Prix"
+    assert dict(fit.c_numbers) == {"HARD": 1, "SOFT": 3}
+    assert fit.gamma < 0  # the car gets faster as fuel burns off
+    assert all(fit.beta(c) > 0 for c in fit.spec.compounds)  # tyres get slower
+    assert meta.training_rounds == (1,)
+    assert len(meta.data_hash) == 16
+    assert len(meta.nominations_hash) == 16
+    season_deg, season_meta = load_artifact(
+        workdir / "artifacts" / "deg" / "2024" / "season_pooled.joblib", "deg_season", SeasonDeg
+    )
+    assert season_deg.rounds == (1, 2)
+    assert season_meta.training_rounds == (1, 2)
+
+
+def test_features_written(fitted: str, workdir: Path) -> None:
+    assert (workdir / "data" / "features" / "2024" / "r01" / "laps.parquet").exists()
+    assert (workdir / "data" / "features" / "2024" / "r21" / "laps.parquet").exists()
+
+
+def test_report_files(fitted: str, workdir: Path) -> None:
+    out = workdir / "reports" / "deg" / "2024"
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "## Held-out validation" in report
+    assert "Bahrain Grand Prix" in report
+    fits = json.loads((out / "fits.json").read_text(encoding="utf-8"))
+    assert [r["round"] for r in fits["races"]] == [1, 2, 21]
+    validation = json.loads((out / "validation.json").read_text(encoding="utf-8"))
+    assert validation["summary"]["races_scored"] == 2
+    assert "plotly" in (out / "curves.html").read_text(encoding="utf-8").lower()
+
+
+def test_rerun_is_byte_identical(fitted: str, workdir: Path) -> None:
+    out = workdir / "reports" / "deg" / "2024"
+    art = race_artifact_path(workdir / "artifacts", 2024, 2)
+    before = {
+        p: p.read_bytes()
+        for p in (
+            out / "fits.json",
+            out / "validation.json",
+            out / "report.md",
+            out / "curves.html",
+            art,
+            sidecar_path(art),
+        )
+    }
+    again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
+    assert again.exit_code == 0, again.output
+    for path, data in before.items():
+        assert path.read_bytes() == data, path.name
+
+
+def test_single_circuit(fitted: str, workdir: Path) -> None:
+    result = runner.invoke(
+        app, ["fit", "--season", "2024", "--circuit", "saudi"], env=_env(workdir)
+    )
+    assert result.exit_code == 0, result.output
+    assert "Fitted 1 race(s)" in result.output
+    assert "Bahrain" not in result.output
+    # The refitted race is byte-identical to the full-season run (per-race
+    # seeds), but the season report and pooled artifact no longer match the
+    # set of race files, so they are removed and the user is told.
+    out = workdir / "reports" / "deg" / "2024"
+    assert "NOTE: removed the 2024 season report" in result.output
+    assert not (out / "report.md").exists()
+    assert not (workdir / "artifacts" / "deg" / "2024" / "season_pooled.joblib").exists()
+    assert race_artifact_path(workdir / "artifacts", 2024, 1).exists()
+    again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
+    assert again.exit_code == 0, again.output
+
+
+@pytest.mark.parametrize("query", ["grand prix", "a"])
+def test_ambiguous_circuit_fails(fitted: str, workdir: Path, query: str) -> None:
+    result = runner.invoke(app, ["fit", "--season", "2024", "--circuit", query], env=_env(workdir))
+    assert result.exit_code == 1
+    assert "matches several races" in result.output
+
+
+def test_empty_circuit_fails(fitted: str, workdir: Path) -> None:
+    result = runner.invoke(app, ["fit", "--season", "2024", "--circuit", "  "], env=_env(workdir))
+    assert result.exit_code == 1
+    assert "can't be empty" in result.output
+
+
+def test_stale_artifact_removed_and_skip_validation_clears_old_scores(
+    fitted: str, workdir: Path
+) -> None:
+    stale = race_artifact_path(workdir / "artifacts", 2024, 9)
+    shutil.copy(race_artifact_path(workdir / "artifacts", 2024, 1), stale)
+    shutil.copy(
+        sidecar_path(race_artifact_path(workdir / "artifacts", 2024, 1)), sidecar_path(stale)
+    )
+    result = runner.invoke(app, ["fit", "--season", "2024", "--skip-validation"], env=_env(workdir))
+    assert result.exit_code == 0, result.output
+    assert not stale.exists()
+    assert not sidecar_path(stale).exists()
+    assert not (workdir / "reports" / "deg" / "2024" / "validation.json").exists()
+    report = (workdir / "reports" / "deg" / "2024" / "report.md").read_text(encoding="utf-8")
+    assert "NOT RUN" in report
+    fits = json.loads((workdir / "reports" / "deg" / "2024" / "fits.json").read_text("utf-8"))
+    assert fits["validation_run"] is False
+    # Restore the full run for any test that runs after this one.
+    again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
+    assert again.exit_code == 0, again.output
+
+
+def test_one_run_stamps_one_code_version(
+    fitted: str, workdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # If the working tree changes mid-run, every artifact of the run must
+    # still name the code version the run started with.
+    import itertools
+
+    import tyresim.models.season as season_mod
+
+    counter = itertools.count()
+    monkeypatch.setattr(season_mod, "git_sha", lambda: f"sha{next(counter)}")
+    result = runner.invoke(app, ["fit", "--season", "2024", "--skip-validation"], env=_env(workdir))
+    assert result.exit_code == 0, result.output
+    shas = {
+        json.loads(p.read_text(encoding="utf-8"))["git_sha"]
+        for p in (workdir / "artifacts" / "deg" / "2024").glob("*.json")
+    }
+    assert shas == {"sha0"}
+    again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
+    assert again.exit_code == 0, again.output
+
+
+def test_failed_circuit_refit_removes_the_old_artifact(
+    fitted: str, workdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A race that no longer fits (e.g. after a stricter identifiability
+    # rule) must not leave its old model behind for the simulator.
+    import tyresim.models.season as season_mod
+    from tyresim.models.degradation import DegFitError
+
+    saudi = race_artifact_path(workdir / "artifacts", 2024, 2)
+    assert saudi.exists()
+
+    def fails(*args, **kwargs):  # type: ignore[no-untyped-def]
+        raise DegFitError("not identifiable")
+
+    monkeypatch.setattr(season_mod, "fit_race", fails)
+    try:
+        result = runner.invoke(
+            app, ["fit", "--season", "2024", "--circuit", "saudi"], env=_env(workdir)
+        )
+        assert result.exit_code == 1
+        assert "NOTE: removed the old r02 model" in result.output
+        assert not saudi.exists()
+        assert not sidecar_path(saudi).exists()
+        assert race_artifact_path(workdir / "artifacts", 2024, 1).exists()
+    finally:
+        # Restore the shared workdir even if an assert failed.
+        monkeypatch.undo()
+        again = runner.invoke(app, ["fit", "--season", "2024"], env=_env(workdir))
+    assert again.exit_code == 0, again.output
+
+
+def test_unknown_circuit_fails(fitted: str, workdir: Path) -> None:
+    result = runner.invoke(
+        app, ["fit", "--season", "2024", "--circuit", "monaco"], env=_env(workdir)
+    )
+    assert result.exit_code == 1
+    assert "matches --circuit" in result.output
+
+
+def test_no_clean_data_fails(tmp_path: Path) -> None:
+    env = {**_env(tmp_path)}
+    result = runner.invoke(app, ["fit", "--season", "2024"], env=env)
+    assert result.exit_code == 1
+    assert "tyresim clean" in result.output

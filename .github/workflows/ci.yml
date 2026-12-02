@@ -61,6 +61,13 @@ jobs:
         # accidental API call fails the build. Benchmarks run separately.
         run: uv run pytest -m "not network and not benchmark" -q
 
+      - name: Coverage gate (models/ and sim/ >= 85 %, PROJECT_SPEC section 11)
+        # Uses the .coverage data written by the test step above.
+        run: >-
+          uv run coverage report
+          --include="src/tyresim/models/*,src/tyresim/sim/*"
+          --fail-under=85
+
   docker:
     name: Docker build
     runs-on: ubuntu-latest

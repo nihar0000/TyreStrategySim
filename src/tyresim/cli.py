@@ -228,12 +228,114 @@ def inspect(
 @app.command()
 def fit(
     season: Annotated[int, typer.Option("--season", help="Season year to fit.")],
-    circuit: Annotated[str | None, typer.Option("--circuit", help="Fit one circuit only.")] = None,
+    circuit: Annotated[
+        str | None,
+        typer.Option("--circuit", help="Fit one race only: round number or part of its name."),
+    ] = None,
+    skip_validation: Annotated[
+        bool, typer.Option("--skip-validation", help="Fit and save, but skip held-out scoring.")
+    ] = False,
 ) -> None:
-    """Fit degradation, pit-loss and SC models; save artifacts. (Phase 2)"""
-    del season, circuit
-    _start("fit")
-    _not_implemented("fit", 2)
+    """Fit the tyre-degradation model per race; save artifacts and a report.
+
+    Builds features from the clean layer, fits every race that cleaning
+    kept, bootstraps uncertainty, pools slopes by C-number, flags physically
+    odd results, then scores the model on held-out stints against naive
+    baselines. With --circuit (a round number or part of the race name) only
+    that race is fitted; pooling and validation need the whole season, so
+    the season report and pooled artifact are removed until the next full
+    run, and if that race no longer fits its old artifact is removed too.
+    (Planned, Phase 3: pit-loss and Safety Car models.)
+    """
+
+    from tyresim.data.io import write_text
+    from tyresim.data.nominations import NominationsError
+    from tyresim.eval.deg_report import fits_json, report_dir, report_markdown
+    from tyresim.eval.deg_validation import RaceInput, RaceValidation, validate_season
+    from tyresim.models.season import SeasonFitError, fit_season
+    from tyresim.viz.plots import deg_curve_figure, figures_html
+
+    cfg, log = _start("fit")
+    try:
+        result = fit_season(season, cfg, log, circuit=circuit)
+    except (SeasonFitError, NominationsError) as exc:
+        _fail(str(exc))
+
+    for race in result.races:
+        head = f"[{season} R{race.round:02d}] {_ascii(race.race_name)[:26]:<26}"
+        fit_ = race.fit
+        if fit_ is None:
+            typer.echo(f"{head} SKIPPED  {_ascii(race.skipped)}")
+            continue
+        slopes = " ".join(
+            f"{(f'C{fit_.c_numbers[c]}' if fit_.c_numbers.get(c) else c[0])}={fit_.beta(c):.3f}"
+            for c in fit_.spec.compounds
+        )
+        flags = f"  FLAGS: {', '.join(f.code for f in race.flags)}" if race.flags else ""
+        typer.echo(f"{head} gamma={fit_.gamma:+.3f} {slopes}{flags}")
+
+    out_dir = report_dir(cfg.reports_dir, season)
+    validation = None
+    if circuit is None and not skip_validation and result.fitted:
+
+        def show(r: RaceValidation) -> None:
+            if r.n_stints:
+                typer.echo(
+                    f"[{season} R{r.round:02d}] validated: MAE structured "
+                    f"{r.mae['structured']:.3f} vs constant {r.mae['constant']:.3f} "
+                    f"({r.n_stints} held-out stints)"
+                )
+
+        inputs = [RaceInput(r.round, r.race_name, r.frame, r.fit) for r in result.races]
+        validation = validate_season(season, inputs, cfg, show)
+        write_text(validation.to_json(), out_dir / "validation.json")
+    elif circuit is None:
+        # Validation skipped: don't leave an older run's scores next to new fits.
+        (out_dir / "validation.json").unlink(missing_ok=True)
+
+    if circuit is not None:
+        # One race was refitted but the season report, validation and pooling
+        # describe the last full run: remove them rather than leave a mismatch.
+        removed = [
+            name
+            for name in ("report.md", "fits.json", "validation.json", "curves.html")
+            if (out_dir / name).exists()
+        ]
+        for name in removed:
+            (out_dir / name).unlink()
+        if removed:
+            typer.echo(
+                f"NOTE: removed the {season} season report ({', '.join(removed)}) and pooled "
+                f"artifact; re-run `tyresim fit --season {season}` to regenerate them."
+            )
+        for round_num in result.removed_artifacts:
+            typer.echo(
+                f"NOTE: removed the old r{round_num:02d} model: the race no longer fits, so "
+                "the simulator can't use a stale one."
+            )
+    if circuit is None:
+        write_text(fits_json(result, cfg, validation is not None), out_dir / "fits.json")
+        write_text(report_markdown(result, cfg, validation), out_dir / "report.md")
+        figures = [
+            deg_curve_figure(r.fit, r.frame, cfg.deg_interval_level) for r in result.races if r.fit
+        ]
+        write_text(figures_html(figures, f"Tyre degradation {season}"), out_dir / "curves.html")
+
+    n_fit, n_skip = len(result.fitted), sum(r.fit is None for r in result.races)
+    n_flagged = sum(bool(r.flags) for r in result.races)
+    summary = f"Fitted {n_fit} race(s), {n_skip} skipped, {n_flagged} with physics flags."
+    if validation is not None:
+        s = validation.summary
+        summary += (
+            f" Held-out: beats constant in {s['beats_constant']}/{s['compared_constant']}, "
+            f"no-fuel-correction in {s['beats_no_progress']}/{s['compared_no_progress']}, "
+            f"previous race in {s['beats_prev_race']}/{s['compared_prev_race']} races."
+        )
+    if circuit is None:
+        summary += f" Report: {out_dir / 'report.md'}"
+    typer.echo(summary)
+    if n_fit == 0:
+        raise typer.Exit(EXIT_FAILURE)
 
 
 @app.command()

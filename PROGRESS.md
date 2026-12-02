@@ -148,5 +148,98 @@ Second `/pr-review-toolkit:review-pr` items 1–4 fixed first, then 5–15:
 
 ---
 
-## Phases 2–6
+## Phase 2: Degradation model (2026-11-23, branch `feat/phase2-degradation`)
+
+Plan approved 2026-11-23 (owner decisions: curated C-number file; build on 2024, then add
+2025 + 2026).
+
+### Done ✅
+- ✅ `configs/compound_nominations.yaml`: Pirelli C-number per race from Pirelli press releases
+  (URL per entry): 2024 (24), 2025 (24), 2026 (23 announced). The loader validates
+  C1–C6, HARD < MEDIUM < SOFT, duplicate keys, and race names against the manifests.
+- ✅ Features layer (`features/stints.py`, `FeatureLapsSchema`): tyre age incl. used sets,
+  stint ids, C-number, model_ready.
+- ✅ `models/degradation.py`: joint per-race fit (γ shared, compound offsets, fixed driver
+  effects), Huber regression, form selection by grouped CV (warm-up and cliff, with sign and
+  evidence rules), compound-stratified block bootstrap, physics flags; refuses
+  unidentifiable races.
+- ✅ `models/pooling.py` (empirical Bayes by C-number, never across seasons) and
+  `models/registry.py` (joblib + sidecar, payload hash, no timestamps).
+- ✅ `eval/deg_validation.py`: anchored-stint protocol; within-race grouped CV vs constant /
+  no-fuel-correction / previous race; GBM challenger; LORO and forward chaining; calibrated
+  predictive interval (checked on synthetic data).
+- ✅ `tyresim fit --season S [--circuit X] [--skip-validation]`: artifacts under
+  `artifacts/deg/S/`, reports under `reports/deg/S/` (report.md, fits.json,
+  validation.json, curves.html).
+- ✅ Tests: synthetic recovery (γ and β within 5 %, unbiased), form selection, bootstrap,
+  pooling, registry, validation (no look-ahead, calibration), property tests, end-to-end on
+  fixtures (byte-identical re-run). Coverage: models/ 94–100 % per file.
+- ✅ Docs: ADR 0003 (model form), 0004 (fixed driver effects), 0005 (season separation,
+  C-numbers, artifact granularity); methodology §2; features table in the data dictionary.
+- ✅ QA and review:
+  - qa-engineer round 1 FAIL (2 MAJOR: bootstrap could drop a thin compound; pooling spread
+    collapsed when τ² = 0) → fixed.
+  - Round 2 PASS WITH ISSUES (1 MAJOR: biased calibration metric) → fixed in 58eb2f1, with the
+    minors.
+  - `/pr-review-toolkit:review-pr` (code, tests, silent failures, comments; the type-design
+    reviewer was stopped). 1 critical (unweighted τ² turned partial pooling into full pooling)
+    and 13 important issues, all fixed in 8f833eb, ad3b429 and a135594.
+  - Final re-review of those fixes: 2 important and 2 minor issues, plus QA minors.
+    All fixed in 2092cf3:
+    - optimiser failures no longer crash validation or lose a race in the bootstrap;
+    - a failed `--circuit` refit removes the old model;
+    - calibration skips are counted;
+    - the pooling se level comes from config.
+    qa-engineer: PASS WITH ISSUES (minor only, addressed).
+- ✅ Data: 2025 ingested and cleaned (23/24 rounds) and 2026 (21 rounds; Qatar and Abu Dhabi not
+  yet raced).
+- ✅ Final fits of 2024, 2025 and 2026 at 2092cf3 (every artifact sidecar: git_sha 2092cf36).
+  The headline numbers are unchanged from a135594, and the model payloads are byte-identical.
+  Reports: `reports/deg/{2024,2025,2026}/report.md`.
+
+### Results (from the final reports)
+| | 2024 | 2025 | 2026 |
+|---|---|---|---|
+| Races fitted / skipped | 20 / 4 | 20 / 3 (+1 not ingested) | 17 / 4 |
+| γ (fuel + track) negative at every fitted race | yes | yes | yes |
+| Within race: beats constant pace | 19/20 | 14/20 | 12/17 |
+| Within race: beats no-fuel-correction | 20/20 | 20/20 | 15/17 |
+| Within race: beats previous race (≥ 5 stints) | 15/15 | 11/15 | 11/14 |
+| GBM on residuals beats structured | 10/20 | 10/20 | 6/17 |
+| Across races: LORO / forward chaining beat constant pace | 6/20, 6/18 | 5/20, 8/19 | 6/17, 7/16 |
+| Predictive interval coverage (target 80 %) | 68 % | 68 % | 77 % |
+| Softer degrades faster (compound pairs) | 19/25 | 17/23 | 13/26 |
+
+- **2024 Monaco is now not fitted:** only 178 of 1,000 bootstrap resamples could separate
+  fuel from tyre wear, so it is too weakly identified for an honest interval.
+
+### Phase 2 acceptance (PROJECT_SPEC §12)
+- ✅ The synthetic test recovers γ and β within 5 % (39/39 degradation tests pass).
+- ✅/⚠️ Held-out MAE beats the baselines on most races within a race, every season. ❌ Not across
+  races (spec §9 protocol). The owner accepted this as evidence that degradation is
+  circuit-specific (methodology §2.8).
+- ✅ Softer degrades faster at most circuits in 2024 and 2025. ❌ Not in 2026, where the owner
+  accepted it as real 2026 tyre behaviour, backed by F1 Chronicle's timing-data analysis and a
+  Pirelli engineer's quote (methodology §2.8). Exceptions are flagged in every report.
+
+### Next
+- Open the Phase 2 PR (`feat/phase2-degradation` → `main`) and merge it after review.
+- Then plan Phase 3 (pit loss, Safety Car model, simulator) in plan mode.
+
+### Decisions
+- 📝 One artifact per season × race holds all compounds (joint γ, correlated draws) (ADR 0005).
+- 📝 Warm-up only after a pit stop; cliff and warm-up must have the physical sign; a cliff needs
+  β ≥ 0.
+- 📝 `deg_min_cv_gain_s` = 0.005 (the gain is averaged over all laps; warm-up touches ~4 %).
+- 📝 Pooling uses DerSimonian–Laird τ² and an interval-based se; only β is pooled.
+- 📝 Bootstrap resamples must be identifiable; a race needing more than 5 × n attempts is not
+  fitted.
+- 📝 `write_text` writes LF on every OS; `git_sha` records `-dirty` and is read once per run.
+- 📝 2026 Australia: race-control lap 0 accepted (pre-race notices). 2025 Australia stays out:
+  car 30's stints contradict each other and the race was wet.
+- 📝 `artifacts/` and `reports/deg/` are committed so the app and reviewers can use them.
+- 📝 Owner, 2026-11-23: the 2026 "softer not faster" result is real; degradation is treated as
+  circuit-specific (new circuits: season-pooled slope with τ² added, Phase 3).
+
+## Phases 3–6
 (not started)

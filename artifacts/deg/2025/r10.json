@@ -1,0 +1,28 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "eb5e387d9219ac51",
+  "flags": [
+    "sigma_fallback"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.015326,
+    "beta:MEDIUM": 0.063127,
+    "cv_mae": 0.543578,
+    "cv_mae_linear": 0.543578,
+    "gamma": -0.041527,
+    "sigma_pooled": 0.276854
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "a3e7cea41a7f9e7e3bec3b838fa741e83fe44ddf637a56391a360ca3dd26e7c0",
+  "race_name": "Canadian Grand Prix",
+  "round": 10,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    10
+  ]
+}

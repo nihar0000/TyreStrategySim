@@ -1,0 +1,30 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [
+    "softer_degrades_slower:MEDIUM<HARD",
+    "sigma_fallback"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.038518,
+    "beta:MEDIUM": 0.019936,
+    "beta:SOFT": 0.066901,
+    "cv_mae": 0.588489,
+    "cv_mae_linear": 0.588489,
+    "gamma": -0.036394,
+    "sigma_pooled": 0.332351
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "0d999bf84f92246859484636a08d42ef5774f6497697c66e9a2f9ccf42d32f16",
+  "race_name": "Australian Grand Prix",
+  "round": 1,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    1
+  ]
+}

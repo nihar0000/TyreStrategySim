@@ -183,7 +183,6 @@ class TestInspect:
 @pytest.mark.parametrize(
     "argv",
     [
-        ["fit", "--season", "2024"],
         ["simulate", "--season", "2024", "--circuit", "bahrain"],
         ["optimise", "--season", "2024", "--circuit", "bahrain"],
         ["backtest", "--season", "2024"],

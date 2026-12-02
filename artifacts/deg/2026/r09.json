@@ -1,0 +1,30 @@
+{
+  "config_hash": "f0074578ac22cac6",
+  "data_hash": "aa6ea68ef1c1a93b",
+  "flags": [
+    "softer_degrades_slower:MEDIUM<HARD",
+    "thin_data:SOFT",
+    "sigma_fallback"
+  ],
+  "git_sha": "2092cf36",
+  "kind": "deg_race",
+  "metrics": {
+    "beta:HARD": 0.060939,
+    "beta:MEDIUM": 0.04748,
+    "cv_mae": 0.57398,
+    "cv_mae_linear": 0.57398,
+    "gamma": -0.06377,
+    "sigma_pooled": 0.331778
+  },
+  "model_version": "deg-1",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "d59f3571b2c020f071a21ab8598c6d8b2c327c726c26470dd320d1e23c117c6a",
+  "race_name": "British Grand Prix",
+  "round": 9,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    9
+  ]
+}
