@@ -32,3 +32,6 @@ data/features/**
 
 # OS
 .DS_Store
+
+# Personal documents (setup guides, notes) kept next to the repo, not in it
+*.docx

@@ -596,5 +596,36 @@ All README and model-card numbers were re-derived from `reports/` and matched. F
   - mark races without a pit-loss model as unsimulable before loading them (the page shows why
     today).
 
+## Pre-Phase 6 close-out (2026-12-02, branch `feat/phase5-app`)
+
+### Done ✅
+- ✅ Working tree: `*.docx` is gitignored (the owner's setup guide sits in the repo root).
+- ✅ Benchmark regression gate wired in CI (PROJECT_SPEC §8): when
+  `tests/benchmark/baseline/ci-ubuntu-py312.json` exists, the benchmark job runs with
+  `--benchmark-compare` and `--benchmark-compare-fail=mean:30%`. Until then it warns and skips the
+  gate (`--benchmark-compare-fail` alone is a usage error in pytest-benchmark 5.3). Checked locally
+  with scratch files: no baseline → warning, exit 0; compared with itself → exit 0; compared with a
+  baseline whose times were halved → "Performance has regressed", exit 1.
+  - QA (`qa-engineer`) PASS WITH ISSUES (minor only). Fixed: the job now fails if a benchmark
+    isn't named in the baseline (pytest-benchmark otherwise skips it and passes, so a renamed test
+    would drop the gate; checked with a renamed baseline → `::error::`, exit 1), and the result is
+    uploaded even when the gate fails.
+  - 📝 Left open: the gate uses the mean of 5 rounds on shared runners. Locally, with another test
+    run using the CPU at the same time, the same benchmark came out 2.2x slower, so watch the
+    first gated CI runs and move to `median`/`min` or more rounds if it flakes.
+- ✅ Clean-clone check (§14 item 1), Windows laptop, fresh clone of `feat/phase5-app` with no `.env`
+  and outbound HTTP pointed at a dead proxy: clone 3 s, `uv sync` 17 s, then clean → fit →
+  optimise → backtest → report on the committed 2024 fixtures, every step exit 0.
+  First (cold) run 119 s; second run 76 s (clean 4 s, fit 53 s, optimise 6 s, backtest 7 s,
+  report 6 s). Cold, clone to report is about 139 s, so the "under 2 minutes" target is met
+  warm but not cold; fit at the default 200 bootstrap draws is most of it.
+
+### Blocked ⏳
+- Baseline file: the "benchmark" artifact (run on `92c9307`) needs a signed-in download. The owner
+  downloads it from the Actions run page and commits `benchmark.json` as
+  `tests/benchmark/baseline/ci-ubuntu-py312.json`.
+- Owner steps from the pre-Phase 6 list: open and merge the stacked PRs (phase2 → main, then 3, 4,
+  5), deploy on Streamlit Community Cloud from `main`, add the live link to the README.
+
 ## Phase 6
 (not started)
