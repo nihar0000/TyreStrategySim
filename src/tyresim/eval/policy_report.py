@@ -101,6 +101,25 @@ def table_lines(result: PolicyResult) -> list[str]:
     return out
 
 
+def summary_line(result: PolicyResult) -> str:
+    """Fastest fixed plan vs the fastest plan once a reaction rule is allowed."""
+    if not result.rows:
+        return "No plans evaluated."
+    fixed = min(result.rows, key=lambda s: (s.fixed_mean, s.policy.base.label))
+    best = result.rows[0]  # rows are sorted by policy mean
+    if best.policy.base == fixed.policy.base:
+        verdict = (
+            f"its rule saves {best.saving_mean:+.2f} s on average"
+            if best.policy.reacts
+            else "no reaction rule helps it"
+        )
+        return f"Fastest plan: {fixed.policy.base.label}; {verdict}."
+    return (
+        f"Fastest fixed plan: {fixed.policy.base.label}. Fastest with a reaction rule: "
+        f"{best.policy.label} ({best.policy_mean - fixed.fixed_mean:+.2f} s vs that fixed plan)."
+    )
+
+
 def footer_lines() -> list[str]:
     return [
         "Saving = fixed plan time - policy time, race by race on the same simulated races "
@@ -127,6 +146,8 @@ def policy_markdown(result: PolicyResult, race: RaceModel) -> str:
         "| " + " | ".join(HEADINGS) + " |",
         "|" + "---|" * len(HEADINGS),
         *("| " + " | ".join(_columns(s)) + " |" for s in result.rows),
+        "",
+        f"**{summary_line(result)}**",
         "",
         *footer_lines(),
     ]

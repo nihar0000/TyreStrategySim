@@ -366,3 +366,28 @@ class TestBasePlans:
         assert baseline == Strategy.parse("M-12-H")
         assert bases.count(baseline) == 1
         assert len(bases) == (2 if baseline in bases[:2] else 3)
+
+
+class TestSummaryLine:
+    def test_same_plan_and_different_plan(self) -> None:
+        from dataclasses import replace
+
+        from tyresim.eval.policy_report import summary_line
+
+        race = _race(sc_rate=0.04, vsc_rate=0.03)
+        res = evaluate_policies(
+            race,
+            [Strategy.parse("M-15-H"), Strategy.parse("H-14-M")],
+            n_sims=500,
+            seed=1,
+            min_stint=5,
+            kinds_options=[{"SC"}],
+        )
+        a, b = res.rows
+        same = replace(res, rows=(replace(a, fixed_mean=a.fixed_mean - 100), b))
+        assert summary_line(same).startswith(f"Fastest plan: {a.policy.base.label};")
+        other = replace(res, rows=(a, replace(b, fixed_mean=a.fixed_mean - 100)))
+        line = summary_line(other)
+        assert line.startswith(f"Fastest fixed plan: {b.policy.base.label}.")
+        assert a.policy.label in line
+        assert summary_line(replace(res, rows=())) == "No plans evaluated."
