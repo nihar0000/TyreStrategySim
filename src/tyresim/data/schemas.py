@@ -233,6 +233,35 @@ RAW_SCHEMAS: Mapping[str, pa.DataFrameSchema] = MappingProxyType(
 )
 RAW_TABLES: tuple[str, ...] = tuple(RAW_SCHEMAS)
 
+# Official classification from Jolpica (data/raw/{season}/r{NN}/results.parquet).
+# An auxiliary table: it isn't one of the six OpenF1 tables that make a round
+# complete, so older rounds without it stay valid and are backfilled with
+# `tyresim ingest --results-only`. Verified against real data (2024 R1, R21,
+# 2026 R7): `number` is the car number raced, equal to OpenF1 driver_number
+# (not permanentNumber: Verstappen raced #1 in 2024; Jolpica's current permanentNumber is 3).
+RawResultsSchema = pa.DataFrameSchema(
+    {
+        "season": _SEASON,
+        "round": _ROUND,
+        "driver_number": _DRIVER,
+        # Jolpica gives every car a position, retirements included.
+        "position": pa.Column(int, pa.Check.ge(1)),
+        # The classification: a number for a classified car, else R (retired),
+        # D (disqualified), W (withdrawn/did not start), N (not classified), E (excluded),
+        # F (failed to qualify).
+        "position_text": pa.Column(str, pa.Check.str_matches(r"^(\d+|[RDWNEF])$")),
+        "status": pa.Column(str),  # e.g. Finished, Lapped, Retired, Did not start
+        "laps": pa.Column(int, pa.Check.ge(0)),
+        "grid": pa.Column(int, pa.Check.ge(0)),  # 0 = pit-lane start
+    },
+    unique=["season", "round", "driver_number"],
+    strict=True,
+    name="RawResults",
+)
+
+AUX_SCHEMAS: Mapping[str, pa.DataFrameSchema] = MappingProxyType({"results": RawResultsSchema})
+AUX_TABLES: tuple[str, ...] = tuple(AUX_SCHEMAS)
+
 # ---------------------------------------------------------------------------
 # Clean layer (data/clean/{season}/r{NN}/laps.parquet)
 # ---------------------------------------------------------------------------
@@ -316,8 +345,10 @@ FeatureLapsSchema = pa.DataFrameSchema(
 
 
 def validate_raw(table: str, df: pd.DataFrame) -> pd.DataFrame:
-    """Validate one raw table. Raises pandera.errors.SchemaErrors listing every problem."""
-    return RAW_SCHEMAS[table].validate(df, lazy=True)
+    """Validate one raw table (OpenF1 or auxiliary). Raises
+    pandera.errors.SchemaErrors listing every problem."""
+    schema = RAW_SCHEMAS.get(table) or AUX_SCHEMAS[table]
+    return schema.validate(df, lazy=True)
 
 
 def validate_clean_laps(df: pd.DataFrame) -> pd.DataFrame:

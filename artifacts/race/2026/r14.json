@@ -1,16 +1,16 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "b185f57085390ca9",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "566189e8a40347f2",
   "flags": [],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 54.0,
     "n_laps": 57.0
   },
-  "model_version": "race-facts-2",
+  "model_version": "race-facts-3",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "d64d7dfcd5a2714e38f3527d0edcd6084f6ae2770b1a647e6bb1b6939cf38ffc",
+  "payload_sha256": "0490efb059ea36e63e0cafcf524abfdd7bc7549f678a129e572be17be96ba039",
   "race_name": "Spanish Grand Prix",
   "round": 14,
   "schema_version": 1,

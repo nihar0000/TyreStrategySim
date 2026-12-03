@@ -16,7 +16,7 @@ uv run tyresim inspect --season 2024 --round 1   # writes reports/inspect/2024-r
 
 | Source | Auth | Coverage | Used for |
 |---|---|---|---|
-| Jolpica F1 (`api.jolpi.ca/ergast/f1`) | none | 1950+ | Race schedule only: `round`, `raceName`, `date` (local race date). Paginated with `limit`/`offset` until `MRData.total`. |
+| Jolpica F1 (`api.jolpi.ca/ergast/f1`) | none | 1950+ | Race schedule (`round`, `raceName`, `date`, the local race date; paginated with `limit`/`offset` until `MRData.total`) and the official classification per race (`{season}/{round}/results.json`, the `results` table). |
 | OpenF1 (`api.openf1.org/v1`) | none for historical data | 2023+ | Everything else, per race session, keyed by `driver_number`. |
 
 OpenF1 endpoints used (one request each per race, `session_key=<key>`):
@@ -171,6 +171,29 @@ SC → red as RED). Counts over all ingested races, wet ones included:
 | `rainfall` | bool | no | OpenF1 sends 0/1 |
 | `air_temperature` | float | yes | °C |
 | `track_temperature` | float | yes | °C |
+
+### `results.parquet` (Jolpica, auxiliary)
+
+The official classification, used to pick the top-10 finishers in the strategy backtest. It is
+**auxiliary**: a round is complete with the six OpenF1 tables, and older rounds get this file from
+`tyresim ingest --season S --results-only`. Ingest writes it when Jolpica has published it (a few
+hours after the race); if not, the round is written without it and a warning is logged.
+
+Observed on 2024 R1 (Bahrain), 2024 R21 (São Paulo) and 2026 R7 (Barcelona), 2026-11-27:
+
+| Column | dtype | Null? | Notes |
+|---|---|---|---|
+| `driver_number` | int | no | Jolpica `number`: the car number **raced**, equal to OpenF1 `driver_number` for every car in all three races. Not `Driver.permanentNumber`, which disagrees for some cars: in the 2024 rows car 1 has permanentNumber 3, car 4 has 1, and car 50 (São Paulo) has 87. |
+| `position` | int | no | Every car has one, retirements included (São Paulo 2024: positions 16–20 were R, D, W) |
+| `position_text` | str | no | A number for a classified car; `R` retired, `D` disqualified, `W` did not start, `N` not classified, `E` excluded, `F` failed to qualify |
+| `status` | str | no | `Finished`, `Lapped`, `Retired`, `Disqualified`, `Did not start`, ... |
+| `laps` | int | no | Laps completed. Equal to OpenF1's lap count for every classified car; a retirement is one lower in Jolpica (OpenF1 counts the lap it stopped on), and a car that didn't start has 0 Jolpica laps and no OpenF1 laps |
+| `grid` | int | no | 0 = pit-lane start |
+
+**Check at ingest:** every car with OpenF1 laps must appear in the results, and each classified
+car's lap count must agree with its OpenF1 laps within `RESULTS_LAPS_TOLERANCE` (1 lap), or the
+round's results are refused (that would mean the two sources number cars differently and positions
+would be joined to the wrong cars). All 68 races of 2024–2026 passed both checks.
 
 ### `manifest.json` (`data/raw/{season}/manifest.json`)
 

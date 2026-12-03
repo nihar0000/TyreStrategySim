@@ -1,18 +1,18 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "b13cac116466dfc6",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "f1546d8b1b58bca5",
   "flags": [
     "red_flag: simulated as a Safety Car (free tyre change not modelled)"
   ],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 77.0,
     "n_laps": 78.0
   },
-  "model_version": "race-facts-2",
+  "model_version": "race-facts-3",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "bd1074f30a3974e9ba9a27126fb06d9f10a7ffba4e97868900c5e30de02b397c",
+  "payload_sha256": "280cc8b4a090a9ac38def7310dec00d0c6e57483f1e4f73ae93c76feb7c580fd",
   "race_name": "Monaco Grand Prix",
   "round": 8,
   "schema_version": 1,

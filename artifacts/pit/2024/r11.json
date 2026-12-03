@@ -1,8 +1,8 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "e69267cc914ad4b8",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "d2c0bfe56917ee2e",
   "flags": [],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "pit_loss",
   "metrics": {
     "green_median_s": 21.006891,

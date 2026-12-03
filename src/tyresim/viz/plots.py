@@ -7,7 +7,7 @@ yellow, hard white/grey), defined here as our own constants.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import plotly.graph_objects as go
@@ -123,3 +123,105 @@ def figures_html(figures: list[go.Figure], title: str) -> str:
         "<!doctype html>\n<html><head><meta charset='utf-8'>"
         f"<title>{title}</title></head><body><h1>{title}</h1>\n{body}\n</body></html>\n"
     )
+
+
+# ---------------------------------------------------------------------------
+# Backtest figures (built from the rows of reports/backtest/<season>/backtest.json)
+# ---------------------------------------------------------------------------
+
+# Two neutral series colours (not compound colours): the SC scoring modes.
+MODE_COLOURS: dict[str, str] = {"model": "#1f77b4", "replay": "#ff7f0e"}
+
+
+def regret_figure(races: list[dict[str, Any]], title: str) -> go.Figure:
+    """Median top-10 regret per race, modelled vs replayed Safety Cars."""
+    fig = go.Figure()
+    names = [f"R{r['round']:02d}" for r in races]
+    for mode, label in (("model", "modelled Safety Cars"), ("replay", "real Safety Cars")):
+        fig.add_bar(
+            x=names,
+            y=[r["median_regret_s"][mode] for r in races],
+            name=label,
+            marker_color=MODE_COLOURS[mode],
+            hovertext=[r["race_name"] for r in races],
+        )
+    fig.update_layout(
+        title=title,
+        barmode="group",
+        yaxis_title="Median regret of the top 10 (s): real plan - recommended",
+        template="plotly_white",
+        legend={"orientation": "h", "y": -0.2},
+    )
+    return fig
+
+
+def windows_figure(races: list[dict[str, Any]], title: str) -> go.Figure:
+    """The recommended plan's pit windows (bars) against the top 10's real stop laps (dots).
+
+    The bars are the recommended sequence's windows only; the timing metric
+    judges each driver against the window of the sequence they ran, so a
+    driver on another sequence can sit outside a bar and still be on time.
+    """
+    fig = go.Figure()
+    names = [f"R{r['round']:02d}" for r in races]
+    for stop in (1, 2, 3):
+        rows = [
+            (n, w) for n, r in zip(names, races, strict=True) for w in r["windows"] if w[0] == stop
+        ]
+        if not rows:
+            continue
+        fig.add_bar(
+            x=[n for n, _ in rows],
+            y=[w[2] - w[1] + 1 for _, w in rows],
+            base=[w[1] - 0.5 for _, w in rows],
+            name=f"recommended window, stop {stop}",
+            opacity=0.35,
+        )
+    xs, ys, text = [], [], []
+    for n, r in zip(names, races, strict=True):
+        for p in r["top"]:
+            if p["plan"] is None:
+                continue
+            laps = [int(x) for x in p["plan"].split("-")[1::2]]
+            xs += [n] * len(laps)
+            ys += laps
+            text += [f"P{p['position']} car {p['driver']}: {p['plan']}"] * len(laps)
+    fig.add_scatter(
+        x=xs,
+        y=ys,
+        mode="markers",
+        name="top-10 real stops",
+        text=text,
+        marker={"color": "black", "size": 6},
+    )
+    fig.update_layout(
+        title=title,
+        barmode="overlay",
+        yaxis_title="Lap",
+        template="plotly_white",
+        legend={"orientation": "h", "y": -0.2},
+    )
+    return fig
+
+
+def stops_figure(races: list[dict[str, Any]], title: str) -> go.Figure:
+    """Recommended stop count against the top 10's stop counts, as a count matrix."""
+    counts = np.zeros((4, 4), dtype=np.int64)  # [recommended, real] for 0..3 stops
+    for r in races:
+        for p in r["top"]:
+            counts[min(r["recommended_stops"], 3), min(p["stops"], 3)] += 1
+        for p in r["unscored"]:
+            counts[min(r["recommended_stops"], 3), min(p["stops"], 3)] += 1
+    labels = ["0", "1", "2", "3+"]
+    # Real 0-stop plans (a red-flag tyre change) are shown, not dropped; the
+    # optimiser never recommends 0 stops in a dry race, so that row is left out.
+    fig = go.Figure(
+        go.Heatmap(z=counts[1:, :], x=labels, y=labels[1:], colorscale="Blues", texttemplate="%{z}")
+    )
+    fig.update_layout(
+        title=title,
+        xaxis_title="Stops by a top-10 finisher",
+        yaxis_title="Recommended stops",
+        template="plotly_white",
+    )
+    return fig

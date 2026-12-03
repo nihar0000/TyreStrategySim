@@ -115,15 +115,38 @@ def ingest(
         str | None,
         typer.Option("--rounds", help="Comma-separated round numbers (default: all finished)."),
     ] = None,
+    results_only: Annotated[
+        bool,
+        typer.Option(
+            "--results-only",
+            help="Only add the official classification (Jolpica) to rounds already ingested.",
+        ),
+    ] = False,
 ) -> None:
-    """Download raw race data for a season from OpenF1 (schedule from Jolpica).
+    """Download raw race data for a season from OpenF1 (schedule and results from Jolpica).
 
     Needs network access. Run it on your own machine, never in CI.
     """
-    from tyresim.data.ingest import IngestError, UnknownRoundError, ingest_season
+    from tyresim.data.ingest import IngestError, UnknownRoundError, ingest_results, ingest_season
 
     round_list = _parse_rounds(rounds)
     cfg, log = _start("ingest")
+    if results_only:
+        try:
+            backfill = ingest_results(season, round_list, cfg, log)
+        except (IngestError, UnknownRoundError) as exc:
+            _fail(str(exc))
+        for round_num in backfill.written:
+            typer.echo(f"[{season} R{round_num:02d}] RESULTS OK")
+        for round_num, reason in backfill.failed:
+            typer.echo(f"[{season} R{round_num:02d}] RESULTS FAILED  {_ascii(reason)}")
+        typer.echo(
+            f"Results written for {len(backfill.written)} round(s), {len(backfill.failed)} "
+            f"failed. Manifest content_hash={backfill.manifest.content_hash}"
+        )
+        if backfill.failed or not backfill.written:
+            raise typer.Exit(EXIT_FAILURE)
+        return
     try:
         result = ingest_season(season, round_list, cfg, log)
     except (IngestError, UnknownRoundError) as exc:
@@ -133,6 +156,8 @@ def ingest(
         name = _ascii(status.race_name)
         line = f"[{season} R{status.round:02d}] {name[:26]:<26} {status.status.upper()}"
         typer.echo(f"{line}  {_ascii(status.reason)}" if status.reason else line)
+    for round_num, note in result.results_warnings:
+        typer.echo(f"[{season} R{round_num:02d}] RESULTS WARNING  {_ascii(note)}")
     typer.echo(
         f"Ingested {result.n_ok} round(s), {result.n_failed} failed. "
         f"Manifest content_hash={result.manifest.content_hash}"
@@ -513,7 +538,11 @@ def simulate(
         int | None, typer.Option("--driver", help="Car number (default: the median car).")
     ] = None,
     sc: Annotated[
-        str, typer.Option("--sc", help="Safety Cars: model (fitted risk), off, or forced (one).")
+        str,
+        typer.Option(
+            "--sc",
+            help="Safety Cars: model (fitted risk), off, forced (one), or replay (the race's real ones).",
+        ),
     ] = "model",
 ) -> None:
     """Simulate given plans at one race and print their race-time distribution.
@@ -662,19 +691,93 @@ def optimise(
 
 
 @app.command()
-def backtest(season: Annotated[int, typer.Option("--season")]) -> None:
-    """Compare recommended strategies with what teams actually did. (Phase 4)"""
-    del season
-    _start("backtest")
-    _not_implemented("backtest", 4)
+def backtest(
+    season: Annotated[int, typer.Option("--season", help="Season year to backtest.")],
+    rounds: Annotated[
+        str | None,
+        typer.Option("--rounds", help="Comma-separated round numbers (default: every race)."),
+    ] = None,
+    n_sims: Annotated[int | None, typer.Option("--n-sims", min=2, help="Simulated races.")] = None,
+    seed: Annotated[int | None, typer.Option("--seed", min=0, help="Random seed.")] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write backtest.json into this directory (any settings)."),
+    ] = None,
+) -> None:
+    """Hindsight strategy backtest: the recommendation vs the top-10 finishers' real plans.
+
+    Every dry race with an official classification, with the soft-bias fix on and off
+    (ADR 0010, 0011). Writes reports/backtest/<season>/backtest.json with default
+    settings; with --rounds, --n-sims or --seed only with --out.
+    """
+    from tyresim.data.io import write_text
+    from tyresim.eval.backtest import (
+        BacktestError,
+        backtest_json,
+        backtest_season,
+        default_variant,
+    )
+
+    round_list = _parse_rounds(rounds)
+    cfg, log = _start("backtest")
+    try:
+        shown = default_variant(cfg)
+        result = backtest_season(season, cfg, log, rounds=round_list, n_sims=n_sims, seed=seed)
+    except BacktestError as exc:
+        _fail(str(exc))
+    log.info(
+        "backtest_run",
+        season=season,
+        seed=result.seed,
+        n_sims=result.n_sims,
+        races=len(result.races[shown]),
+        skipped=len(result.skipped),
+    )
+    for r in result.races[shown]:
+        _log_flags(log, r.flags, season, r.round)
+        med = r.median_regret("model")
+        rep = r.median_regret("replay")
+        typer.echo(
+            f"[{season} R{r.round:02d}] {_ascii(r.race_name)[:26]:<26} {r.recommended.label:<14} "
+            f"top-10 regret {'-' if med is None else f'{med:+.1f}'} s "
+            f"(real SC {'-' if rep is None else f'{rep:+.1f}'} s), scored {len(r.scored)}/{r.n_top}"
+        )
+    for rnd, reason in sorted(result.skipped.items()):
+        typer.echo(f"[{season} R{rnd:02d}] SKIPPED  {_ascii(reason)}")
+    payload = result.to_dict(cfg)
+    summary = payload["variants"][shown]["summary"]
+    typer.echo(
+        f"Backtested {summary['n_races']} race(s) ({shown}, the default), skipped "
+        f"{len(result.skipped)}. Median top-10 "
+        f"regret: {summary['regret_model']['median_s']} s (modelled SC), "
+        f"{summary['regret_replay']['median_s']} s (real SC replayed)."
+    )
+    if not result.races[shown]:
+        _fail("no race could be backtested")
+    overrides = any(x is not None for x in (round_list, n_sims, seed))
+    target = (
+        out
+        if out is not None
+        else (None if overrides else cfg.reports_dir / "backtest" / str(season))
+    )
+    if target is None:
+        typer.echo("Not written: settings were overridden; pass --out DIR to save this run.")
+        return
+    write_text(backtest_json(payload), target / "backtest.json")
+    typer.echo(f"Wrote {target / 'backtest.json'}")
 
 
 @app.command()
-def report(season: Annotated[int, typer.Option("--season")]) -> None:
-    """Generate the HTML + Markdown backtest report for a season. (Phase 4)"""
-    del season
-    _start("report")
-    _not_implemented("report", 4)
+def report(season: Annotated[int, typer.Option("--season", help="Season year.")]) -> None:
+    """Render reports/<season>/index.md and index.html from the backtest and deg reports."""
+    from tyresim.eval.backtest_report import ReportError, write_report
+
+    cfg, _log = _start("report")
+    try:
+        md, page = write_report(cfg.reports_dir, season)
+    except ReportError as exc:
+        _fail(f"report failed: {exc}")
+    typer.echo(f"Wrote {md} and {page}")
 
 
 if __name__ == "__main__":

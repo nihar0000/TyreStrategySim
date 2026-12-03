@@ -33,12 +33,14 @@
       "HARD",
       "MEDIUM"
     ],
-    "config_hash": "f69d82594525741a",
+    "config_hash": "b89574a8b516b139",
     "driver": null,
     "excluded_compounds": {},
     "flags": [
       "sigma_fallback"
     ],
+    "offset_guard_share": {},
+    "offset_source": "gaps: race only (pooling off); order guard off",
     "pit": {
       "median_s": 23.82352,
       "median_se_s": 0.264613,
@@ -58,9 +60,9 @@
     },
     "provenance": {
       "deg": "2062f6620f03",
-      "deg_git_sha": "c8b759c2",
+      "deg_git_sha": "c59ee711",
       "pit": "b3104de57436",
-      "race_facts": "776efb61d917"
+      "race_facts": "793f4e542fee"
     },
     "safety_car": {
       "lap_factor": {

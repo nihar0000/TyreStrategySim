@@ -1,6 +1,6 @@
 # Strategy inputs 2024: pit loss and Safety Car risk
 
-Config hash `f69d82594525741a`. Built from the saved race-facts and pit-loss artifacts: exactly what `tyresim simulate` / `optimise` use. Each race's Safety Car risk leaves that race out.
+Config hash `b89574a8b516b139`. Built from the saved race-facts and pit-loss artifacts. Season numbers use every race; the simulator recomputes them leaving out the race being simulated. Each race's Safety Car risk below already leaves it out.
 
 ## Season numbers
 

@@ -1,16 +1,16 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "f5bd3e09159275c0",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "c04d01e2848ab535",
   "flags": [],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 67.0,
     "n_laps": 70.0
   },
-  "model_version": "race-facts-2",
+  "model_version": "race-facts-3",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "d8b608359d74dcd83fe376a42e3d572cf6f42d69f4c54267c2f600f69e4a4825",
+  "payload_sha256": "a1eacda993b675ea0aa6ec29859acdf0535ee7a4b21b9c4905f33dd1194c5a39",
   "race_name": "Austrian Grand Prix",
   "round": 11,
   "schema_version": 1,

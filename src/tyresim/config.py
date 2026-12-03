@@ -255,6 +255,11 @@ class Settings(BaseSettings):
     optimise_table_rows: int = Field(default=10, ge=1)
     finisher_min_lap_fraction: float = Field(default=0.9, gt=0, le=1)
     stint_boundary_snap_laps: int = Field(default=2, ge=0)
+    sim_pool_offsets: bool = False  # off by default: rejected by the backtest (ADR 0010)
+    sim_offset_order_guard: bool = False
+    sim_offset_guard_flag_share: float = Field(default=0.5, ge=0, le=1)
+    backtest_top_n: int = Field(default=10, ge=1)
+    backtest_regret_tolerance_s: float = Field(default=5.0, gt=0)
 
     # ── Pit loss ────────────────────────────────────────────────────────────
     pit_loss_min_s: float = Field(default=10.0, gt=0)

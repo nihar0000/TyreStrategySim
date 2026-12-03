@@ -7,6 +7,7 @@ import pytest
 
 from tests.strategy_helpers import make_facts
 from tyresim.config import Settings
+from tyresim.features.race_facts import ScEvent
 from tyresim.models.safety_car import (
     GREEN_STATE,
     SC_STATE,
@@ -14,6 +15,7 @@ from tyresim.models.safety_car import (
     ScHazard,
     _active,
     estimate_hazard,
+    replay_timeline,
     sample_timeline,
 )
 
@@ -267,3 +269,36 @@ class TestTimeline:
 def test_expected_events() -> None:
     h = _flat_hazard(rate_sc=0.01, rate_vsc=0.02, p1=0.1)
     assert h.expected_events(51) == pytest.approx(0.1 + 0.03 * 50)
+
+
+class TestReplay:
+    def test_real_periods_in_every_simulated_race(self) -> None:
+        events = (ScEvent("VSC", 3, 4), ScEvent("SC", 10, 12))
+        tl = replay_timeline(events, 20, 5)
+        assert tl.shape == (5, 20)
+        assert np.all(tl == tl[0])
+        assert tl[0, 2:4].tolist() == [VSC_STATE, VSC_STATE]  # laps 3-4
+        assert tl[0, 9:12].tolist() == [SC_STATE] * 3  # laps 10-12
+        assert int((tl[0] != GREEN_STATE).sum()) == 5
+
+    def test_red_flag_counts_as_safety_car_and_sc_overrides_vsc(self) -> None:
+        tl = replay_timeline(
+            (ScEvent("SC", 5, 6), ScEvent("VSC", 4, 7), ScEvent("RED", 15, 16)), 20, 1
+        )
+        assert tl[0, 3:7].tolist() == [VSC_STATE, SC_STATE, SC_STATE, VSC_STATE]
+        assert tl[0, 14:16].tolist() == [SC_STATE, SC_STATE]
+
+    def test_clipped_to_the_race(self) -> None:
+        tl = replay_timeline((ScEvent("SC", 18, 25), ScEvent("VSC", 0, 1)), 20, 1)
+        assert tl[0, 17:].tolist() == [SC_STATE] * 3
+        assert tl[0, 0] == VSC_STATE
+
+    def test_no_events_is_all_green(self) -> None:
+        assert not replay_timeline((), 30, 4).any()
+
+    def test_mode_replay_ignores_the_rng(self) -> None:
+        rng = np.random.default_rng(0)
+        before = rng.bit_generator.state
+        tl = sample_timeline(_flat_hazard(), 20, 3, rng, "replay", (ScEvent("SC", 2, 3),))
+        assert rng.bit_generator.state == before
+        assert tl[:, 1:3].tolist() == [[SC_STATE, SC_STATE]] * 3

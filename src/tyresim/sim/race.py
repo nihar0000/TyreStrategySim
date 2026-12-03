@@ -20,18 +20,26 @@ Choices made here, and why:
   - Compounds the degradation model couldn't fit at this race ("thin":
     too few clean laps) are left out of the strategy search and listed:
     thin data there usually means teams judged that tyre uncompetitive.
+  - Fresh-tyre offsets (ADR 0010, off by default): the gap between adjacent
+    compounds can be shrunk towards the season gap for the same C-number
+    pair (sim_pool_offsets), and an order guard can force soft <= medium <=
+    hard when new (sim_offset_order_guard). Both are off by default because
+    the backtest found they didn't improve agreement with the teams.
+  - The race's real Safety Car periods (sc_events) are carried for the
+    "replay" Safety Car mode, which the backtest uses to separate a team's
+    Safety Car luck from its plan (ADR 0011).
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
 
-from tyresim.features.race_facts import RACE_FACTS_VERSION, RaceFacts
+from tyresim.features.race_facts import RACE_FACTS_VERSION, RaceFacts, ScEvent
 from tyresim.models.degradation import DegFit
 from tyresim.models.pit_loss import (
     PitLossModel,
@@ -39,12 +47,18 @@ from tyresim.models.pit_loss import (
     pit_model_problem,
     slow_stop_tail,
 )
-from tyresim.models.pooling import shrink_draws
+from tyresim.models.pooling import (
+    adjacent_pairs,
+    order_guard,
+    shrink_draws,
+    shrink_gap_draws,
+)
 from tyresim.models.registry import ArtifactError, load_artifact, load_meta
 from tyresim.models.safety_car import ScHazard, estimate_hazard
 from tyresim.models.season import (
     KIND_RACE,
     KIND_SEASON,
+    SEASON_DEG_VERSION,
     SeasonDeg,
     matches_circuit,
     race_artifact_path,
@@ -151,6 +165,12 @@ class RaceModel:
     driver: int | None  # None: the median car
     provenance: Mapping[str, str] = field(default_factory=dict)  # artifact payload hashes
     flags: tuple[str, ...] = ()
+    # The race's real SC / VSC / red-flag periods (sc_mode="replay", ADR 0011).
+    sc_events: tuple[ScEvent, ...] = ()
+    # How the fresh-tyre offsets were set (ADR 0010); adjust_offsets writes the real text.
+    offset_source: str = "gaps: race only (pooling off); order guard off"
+    # Per compound: share of draws the physical-order guard changed.
+    offset_guard: Mapping[str, float] = field(default_factory=dict)
 
     @property
     def compounds(self) -> tuple[str, ...]:
@@ -233,6 +253,86 @@ def lap_model(
         ),
         source,
     )
+
+
+@dataclass(frozen=True)
+class OffsetAdjustment:
+    """Fresh-tyre offsets after the soft-bias fix, and what it did."""
+
+    offset: FloatArray  # (D, C)
+    source: str
+    guard_share: Mapping[str, float]  # compound -> share of draws the guard changed
+    # C-number pairs whose season average gap is inverted, so not pooled ("C3->C4")
+    inverted_pairs: tuple[str, ...] = ()
+
+
+def adjust_offsets(
+    fit: DegFit,
+    offset: FloatArray,
+    season_deg: SeasonDeg | None,
+    *,
+    pool: bool,
+    guard: bool,
+    searched: Sequence[str] | None = None,
+) -> OffsetAdjustment:
+    """Apply the soft-bias fix (ADR 0010) to a race's fresh-tyre offset draws.
+
+    1. pool: each neighbouring gap (softer minus harder) is moved to its
+       partially pooled value for that C-number pair, and the offsets are
+       rebuilt from the hardest compound (0) outwards. A gap without a
+       season estimate keeps the race's own draws, and so does a pair whose
+       season average is itself inverted (softer slower when new): pooling
+       towards it would push correctly ordered races into the wrong order
+       (owner decision 2026-11-27; reported in inverted_pairs).
+    2. guard: per draw, a softer compound may not be slower than a harder
+       one when fresh (least-squares projection, models.pooling.order_guard),
+       among the `searched` compounds only (default: all), anchored on the
+       hardest of them. A compound left out of the search (no stint cap)
+       can't move the gaps between the ones that are searched.
+    """
+    out = offset.copy()
+    parts: list[str] = []
+    inverted: list[str] = []
+    if pool and season_deg is not None and season_deg.gaps:
+        moved: list[str] = []
+        for k, harder, softer in adjacent_pairs(fit):
+            ch, cs = fit.c_numbers.get(harder), fit.c_numbers.get(softer)
+            pooled = season_deg.gaps.get((ch, cs)) if ch is not None and cs is not None else None
+            if pooled is not None and pooled.pooled and pooled.inverted:
+                inverted.append(f"C{ch}->C{cs}")
+                pooled = None
+            gap = pooled.for_round(fit.round) if pooled is not None and pooled.pooled else None
+            raw = offset[:, k] - offset[:, k - 1]
+            new = shrink_gap_draws(raw, gap) if gap is not None else raw
+            out[:, k] = out[:, k - 1] + new
+            if gap is not None:
+                moved.append(f"{softer} vs {harder} (w={gap.weight:.2f})")
+        parts.append("gaps pooled: " + ", ".join(moved) if moved else "gaps: race only")
+        if inverted:
+            parts.append("not pooled (season average inverted): " + ", ".join(inverted))
+    elif pool:
+        parts.append("gaps: race only (no season gaps to pool with)")
+    else:
+        parts.append("gaps: race only (pooling off)")
+    shares: dict[str, float] = {}
+    if guard:
+        comps = fit.spec.compounds
+        cols = [i for i, c in enumerate(comps) if searched is None or c in searched]
+        if cols:
+            sub = out[:, cols]
+            guarded, moved_share = order_guard(sub - sub[:, :1])
+            out[:, cols] = guarded + sub[:, :1]
+            shares = {comps[i]: float(x) for i, x in zip(cols, moved_share, strict=True)}
+        changed = [f"{c} {x:.0%}" for c, x in shares.items() if x > 0]
+        if not cols:
+            parts.append("order guard: no searched compound to check")
+        elif changed:
+            parts.append("order guard changed " + ", ".join(changed))
+        else:
+            parts.append("order guard: no change")
+    else:
+        parts.append("order guard off")
+    return OffsetAdjustment(out, "; ".join(parts), shares, tuple(inverted))
 
 
 def pit_params(
@@ -364,6 +464,20 @@ def build_race_model(
             excluded[c] = f"stint cap {cap} laps < the {cfg.sim_min_stint_laps}-lap minimum stint"
         else:
             caps[c] = min(cap, cfg.stint_max_laps_cap)
+    adj = adjust_offsets(
+        fit,
+        lap.offset,
+        season_deg,
+        pool=cfg.sim_pool_offsets,
+        guard=cfg.sim_offset_order_guard,
+        searched=tuple(caps),
+    )
+    lap = replace(lap, offset=adj.offset)
+    guard_flags = [
+        f"offset_order_guard:{c}:{share:.2f}"
+        for c, share in adj.guard_share.items()
+        if share > cfg.sim_offset_guard_flag_share
+    ] + [f"season_gap_inverted:{pair}" for pair in adj.inverted_pairs]
     hazard = estimate_hazard(
         history, season=facts.season, round_num=facts.round, venue=facts.venue, cfg=cfg
     )
@@ -372,6 +486,7 @@ def build_race_model(
     _require_finite(label, lap, pit, hazard)
     flags = (
         *extra_flags,
+        *guard_flags,
         *(f.code for f in pit_model.flags),
         *(f.code for f in hazard.flags),
     )
@@ -392,6 +507,9 @@ def build_race_model(
         driver=driver,
         provenance=dict(provenance or {}),
         flags=tuple(dict.fromkeys(flags)),
+        sc_events=facts.sc_events,
+        offset_source=adj.source,
+        offset_guard=adj.guard_share,
     )
 
 
@@ -456,9 +574,23 @@ def load_race_model(
     season_deg = None
     if season_path.exists():
         try:
-            season_deg, _ = load_artifact(season_path, KIND_SEASON, SeasonDeg)
+            season_deg, season_meta = load_artifact(season_path, KIND_SEASON, SeasonDeg)
         except ArtifactError as exc:
             raise RaceModelError(str(exc)) from exc
+        if season_meta.model_version != SEASON_DEG_VERSION:
+            msg = (
+                f"{season} season degradation artifact is {season_meta.model_version}, this code "
+                f"reads {SEASON_DEG_VERSION}; run `tyresim fit --season {season} --models deg`"
+            )
+            raise RaceModelError(msg)
+    if cfg.sim_pool_offsets and season_deg is None:
+        # Without this, "fix on" would quietly run unpooled and still be
+        # labelled "pooled gaps" in the backtest report.
+        msg = (
+            f"sim_pool_offsets is on but {season} has no season degradation artifact; "
+            f"run `tyresim fit --season {season} --models deg`"
+        )
+        raise RaceModelError(msg)
     try:
         history = load_all_race_facts(art)
         season_pit = load_pit_models(art, season)

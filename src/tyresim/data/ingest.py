@@ -61,12 +61,19 @@ from tyresim.data.io import (
     manifest_path,
     raw_round_dir,
     raw_season_dir,
+    raw_table_path,
     read_parquet,
     round_dirname,
     write_parquet,
     write_text,
 )
-from tyresim.data.schemas import OPENF1_COMPOUND_MAP, RAW_TABLES, Compound, validate_raw
+from tyresim.data.schemas import (
+    AUX_TABLES,
+    OPENF1_COMPOUND_MAP,
+    RAW_TABLES,
+    Compound,
+    validate_raw,
+)
 from tyresim.logging import git_sha
 
 if TYPE_CHECKING:
@@ -90,6 +97,11 @@ _RETRYABLE_EXCEPTIONS = (
 )
 _HTTP_OK = 200
 _HTTP_NOT_FOUND = 404
+
+# A classified car's lap count may differ by this much between Jolpica and
+# OpenF1 (observed: 0 for every classified car in 2024-2026). A data
+# invariant, not a tuning knob, so it lives here rather than in config.
+RESULTS_LAPS_TOLERANCE = 1
 
 
 class IngestError(RuntimeError):
@@ -316,6 +328,29 @@ class JolpicaClient:
         except (KeyError, TypeError, ValueError) as exc:
             msg = f"malformed Jolpica schedule entry: {type(exc).__name__}: {exc}"
             raise IngestError(msg) from exc
+
+    def get_results(self, season: int, round_num: int) -> list[dict[str, Any]]:
+        """The official classification of one race (raw Jolpica result rows).
+
+        Raises IngestError when the response is malformed or has no results
+        (Jolpica publishes them a few hours to a day after the race).
+        """
+        body = self._http.get_json(f"{season}/{round_num}/results.json", {"limit": self._page_size})
+        try:
+            mr = body.get("MRData", {}) if isinstance(body, dict) else {}
+            races = mr.get("RaceTable", {}).get("Races", []) if isinstance(mr, dict) else []
+            results = races[0].get("Results") if races else None
+            total = int(mr.get("total", len(results))) if results else 0
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+            msg = f"malformed Jolpica results body: {type(exc).__name__}: {exc}"
+            raise IngestError(msg) from exc
+        if not results or not isinstance(results, list):
+            msg = f"Jolpica has no results for {season} round {round_num} yet"
+            raise IngestError(msg)
+        if len(results) != total:
+            msg = f"Jolpica results incomplete: got {len(results)} of {total} cars"
+            raise IngestError(msg)
+        return list(results)
 
 
 class OpenF1Client:
@@ -595,6 +630,121 @@ def build_weather_df(records: list[dict[str, Any]], meta: RoundMeta) -> pd.DataF
         }
     )
     return _with_keys(df, meta).sort_values("date", ignore_index=True)
+
+
+def build_results_df(records: list[dict[str, Any]], season: int, round_num: int) -> pd.DataFrame:
+    """Jolpica result rows -> the raw results table (car number, not permanentNumber)."""
+    rows = [
+        {
+            "driver_number": int(r["number"]),
+            "position": int(r["position"]),
+            "position_text": str(r["positionText"]),
+            "status": str(r["status"]),
+            "laps": int(r["laps"]),
+            "grid": int(r["grid"]),
+        }
+        for r in records
+    ]
+    df = pd.DataFrame(
+        rows, columns=["driver_number", "position", "position_text", "status", "laps", "grid"]
+    )
+    df = df.astype(
+        {"driver_number": int, "position": int, "position_text": str, "status": str}
+        | {"laps": int, "grid": int}
+    )
+    df.insert(0, "round", round_num)
+    df.insert(0, "season", season)
+    return df.sort_values("position", kind="stable").reset_index(drop=True)
+
+
+def check_results_cover_laps(results: pd.DataFrame, laps: pd.DataFrame) -> None:
+    """The classification must describe the same cars as the laps.
+
+    Two checks, because positions joined to the wrong cars would silently
+    change which strategies the backtest compares with:
+      - every car with laps is in the results (a car missing means the two
+        sources number cars differently; the reverse is normal: a car that
+        didn't start is classified "W" and has no laps);
+      - every classified car's lap count agrees with OpenF1's within
+        RESULTS_LAPS_TOLERANCE (checked on real data: equal for every
+        classified car), so two cars with swapped numbers fail. Retired and
+        disqualified cars aren't checked: Jolpica counts a retirement one lap
+        lower, and a disqualified car can show 0 laps (2024 Sao Paulo, car 27:
+        31 OpenF1 laps).
+    """
+    of1_laps = laps.groupby(laps["driver_number"].astype(int))["lap_number"].max()
+    missing = sorted(set(of1_laps.index) - set(results["driver_number"]))
+    if missing:
+        msg = f"cars {missing} have laps but no Jolpica result (car numbers disagree?)"
+        raise IngestError(msg)
+    classified = results[results["position_text"].astype(str).str.fullmatch(r"\d+")]
+    bad = [
+        (int(d), int(n), int(of1_laps.get(int(d), 0)))
+        for d, n in zip(classified["driver_number"], classified["laps"], strict=True)
+        if abs(int(n) - int(of1_laps.get(int(d), 0))) > RESULTS_LAPS_TOLERANCE
+    ]
+    if bad:
+        msg = f"classified cars' lap counts disagree with OpenF1 (car, Jolpica, OpenF1): {bad}"
+        raise IngestError(msg)
+
+
+def previous_results(
+    data_dir: Path,
+    season: int,
+    round_num: int,
+    laps: pd.DataFrame,
+    log: structlog.BoundLogger | None = None,
+) -> pd.DataFrame | None:
+    """The round's results already on disk, if they still match the new laps.
+
+    Used when a re-ingest can't fetch results: write_round replaces the whole
+    round directory, so without this a Jolpica outage during a refresh would
+    delete a classification that was fine.
+    """
+    path = raw_table_path(data_dir, season, round_num, "results")
+    if not path.exists():
+        return None
+    try:
+        df = validate_raw("results", read_parquet(path))
+        check_results_cover_laps(df, laps)
+    except (
+        IngestError,
+        OSError,
+        ValueError,
+        KeyError,
+        pa.ArrowException,
+        pandera.errors.SchemaErrors,
+    ) as exc:
+        # Corrupt file, schema drift and laps that no longer match all end up
+        # here; say which, since the old classification is then dropped.
+        if log is not None:
+            log.warning(
+                "previous_results_rejected",
+                season=season,
+                round=round_num,
+                error=type(exc).__name__,
+                reason=str(exc)[:300],
+            )
+        return None
+    return df
+
+
+def fetch_results(
+    season: int, round_num: int, jolpica: JolpicaClient, laps: pd.DataFrame
+) -> pd.DataFrame:
+    """Fetch, build, validate and cross-check one race's results. Writes nothing."""
+    records = jolpica.get_results(season, round_num)
+    try:
+        df = build_results_df(records, season, round_num)
+    except (KeyError, TypeError, ValueError) as exc:
+        msg = f"malformed Jolpica result: {type(exc).__name__}: {exc}"
+        raise IngestError(msg) from exc
+    try:
+        df = validate_raw("results", df)
+    except pandera.errors.SchemaErrors as exc:
+        raise IngestError(_summarise_schema_errors("results", exc)) from exc
+    check_results_cover_laps(df, laps)
+    return df
 
 
 def build_round_tables(
@@ -882,6 +1032,9 @@ def build_manifest(
 class IngestResult:
     manifest: Manifest
     attempted: tuple[RoundStatus, ...]
+    # Rounds written without fresh results (Jolpica failed): (round, why). Kept
+    # out of RoundStatus.last_error, which means "cleaned from older files".
+    results_warnings: tuple[tuple[int, str], ...] = ()
 
     @property
     def n_ok(self) -> int:
@@ -934,7 +1087,7 @@ def ingest_round(
 def write_round(
     tables: dict[str, pd.DataFrame], data_dir: Path, season: int, round_num: int
 ) -> None:
-    """Write one round's six tables as a unit.
+    """Write one round's six tables (plus any auxiliary table given) as a unit.
 
     The tables go to a staging directory first, which then replaces the
     round's directory. A failure part-way (disk full, a locked file) leaves
@@ -951,6 +1104,9 @@ def write_round(
                 shutil.rmtree(leftover)
         for table in RAW_TABLES:
             write_parquet(tables[table], staging / f"{table}.parquet")
+        for table in AUX_TABLES:  # optional: written when present
+            if table in tables:
+                write_parquet(tables[table], staging / f"{table}.parquet")
         if target.exists():
             target.rename(backup)
         try:
@@ -1028,9 +1184,21 @@ def _ingest_season(
 
     sessions = openf1.get_race_sessions(season)
     attempted: list[RoundStatus] = []
+    results_warnings: list[tuple[int, str]] = []
     run_error: BaseException | None = None
     try:
-        _ingest_rounds(season, schedule, sessions, cfg, log, openf1, today, attempted)
+        _ingest_rounds(
+            season,
+            schedule,
+            sessions,
+            cfg,
+            log,
+            jolpica,
+            openf1,
+            today,
+            attempted,
+            results_warnings,
+        )
     except BaseException as exc:
         run_error = exc
         raise
@@ -1046,7 +1214,9 @@ def _ingest_season(
             if run_error is None:
                 raise
             log.error("manifest_not_saved", season=season, reason=str(manifest_exc))
-    result = IngestResult(manifest=manifest, attempted=tuple(attempted))
+    result = IngestResult(
+        manifest=manifest, attempted=tuple(attempted), results_warnings=tuple(results_warnings)
+    )
     log.info(
         "ingest_complete",
         season=season,
@@ -1063,11 +1233,14 @@ def _ingest_rounds(
     sessions: list[dict[str, Any]],
     cfg: Settings,
     log: structlog.BoundLogger,
+    jolpica: JolpicaClient,
     openf1: OpenF1Client,
     today: date,
     attempted: list[RoundStatus],
+    results_warnings: list[tuple[int, str]],
 ) -> None:
-    """Ingest each scheduled round, appending its status to `attempted`."""
+    """Ingest each scheduled round, appending its status to `attempted` (and a
+    note to `results_warnings` when its official results couldn't be refreshed)."""
 
     for entry in schedule:
 
@@ -1109,6 +1282,27 @@ def _ingest_rounds(
 
         if tables["pits"].empty:
             log.warning("round_has_no_pit_stops", season=season, round=entry.round)
+        # The classification is auxiliary: if Jolpica hasn't published it yet
+        # the round is still written, and `ingest --results-only` adds it later.
+        results_note = ""
+        try:
+            tables["results"] = fetch_results(season, entry.round, jolpica, tables["laps"])
+        except IngestError as exc:
+            kept = previous_results(cfg.data_dir, season, entry.round, tables["laps"], log)
+            if kept is not None:
+                tables["results"] = kept
+            results_note = (
+                f"results not refreshed ({exc}); "
+                + ("kept the previous classification" if kept is not None else "no classification")
+                + "; run `tyresim ingest --results-only` later"
+            )
+            log.warning(
+                "results_not_refreshed",
+                season=season,
+                round=entry.round,
+                reason=str(exc),
+                kept_previous=kept is not None,
+            )
         try:
             write_round(tables, cfg.data_dir, season, entry.round)
         except IngestError as exc:
@@ -1122,4 +1316,84 @@ def _ingest_rounds(
             dir=round_dirname(entry.round),
             **{f"rows_{t}": len(tables[t]) for t in RAW_TABLES},
         )
+        if results_note:
+            results_warnings.append((entry.round, results_note))
         attempted.append(status("ok", session_key=session_key))
+
+
+# ---------------------------------------------------------------------------
+# Results backfill (`tyresim ingest --results-only`)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ResultsBackfill:
+    manifest: Manifest
+    written: tuple[int, ...]
+    failed: tuple[tuple[int, str], ...]  # (round, reason)
+
+
+def ingest_results(
+    season: int,
+    rounds: list[int] | None,
+    cfg: Settings,
+    log: structlog.BoundLogger,
+    *,
+    jolpica: JolpicaClient | None = None,
+) -> ResultsBackfill:
+    """Add the Jolpica classification to rounds that are already ingested.
+
+    Only rounds the manifest lists as ok are touched; the six OpenF1 tables
+    are never rewritten. Each results file is written atomically and the
+    manifest is rescanned afterwards. A round whose results can't be fetched
+    or don't cover its cars is reported and left without a results file.
+
+    Raises:
+        IngestError: no readable manifest (ingest the season first).
+        UnknownRoundError: a requested round isn't an ok round in the manifest.
+    """
+    manifest = Manifest.load(cfg.data_dir, season)
+    ok = manifest.ok_rounds()
+    if rounds is not None:
+        unknown = sorted(set(rounds) - set(ok))
+        if unknown:
+            msg = f"round(s) {unknown} aren't ingested for {season} (ingested: {ok})"
+            raise UnknownRoundError(msg)
+        ok = [r for r in ok if r in set(rounds)]
+    own_http: HttpClient | None = None
+    if jolpica is None:
+        own_http = jolpica_http(cfg, log)
+        jolpica = JolpicaClient(own_http, cfg.jolpica_page_size)
+    written: list[int] = []
+    failed: list[tuple[int, str]] = []
+    run_error: BaseException | None = None
+    try:
+        for round_num in ok:
+            try:
+                laps = read_parquet(raw_table_path(cfg.data_dir, season, round_num, "laps"))
+                df = fetch_results(season, round_num, jolpica, laps)
+                write_parquet(df, raw_table_path(cfg.data_dir, season, round_num, "results"))
+            except (IngestError, OSError, KeyError, ValueError, pa.ArrowException) as exc:
+                # One bad round (unreadable laps, a Jolpica error) is reported;
+                # the others still get their results.
+                log.error("results_failed", season=season, round=round_num, reason=str(exc))
+                failed.append((round_num, f"{type(exc).__name__}: {exc}"))
+                continue
+            log.info("results_written", season=season, round=round_num, rows=len(df))
+            written.append(round_num)
+    except BaseException as exc:
+        run_error = exc
+        raise
+    finally:
+        if own_http is not None:
+            own_http.close()
+        # Same rule as _ingest_season: a manifest error never hides the
+        # error that stopped the run.
+        try:
+            updated = build_manifest(season, cfg, [], datetime.now(tz=UTC), log)
+            updated.save(cfg.data_dir)
+        except IngestError as manifest_exc:
+            if run_error is None:
+                raise
+            log.error("manifest_not_saved", season=season, reason=str(manifest_exc))
+    return ResultsBackfill(updated, tuple(written), tuple(failed))

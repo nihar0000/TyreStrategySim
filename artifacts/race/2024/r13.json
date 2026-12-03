@@ -1,16 +1,16 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "b13cac116466dfc6",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "f1546d8b1b58bca5",
   "flags": [],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 69.0,
     "n_laps": 70.0
   },
-  "model_version": "race-facts-2",
+  "model_version": "race-facts-3",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "2a493d53eab92e6ede3b8e75cfac4023f48133a425165465afded956e9005947",
+  "payload_sha256": "9741319065cbeb82e539b2658ac0674deadd5bec81d54d67d3acd8482eeffc82",
   "race_name": "Hungarian Grand Prix",
   "round": 13,
   "schema_version": 1,

@@ -1,18 +1,18 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "b185f57085390ca9",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "566189e8a40347f2",
   "flags": [
     "red_flag: simulated as a Safety Car (free tyre change not modelled)"
   ],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 65.0,
     "n_laps": 72.0
   },
-  "model_version": "race-facts-2",
+  "model_version": "race-facts-3",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "e50bb840e8a80014363bac1e2ca52ac0836a9f61c12de355109bfe463276acd5",
+  "payload_sha256": "ff7bb7743b78eb5424a9e207a67cda6defef0acdcda8aaf389b3d2aa3ea78a33",
   "race_name": "Dutch Grand Prix",
   "round": 12,
   "schema_version": 1,

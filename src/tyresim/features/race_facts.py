@@ -53,7 +53,8 @@ if TYPE_CHECKING:
     from tyresim.config import Settings
 
 # race-facts-2: the baseline uses confirmed stops only (Baseline.confirmed_only).
-RACE_FACTS_VERSION = "race-facts-2"
+# race-facts-3: classified finishing positions from the official results.
+RACE_FACTS_VERSION = "race-facts-3"
 
 
 class RaceFactsError(ValueError):
@@ -91,6 +92,9 @@ class RealStrategy:
     # False means the stint table's boundary had no out-lap marker nearby, so
     # the lap may be wrong (2025 Miami's stint table is ~6 laps off).
     confirmed: tuple[bool, ...] = ()
+    # Official classified position; None when the car wasn't classified
+    # (retired, disqualified) or the race has no results file.
+    position: int | None = None
 
     @property
     def compounds(self) -> tuple[str | None, ...]:
@@ -154,6 +158,20 @@ class RaceFacts:
     vsc_lap_ratios: tuple[float, ...]
     notes: tuple[str, ...] = ()
     version: str = RACE_FACTS_VERSION
+    has_results: bool = False  # official classification joined to the strategies
+
+    def top_finishers(self, n: int) -> tuple[RealStrategy, ...]:
+        """Classified cars in positions 1..n with a strategy, in finishing order.
+
+        Can hold fewer than n cars (a classified car with no stint data) and a
+        classified car that didn't reach the finisher threshold; callers
+        check both (the backtest reports them). Empty without results.
+        """
+        ranked = sorted(
+            (s for s in self.strategies if s.position is not None and s.position <= n),
+            key=lambda s: s.position or 0,
+        )
+        return tuple(ranked)
 
     def stint_cap(self, compound: str) -> int | None:
         return dict(self.stint_caps).get(compound)
@@ -417,6 +435,32 @@ def neutral_lap_ratios(
     return out
 
 
+def classified_positions(results: pd.DataFrame) -> dict[int, int]:
+    """Car number -> official position, for classified cars only.
+
+    A retired, disqualified or non-starting car still has a Jolpica
+    `position` (it orders the field), but its `position_text` is a letter,
+    and it isn't a finisher whose strategy we'd compare with.
+    """
+    classified = results[results["position_text"].astype(str).str.fullmatch(r"\d+")]
+    return {
+        int(d): int(p)
+        for d, p in zip(classified["driver_number"], classified["position"], strict=True)
+    }
+
+
+def with_positions(
+    strategies: tuple[RealStrategy, ...], results: pd.DataFrame
+) -> tuple[tuple[RealStrategy, ...], list[str]]:
+    """Strategies with their classified position, plus notes on cars that
+    can't be matched (never silently: a missing car keeps position None)."""
+    positions = classified_positions(results)
+    known = set(results["driver_number"].astype(int))
+    missing = sorted(s.driver_number for s in strategies if s.driver_number not in known)
+    notes = [f"results_missing_cars: {missing} have no official result"] if missing else []
+    return tuple(replace(s, position=positions.get(s.driver_number)) for s in strategies), notes
+
+
 def build_race_facts(
     clean: pd.DataFrame,
     stints: pd.DataFrame,
@@ -424,8 +468,10 @@ def build_race_facts(
     *,
     venue: str | None,
     cfg: Settings,
+    results: pd.DataFrame | None = None,
 ) -> RaceFacts:
-    """Race facts for one race from its clean laps and raw stints / race control."""
+    """Race facts for one race from its clean laps, raw stints / race control
+    and, when ingested, the official results (None: positions unknown)."""
     if clean.empty:
         msg = "no laps"
         raise RaceFactsError(msg)
@@ -446,6 +492,15 @@ def build_race_facts(
     baseline = baseline_strategy(strategies)
 
     notes: list[str] = []
+    if results is None:
+        notes.append("no_results: official classification not ingested (ingest --results-only)")
+    else:
+        keys = set(zip(results["season"], results["round"], strict=True))
+        if keys and keys != {(season, round_num)}:
+            msg = f"results are for {sorted(keys)}, not {season} R{round_num}"
+            raise RaceFactsError(msg)
+        strategies, position_notes = with_positions(strategies, results)
+        notes.extend(position_notes)
     if venue is None:
         notes.append("venue_unknown: race missing from the circuits file")
     if baseline is None:
@@ -469,4 +524,5 @@ def build_race_facts(
         sc_lap_ratios=ratios[NEUTRAL_SC],
         vsc_lap_ratios=ratios[NEUTRAL_VSC],
         notes=tuple(notes),
+        has_results=results is not None,
     )

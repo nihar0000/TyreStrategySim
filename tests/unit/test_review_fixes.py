@@ -346,5 +346,5 @@ def test_baseline_falls_back_to_every_finisher_and_says_so() -> None:
 
 
 def test_race_facts_version_is_current() -> None:
-    assert make_facts().version == RACE_FACTS_VERSION == "race-facts-2"
+    assert make_facts().version == RACE_FACTS_VERSION == "race-facts-3"
     assert Baseline((M, H), (20,), 1, 1).confirmed_only

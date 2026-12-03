@@ -33,7 +33,7 @@
       "HARD",
       "MEDIUM"
     ],
-    "config_hash": "f69d82594525741a",
+    "config_hash": "b89574a8b516b139",
     "driver": null,
     "excluded_compounds": {
       "SOFT": "only 7 clean laps from 1 stints"
@@ -42,6 +42,8 @@
       "thin_data:SOFT",
       "sigma_fallback"
     ],
+    "offset_guard_share": {},
+    "offset_source": "gaps: race only (pooling off); order guard off",
     "pit": {
       "median_s": 32.086199,
       "median_se_s": 1.165917,
@@ -61,9 +63,9 @@
     },
     "provenance": {
       "deg": "6cab709fb3f1",
-      "deg_git_sha": "c8b759c2",
+      "deg_git_sha": "c59ee711",
       "pit": "729323a777ff",
-      "race_facts": "a99f91ddb8f5"
+      "race_facts": "034c0320bf66"
     },
     "safety_car": {
       "lap_factor": {

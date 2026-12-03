@@ -1,16 +1,16 @@
 {
-  "config_hash": "f69d82594525741a",
-  "data_hash": "b185f57085390ca9",
+  "config_hash": "b89574a8b516b139",
+  "data_hash": "566189e8a40347f2",
   "flags": [],
-  "git_sha": "041c0ca3",
+  "git_sha": "c59ee711",
   "kind": "race_facts",
   "metrics": {
     "exposure_laps": 62.0,
     "n_laps": 68.0
   },
-  "model_version": "race-facts-2",
+  "model_version": "race-facts-3",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "754c9552a31272448fb08c647b2aa19ed2a4f869ec4b3365fb45943ee295cb71",
+  "payload_sha256": "d6ac2740b712265b13cedc3fed4df28482efb71ac3c5ca41feb035d531ee685b",
   "race_name": "Canadian Grand Prix",
   "round": 5,
   "schema_version": 1,
