@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, "feat/**", "fix/**"]
   pull_request:
     branches: [main]
 
@@ -35,6 +35,14 @@ jobs:
 
       - name: Mypy
         run: uv run mypy src
+
+      - name: App requirements match uv.lock
+        # Streamlit Community Cloud installs app/requirements.txt; it must be
+        # the locked dependency set. Regenerate it with the uv export command in
+        # CLAUDE.md (same flags, plus -o app/requirements.txt).
+        run: >-
+          uv export --frozen --no-dev --no-hashes --no-emit-project --no-header
+          | diff - app/requirements.txt
 
   test:
     name: Tests
@@ -89,14 +97,33 @@ jobs:
         run: uv sync --locked --group dev
 
       - name: Benchmark (PROJECT_SPEC section 8 budget, 10k sims x 20 plans x 70 laps < 3 s)
-        # The test asserts the absolute budget. The spec's ">30 % regression"
-        # gate needs a baseline from this runner type: the JSON is uploaded so
-        # the first run's result can be committed and compared against.
-        run: >-
-          uv run pytest -m benchmark --benchmark-only --no-cov -q
-          --benchmark-json=benchmark.json
+        # The test asserts the absolute 3 s budget. The spec's regression gate
+        # (fail if the mean is > 30 % slower) compares against a baseline that
+        # came from this runner type (ubuntu-latest, Python 3.12): a laptop
+        # result would not be comparable. To set or refresh it, download the
+        # "benchmark" artifact of a green run and commit its benchmark.json as
+        # BASELINE. Until that file exists the gate is skipped with a warning.
+        env:
+          BASELINE: tests/benchmark/baseline/ci-ubuntu-py312.json
+          REGRESSION_LIMIT: "mean:30%"
+        run: |
+          gate=()
+          if [ -f "$BASELINE" ]; then
+            gate=(--benchmark-compare="$BASELINE" --benchmark-compare-fail="$REGRESSION_LIMIT")
+          else
+            echo "::warning::No benchmark baseline at $BASELINE; the regression gate is skipped"
+          fi
+          uv run pytest -m benchmark --benchmark-only --no-cov -q \
+            --benchmark-json=benchmark.json "${gate[@]}"
+          # pytest-benchmark skips (and passes) any benchmark the baseline doesn't
+          # name, so a renamed or moved test would silently drop the gate.
+          if [ -f "$BASELINE" ]; then
+            uv run python -c 'import json, sys; names = lambda p: {b["fullname"] for b in json.load(open(p))["benchmarks"]}; missing = names("benchmark.json") - names(sys.argv[1]); sys.exit(f"::error::Not in the benchmark baseline (refresh it): {sorted(missing)}" if missing else 0)' "$BASELINE"
+          fi
 
       - name: Upload benchmark result
+        # Also after a failed gate, so the slow result can be inspected.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: benchmark

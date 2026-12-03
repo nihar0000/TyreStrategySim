@@ -480,5 +480,152 @@ Plan approved 2026-11-27. Owner decisions:
 - OpenF1 stint boundaries a lap off at 11 races (deg features), the CI benchmark baseline, and the
   Phase 3 deferred latent items are unchanged.
 
-## Phases 5–6
+## Phase 5: App, docs, deploy (2026-11-30, branch `feat/phase5-app`)
+
+Plan approved 2026-11-30. Owner decisions: deploy to Streamlit Community Cloud (the owner makes
+the repo public and clicks Deploy); commit `data/features/*/rNN/laps.parquet` (68 files, about
+1.3 MB) so the Degradation page can plot real laps; branch from `feat/phase4-backtest` and open
+the stacked PRs later.
+
+### Done ✅
+- ✅ `src/tyresim/app_data.py`: the app's typed, tested layer. It loads races, deg fits, laps and
+  report entries; applies the what-if controls (`with_overrides`: Safety Car multiplier capped at
+  certainty, pit-loss override recorded as the source); and computes the CRN distribution and
+  expected lap times (summing exactly to the stage-1 time).
+- ✅ `viz/plots.py`: distribution (raw or race-by-race paired gap to the best plan),
+  cumulative-gap, pit-window (stints in compound colours plus window bands) and SC-sensitivity
+  figures.
+- ✅ `app/`: Home (headline from `reports/backtest`), Degradation, Strategy Simulator (n_sims,
+  SC multiplier, pit-loss override, max stops, seed, SC mode), Backtest, Methodology (plus the
+  ADRs). Thin pages; `st.cache_*` on the loaders and the optimiser.
+- ✅ Deploy:
+  - `app/requirements.txt` from `uv export`; CI diffs it against `uv.lock`. A file in the
+    entrypoint folder takes precedence on Community Cloud;
+  - the app puts `src/` on the path, so no package install is needed;
+  - `.streamlit/config.toml`;
+  - the Dockerfile now serves the app on port 8501 with the artifacts baked in. The builder uses
+    `/app`, so the venv script shebangs resolve;
+  - `.dockerignore`.
+- ✅ Docs:
+  - README, results first: screenshots, backtest and baseline tables, mermaid architecture,
+    a 5-command quick start, the deploy steps, limitations and the disclaimer;
+  - `docs/MODEL_CARD.md`;
+  - methodology §8 "Using the app";
+  - CLAUDE.md commands.
+- ✅ Tests:
+  - `test_app_data.py` and `test_plots.py`;
+  - `tests/integration/test_app_smoke.py`: Streamlit AppTest runs every page, every season on
+    Degradation and Backtest, and the Strategy page with overrides. Sockets are limited to
+    loopback because Windows asyncio needs a local socket pair.
+- ✅ Checked by hand in Chrome on the local app: every page renders, and the headline numbers
+  match the reports.
+- ✅ Benchmark 0.15 s mean (budget 3 s).
+
+### QA (`qa-engineer`)
+- Verdict **PASS WITH ISSUES (minor only)**:
+  - lint, types and the full suite pass, with coverage at 96 % on models/ and sim/ and 97 %
+    overall;
+  - app/requirements.txt matches uv.lock;
+  - every README and model-card number matches reports/.
+- Minors fixed:
+  - the baseline gets its own table row when it isn't the best of its sequence;
+  - a public `rate_text` replaces the private `_rate` import on Home;
+  - a footer on the Degradation error path;
+  - a return type on `_distribution`;
+  - "adjacent compound pairs" wording.
+- Its 12 edge-case tests are committed (`tests/unit/test_app_data_edges.py`), including
+  `sc_probability` against the simulator's own draws, within 1.5 points.
+- Left as minor:
+  - `sc_probability` adds the SC and VSC rates per lap, so it slightly overstates the risk;
+  - the Dockerfile copies the whole local data/features folder;
+  - the test socket guard doesn't block DNS lookups.
+
+### Phase 5 acceptance (PROJECT_SPEC §12)
+- ⏳ Public app URL: waiting on the owner (repo public, then Deploy on share.streamlit.io with
+  `app/Home.py`).
+- ✅ README has a hero screenshot, headline numbers, an architecture diagram, a quick start in
+  ≤ 5 commands and a limitations section. The live link is added after deployment.
+
+### Decisions
+- 📝 Strategy page distribution defaults to the paired race-by-race gap. Raw race-time boxes are
+  dominated by the Safety Car swing that every plan shares, which hides the plan differences.
+- 📝 Pit windows are drawn as each plan's stints with window bands, not a heatmap: the same
+  information, and it reads like a strategy chart.
+- 📝 App UI ranges (n_sims 1k–10k, default 2k; SC multiplier 0–3; pit-loss input 5–60 s) are
+  named constants in `app/_shared.py`, not config. They are widget limits, not model thresholds.
+- 📝 The spec's "SC-sensitivity toggle" is delivered as a chart of all three scenarios side by
+  side (no SC / modelled / one forced), the "Rank, no SC / one SC" table column, and an SC-mode
+  selector for the distribution chart. The SC multiplier changes the modelled risk only.
+
+### PR review (`/pr-review-toolkit:review-pr`, 4 agents: code, silent failures, tests, comments)
+All README and model-card numbers were re-derived from `reports/` and matched. Fixed:
+- **Missing or bad data is now visible, not silent:**
+  - Degradation no longer says "No physics flags" when the race isn't in fits.json; it falls back
+    to the artifact's flag codes and warns;
+  - an unreadable artifact or laps file shows an error, not a traceback;
+  - a missing fits.json is reported as "unknown", not "none skipped";
+  - Home handles a None regret median and missing backtest reports;
+  - the selector lists races it leaves out and why;
+  - replay mode says how many real periods it replays, or that there were none.
+- **Strategy page:**
+  - the baseline's own row no longer shows "0 %" for P(beats baseline), and it is labelled;
+  - the pit-loss input is clamped and warns outside the 10–40 s check;
+  - the distribution and gap calculations are inside the error handling;
+  - widgets are keyed;
+  - P(any SC) stays at or below 1 when the scaled rates sum past 1 per lap. A new test caught the
+    old formula giving 0 there.
+- **Degradation laps can be coloured by driver** (spec §10). The band text now comes from the fit
+  (number of draws), not a typed 200.
+- **Docker:** the CLI example writes with `--out` (reports/ is read-only for the non-root user),
+  and `PYTHONPATH=/app/src`.
+- **Docs:**
+  - model card: race exclusion (disruption only), the SC multiplier (config) vs the VSC
+    multiplier (data), predictive intervals vs the average-curve band, versioning, skip reasons;
+  - Backtest page scope, the "model race time" wording, configs/ listed as read.
+- **Tests added:**
+  - the pit-loss override changes the recommended stop count;
+  - SC multiplier 0 makes mean = mean with no SC in the Monte Carlo stage;
+  - multiplier 0 equals "off", and forced/replay ignore the multiplier;
+  - page runs with a no-baseline race, a race that can't be simulated, every SC mode, laps
+    missing, and driver colours;
+  - every shipped deg model has its laps, and they are the rows it was fitted on;
+  - the loopback guard still blocks other addresses, with proxy variables cleared.
+- **Deferred:**
+  - pin the uv image in the Dockerfile;
+  - raise the `streamlit>=1.40` floor (the pages use 1.4x+ APIs; the lock pins 1.67.0);
+  - mark races without a pit-loss model as unsimulable before loading them (the page shows why
+    today).
+
+## Pre-Phase 6 close-out (2026-12-02, branch `feat/phase5-app`)
+
+### Done ✅
+- ✅ Working tree: `*.docx` is gitignored (the owner's setup guide sits in the repo root).
+- ✅ Benchmark regression gate wired in CI (PROJECT_SPEC §8): when
+  `tests/benchmark/baseline/ci-ubuntu-py312.json` exists, the benchmark job runs with
+  `--benchmark-compare` and `--benchmark-compare-fail=mean:30%`. Until then it warns and skips the
+  gate (`--benchmark-compare-fail` alone is a usage error in pytest-benchmark 5.3). Checked locally
+  with scratch files: no baseline → warning, exit 0; compared with itself → exit 0; compared with a
+  baseline whose times were halved → "Performance has regressed", exit 1.
+  - QA (`qa-engineer`) PASS WITH ISSUES (minor only). Fixed: the job now fails if a benchmark
+    isn't named in the baseline (pytest-benchmark otherwise skips it and passes, so a renamed test
+    would drop the gate; checked with a renamed baseline → `::error::`, exit 1), and the result is
+    uploaded even when the gate fails.
+  - 📝 Left open: the gate uses the mean of 5 rounds on shared runners. Locally, with another test
+    run using the CPU at the same time, the same benchmark came out 2.2x slower, so watch the
+    first gated CI runs and move to `median`/`min` or more rounds if it flakes.
+- ✅ Clean-clone check (§14 item 1), Windows laptop, fresh clone of `feat/phase5-app` with no `.env`
+  and outbound HTTP pointed at a dead proxy: clone 3 s, `uv sync` 17 s, then clean → fit →
+  optimise → backtest → report on the committed 2024 fixtures, every step exit 0.
+  First (cold) run 119 s; second run 76 s (clean 4 s, fit 53 s, optimise 6 s, backtest 7 s,
+  report 6 s). Cold, clone to report is about 139 s, so the "under 2 minutes" target is met
+  warm but not cold; fit at the default 200 bootstrap draws is most of it.
+
+### Blocked ⏳
+- Baseline file: the "benchmark" artifact (run on `92c9307`) needs a signed-in download. The owner
+  downloads it from the Actions run page and commits `benchmark.json` as
+  `tests/benchmark/baseline/ci-ubuntu-py312.json`.
+- Owner steps from the pre-Phase 6 list: open and merge the stacked PRs (phase2 → main, then 3, 4,
+  5), deploy on Streamlit Community Cloud from `main`, add the live link to the README.
+
+## Phase 6
 (not started)

@@ -20,7 +20,10 @@ htmlcov/
 # Data and caches (large; regenerate with the CLI)
 data/raw/
 data/clean/
-data/features/
+# Model-ready laps are shipped: the app plots them (about 1.3 MB for 2024-2026).
+data/features/**
+!data/features/**/
+!data/features/**/laps.parquet
 .fastf1_cache/
 *.ff1pkl
 
@@ -29,3 +32,6 @@ data/features/
 
 # OS
 .DS_Store
+
+# Personal documents (setup guides, notes) kept next to the repo, not in it
+*.docx
