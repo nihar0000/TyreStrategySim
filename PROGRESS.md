@@ -671,8 +671,9 @@ Plan approved 2026-12-03 (stretch item 1 of PROJECT_SPEC §4). Items 2 (FP2 race
   - a 3 s budget test (0.7 s locally for 5 plans x 10k races x 70 laps).
 
 ### Results (reports/policy/2026, 14 races, default settings)
-- The fastest fixed plan has a useful rule at 9/14 races. Its average saving is median 0.15 s and at
-  most 1.20 s (China). When the rule fires it saves 0.4–4.9 s.
+- A rule is kept for the fastest fixed plan at 9/14 races (7 save at least 0.2 s on average). The
+  median saving is 0.15 s over all 14 races (0.36 s over the 9 with a rule), at most 1.20 s (China).
+  When the rule fires it saves 0.4–4.9 s.
 - At 7/14 races the fastest plan once rules are allowed is a different plan, by 0.18–0.90 s
   (Australia: S-26-H plus a rule vs the fixed H-32-S, whose final soft stint is already at its
   26-lap cap).
@@ -686,6 +687,27 @@ Plan approved 2026-12-03 (stretch item 1 of PROJECT_SPEC §4). Items 2 (FP2 race
   baseline only holds the engine benchmark, and a new benchmark name fails the gate's name check.
 - 📝 The CLI and app use the optimiser's best rows (one per compound sequence) plus the baseline as
   base plans (`base_plans`).
+
+### QA (`qa-engineer`)
+- Verdict **PASS WITH ISSUES (minor only)**:
+  - the policy logic matched an independent lap-by-lap brute force on 48 random cases (1–3 stops,
+    SC / SC+VSC / VSC triggers), with 0 mismatches;
+  - the winner's-curse claim was verified;
+  - 7 of 8 doc numbers matched the reports exactly.
+- Fixed:
+  - "at least 1.7 s at 8 of 9" (really 7; now "1.6 s at 8 of 9");
+  - the median saving now says which races it covers (0.15 s over 14, 0.36 s over the 9 with a
+    rule);
+  - "useful rule" became "a rule is kept (7 save at least 0.2 s)";
+  - the VSC share is quoted for 2026 (77–84 %);
+  - the first-lap-only trigger is listed as a limitation;
+  - `realise_from_triggers` can't count "no trigger" as a hit for a window ending past the flag;
+  - one rule text (`ScPolicy.rule`) for the CLI, report and app, so a one-lap window reads "lap 25"
+    everywhere.
+- Its tests are committed: a hypothesis brute force of the window search and realisation (it
+  caught two deliberately planted bugs), a test that reported numbers come only from the scoring
+  draws, and config validation for the new keys.
+- A fresh `tyresim policy` run reproduces the published 2026 reports byte for byte.
 
 ## Phase 6, items 2 and 3
 (not started)

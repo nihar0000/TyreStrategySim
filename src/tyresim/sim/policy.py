@@ -102,12 +102,18 @@ class ScPolicy:
         return self.window is not None
 
     @property
-    def label(self) -> str:
+    def rule(self) -> str:
+        """The reaction rule alone: 'box on first SC/VSC, laps 12-27' or 'no reaction'."""
         if self.window is None:
-            return f"{self.base.label}, no reaction"
+            return "no reaction"
         a, b = self.window
         laps = f"lap {a}" if a == b else f"laps {a}-{b}"
-        return f"{self.base.label} + box on first {kinds_label(self.kinds)}, {laps}"
+        return f"box on first {kinds_label(self.kinds)}, {laps}"
+
+    @property
+    def label(self) -> str:
+        sep = " + " if self.reacts else ", "
+        return f"{self.base.label}{sep}{self.rule}"
 
 
 def deployment_laps(state: StateArray, kinds: Collection[str]) -> BoolArray:
@@ -215,7 +221,7 @@ def realise_from_triggers(
     a, b = window
     n_laps = next_trigger.shape[1] - 2
     t = next_trigger[:, min(a, n_laps + 1)]
-    hit = t <= b
+    hit = t <= min(b, n_laps)  # L + 1 means no trigger, whatever b is
     out: IntArray = np.where(hit, variant_of_lap[np.minimum(t, n_laps)], 0)
     return out
 

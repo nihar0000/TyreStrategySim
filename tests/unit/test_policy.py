@@ -65,6 +65,8 @@ class TestPolicyObject:
         assert p.label == "M-15-H + box on first SC/VSC, laps 8-14"
         assert ScPolicy(base, (9, 9), frozenset({"SC"})).label.endswith("SC, lap 9")
         assert ScPolicy(base, None, frozenset({"SC"})).label == "M-15-H, no reaction"
+        assert p.rule == "box on first SC/VSC, laps 8-14"
+        assert ScPolicy(base, None, frozenset({"SC"})).rule == "no reaction"
 
     @pytest.mark.parametrize(
         ("window", "kinds"),
@@ -169,6 +171,15 @@ class TestRealise:
         assert realise_from_triggers(nxt, (5, 12), var).tolist() == [0]
         assert realise_from_triggers(nxt, (14, 20), var).tolist() == [0]
         assert realise_from_triggers(nxt, None, var).tolist() == [0]
+
+    def test_window_past_the_flag_never_reacts_without_a_trigger(self) -> None:
+        # Even with a hand-built map that has a variant on the last lap, "no
+        # trigger" (L + 1) must not count as a hit for a window ending past L.
+        var = np.zeros(11, dtype=np.int64)
+        var[10] = 3
+        nxt = trigger_laps(np.zeros((2, 10), dtype=np.int8), {"SC"}, var)
+        assert realise_from_triggers(nxt, (5, 11), var).tolist() == [0, 0]
+        assert realise_from_triggers(nxt, (12, 15), var).tolist() == [0, 0]
 
     def test_reaction_is_a_cheap_stop_in_the_engine(self) -> None:
         # The variant pits on the first SC lap, so the engine charges the SC share.

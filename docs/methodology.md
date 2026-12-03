@@ -529,7 +529,8 @@ wear no faster than the harder ones, §2.8), not from the offsets. The switches
 
 **Why.** The table above ranks *fixed* plans: "M-18-H" stops on lap 18 whatever happens. A real pit
 wall reacts. If a Safety Car comes out on lap 15, the car pits now, because a stop while the field
-is neutralised costs much less (about 40 % of a green stop under an SC, 57–82 % under a VSC; §3.3).
+is neutralised costs much less (about 40 % of a green stop under an SC; under a VSC 77–84 % in
+2026, season medians 0.57–0.82, §3.3).
 Whether that pays depends on *when* the Safety Car comes:
 - too early, and the next stint is longer than the tyre can manage;
 - too late, and the stop has already been made.
@@ -557,9 +558,10 @@ Reported per plan (`tyresim policy`, the app's Strategy page):
 - P10/P50/P90 and CVaR-90.
 
 **What it found (2026, `reports/policy/2026/`, 14 races).**
-- **A useful rule for the fastest fixed plan at 9 races,** but a small average gain: median
-  0.15 s, at most 1.2 s (China). Most races have no Safety Car in the window. When the rule does
-  fire it saves 0.4–4.9 s.
+- **A rule is kept for the fastest fixed plan at 9 races** (7 of them save at least 0.2 s on
+  average). The average gain is small, because most races have no Safety Car in the window: the
+  median is 0.15 s over all 14 races (0.36 s over the 9 with a rule), at most 1.2 s (China). When
+  the rule does fire it saves 0.4–4.9 s.
 - **At 7 races, allowing a rule changes which plan is fastest,** by 0.2–0.9 s. Some plans leave
   room to react (Australia: S-26-H plus a rule beats the fixed H-32-S by 0.9 s. H-32-S's final
   soft stint is already at the soft's 26-lap cap, so it can never pit early for a Safety Car).
@@ -567,7 +569,9 @@ Reported per plan (`tyresim policy`, the app's Strategy page):
 
 **Limits.** Time only, single car. In a real race most of the field pits under the Safety Car too
 (queues in the pit lane, double-stacking, lost places), so the savings are an upper bound. There is
-no extra stop under a Safety Car, no reaction to a second one, and no undercut or overcut.
+no extra stop under a Safety Car, no reaction to a second one, and no undercut or overcut. Only
+the first lap of a Safety Car triggers: if pitting isn't allowed on that lap (the stint is still too
+short), the rule doesn't pit later in the same Safety Car, which is conservative.
 
 ## 7. Does the optimiser agree with the teams? (strategy backtest, ADR 0011)
 

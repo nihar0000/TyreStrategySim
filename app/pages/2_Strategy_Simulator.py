@@ -38,7 +38,6 @@ from tyresim.sim.policy import (  # noqa: E402
     PolicyResult,
     base_plans,
     evaluate_policies,
-    kinds_label,
 )
 from tyresim.sim.race import RaceModel, RaceModelError  # noqa: E402
 from tyresim.sim.strategy import Strategy, StrategyError  # noqa: E402
@@ -368,12 +367,7 @@ else:
             [
                 {
                     "Plan": s.policy.base.label + (" (baseline)" if s.is_baseline else ""),
-                    "Reaction rule": (
-                        "no reaction"
-                        if s.policy.window is None
-                        else f"box on first {kinds_label(s.policy.kinds)}, laps "
-                        f"{s.policy.window[0]}-{s.policy.window[1]}"
-                    ),
+                    "Reaction rule": s.policy.rule,
                     "Average saving (s)": round(s.saving_mean, 2),
                     "Reacts in": s.trigger_rate,
                     "Saving when it reacts (s)": (

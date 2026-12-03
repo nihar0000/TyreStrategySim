@@ -9,8 +9,8 @@
 
 The optimiser ranks fixed plans: "M-18-H" stops on lap 18 whatever happens. A real pit wall
 reacts. If a Safety Car (SC) comes out on lap 15, the car pits now, because a stop while the field
-is neutralised costs about 40 % of a green stop (the SC pit-loss share in config) or 57–82 % under a
-VSC (the share is estimated per season). Whether reacting pays depends on *when* the Safety Car
+is neutralised costs about 40 % of a green stop (the SC pit-loss share in config) or 77–84 % under a
+VSC in 2026 (the share is estimated per season: medians 0.57–0.82 over 2024–2026). Whether reacting pays depends on *when* the Safety Car
 comes. If it comes too early, the next stint becomes longer than the tyre can manage. If it comes
 too late, there is nothing left to gain. So a rule has to be judged over many races, most of which
 have no Safety Car in the window at all.
@@ -51,10 +51,11 @@ Three questions decide what the numbers mean:
 
 - The answer comes in the tool's usual terms: average saving vs the fixed plan, how often the rule
   fires, the saving when it does, P(faster / slower), P10/P50/P90 and CVaR-90.
-- On the 2026 reports (`reports/policy/2026/`, 14 races), the fastest fixed plan has a useful rule
-  at 9 races. Its average saving is small (median 0.15 s, at most 1.20 s at China), because most
-  races have no Safety Car in the window. When the rule fires it saves 0.4–4.9 s (at least 1.7 s
-  at 8 of the 9 races). At 7 races the fastest plan *once rules are allowed* is a different plan, by 0.18–0.90 s,
+- On the 2026 reports (`reports/policy/2026/`, 14 races), a rule is kept for the fastest fixed
+  plan at 9 races, and 7 of those save at least 0.2 s on average. The average saving is small,
+  because most races have no Safety Car in the window: the median is 0.15 s over all 14 races
+  (0.36 s over the 9 with a rule), and the maximum is 1.20 s (China). When the rule fires it saves
+  0.4–4.9 s, and at least 1.6 s at 8 of the 9 races. At 7 races the fastest plan *once rules are allowed* is a different plan, by 0.18–0.90 s,
   because some plans leave room to react (2026 Australia: S-26-H with a rule beats the fixed H-32-S
   by 0.9 s). These are small margins, inside the run-to-run spread of the plans they compare.
 - A rule never wins when Safety Cars are off, by construction (tested).
@@ -63,6 +64,9 @@ Three questions decide what the numbers mean:
     double-stacking, lost places), so the savings are an upper bound;
   - no extra stop under a Safety Car;
   - no reaction to a second Safety Car;
+  - only the first lap of a Safety Car triggers: if pitting isn't allowed on that lap (the stint is
+    still under the minimum), the rule doesn't pit on a later lap of the same Safety Car, even
+    though that lap is still cheap. This is conservative;
   - no undercut or overcut.
 
 ## Alternatives considered

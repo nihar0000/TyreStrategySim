@@ -32,12 +32,7 @@ def _pct(x: float) -> str:
 
 
 def _rule(s: PolicyStats) -> str:
-    p = s.policy
-    if p.window is None:
-        return "no reaction"
-    a, b = p.window
-    laps = f"lap {a}" if a == b else f"laps {a}-{b}"
-    return f"box on first {kinds_label(p.kinds)}, {laps}"
+    return s.policy.rule
 
 
 def _when_hit(s: PolicyStats) -> str:
