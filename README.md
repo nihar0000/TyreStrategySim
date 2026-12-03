@@ -5,7 +5,7 @@ track grip that make every lap faster. It then simulates each race thousands of 
 Cars, slow stops, lap-to-lap noise) to rank pit strategies, and every recommendation comes with
 its uncertainty.
 
-**Live app:** _link added after deployment_ · **Methodology:** [docs/methodology.md](docs/methodology.md) ·
+**Live app:** [tyre-strategy-sim.streamlit.app](https://tyre-strategy-sim.streamlit.app/) · **Methodology:** [docs/methodology.md](docs/methodology.md) ·
 **Model card:** [docs/MODEL_CARD.md](docs/MODEL_CARD.md) · **Season reports:**
 [2026](reports/2026/index.md), [2025](reports/2025/index.md), [2024](reports/2024/index.md)
 
@@ -66,6 +66,9 @@ uv run tyresim optimise --season 2026 --circuit japan   # ranked plans + pit win
 uv run pytest -q                                     # unit, property and end-to-end tests on fixtures
 ```
 
+The full test suite takes a while on a laptop (about 20 minutes on the owner's Windows machine);
+`uv run pytest -q -m "not integration"` runs the unit and property tests only.
+
 `docker build -t tyresim . && docker run -p 8501:8501 tyresim` runs the same app in a container.
 
 ## How it works
@@ -122,8 +125,10 @@ Re-running `fit` and `backtest` with the same data, config and seed gives byte-i
 
 1. Make the GitHub repository public.
 2. On share.streamlit.io choose **Create app**, then this repo, the branch, and
-   **`app/Home.py`** as the main file. Under Advanced settings choose Python 3.12 (the locked
-   dependencies are for 3.12).
+   **`app/Home.py`** as the main file. Under Advanced settings choose **Python 3.12** (the locked
+   dependencies are for 3.12). The default is newer, and the pinned `pyarrow` has no package for
+   it, so the install fails trying to build it. The version can only be set when the app is
+   created: to change it, delete the app and create it again.
 3. Deploy. `app/requirements.txt` holds the locked dependencies (CI checks that it matches
    `uv.lock`). The app reads only committed files: `configs/`, `artifacts/`, `reports/`,
    `data/features/` (about 1.3 MB of model-ready laps) and `docs/`.
