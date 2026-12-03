@@ -106,8 +106,14 @@ flowchart LR
    All of them are scored with expected values, and the best 50 are raced 10,000 times against
    the *same* random draws, so differences between plans aren't luck. The fully vectorised engine
    runs 10k sims × 20 plans × 70 laps in well under the 3 s budget (CI benchmark).
+5. **Reacting to a Safety Car** (Phase 6). For the best plans, `tyresim policy` and the app
+   try rules like "box on the first Safety Car between laps 20 and 27". Each rule is chosen on
+   one set of simulated races and judged on a fresh set, so a lucky window can't flatter
+   itself. In 2026 the fastest plan's rule saves 0.15 s on a median race (a few seconds in the
+   races where it fires), and at 7 of 14 races a rule changes which plan is fastest
+   ([reports/policy/2026](reports/policy/2026/), methodology §6.3).
 
-The modelling decisions are recorded in [11 ADRs](docs/adr/), each with a plain-language reason.
+The modelling decisions are recorded in [12 ADRs](docs/adr/), each with a plain-language reason.
 
 ## Pipeline commands (owner's machine; the network is used only by `ingest`)
 
@@ -116,6 +122,7 @@ uv run tyresim ingest --season 2025      # OpenF1 + Jolpica -> data/raw (manifes
 uv run tyresim clean --season 2025       # cleaning rules as flags + cleaning_report.json
 uv run tyresim fit --season 2025         # degradation, race facts, pit loss -> artifacts/, reports/deg
 uv run tyresim backtest --season 2025    # recommendation vs top-10 real plans
+uv run tyresim policy --season 2026 --circuit japan   # Safety Car reaction rules for the best plans
 uv run tyresim report --season 2025      # reports/2025/index.{md,html}
 ```
 
@@ -140,6 +147,9 @@ Re-running `fit` and `backtest` with the same data, config and seed gives byte-i
   was wrong.
 - **Hindsight backtest.** Each race's tyre curves are fitted on that race. A real pre-race
   forecast would fit on Friday long runs (planned, Phase 6).
+- **Safety Car reactions are time-only.** A rule's saving ignores that most of the field pits
+  under the same Safety Car (queues, lost places), so it is an upper bound. There is one
+  reaction per race and no extra stop.
 - **Dry races only.** Wet or disrupted races are excluded from fitting.
 - **Unofficial data.** OpenF1 and Jolpica timing data, with no official F1 feed or tyre
   telemetry. Some stint boundaries are a lap off. 2025 Round 1 is not ingested because its

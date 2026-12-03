@@ -639,5 +639,53 @@ All README and model-card numbers were re-derived from `reports/` and matched. F
 - `pyarrow>=15,<20` ties the app to Python ≤ 3.13. Raising the cap would let it install on newer
   Python too (a dependency change: ask first, then re-run the suite).
 
-## Phase 6
+## Phase 6: Reactive Safety Car policies (2026-12-03, branch `feat/phase6-reactive-sc`)
+
+Plan approved 2026-12-03 (stretch item 1 of PROJECT_SPEC §4). Items 2 (FP2 race-weekend mode) and 3
+(position-aware sim) come later.
+
+### Done ✅
+- ✅ `sim/policy.py`:
+  - a policy is a fixed plan plus "box on the first SC (or SC/VSC) between laps a and b";
+  - the next stop moves to the first usable deployment lap, if the moved plan obeys the rules;
+  - evaluated by simulating the plans a policy can become (the base plus one moved-stop variant per
+    lap) with common random numbers, so each race picks its own variant;
+  - every window is scored at once by a sort and cumulative sum;
+  - the window is chosen on the draws of `seed` and scored on `seed + 1`. 100 % coverage.
+- ✅ `tyresim policy` (new CLI command, approved with the plan) and `eval/policy_report.py`:
+  - reports in `reports/policy/<season>/rNN.{json,md}` (default settings only, `--out` otherwise);
+  - a summary line comparing the fastest fixed plan with the fastest plan once rules are allowed.
+- ✅ Config: `sim_policy_base_plans` (5) and `sim_policy_kinds` ([SC], [SC, VSC]), commented and
+  validated.
+- ✅ App: "React to a Safety Car?" section on the Strategy page (table plus a two-bar chart), with
+  the page's settings and cached.
+- ✅ Docs: ADR 0012, methodology §6.3 and §8, model card and README limitations, CLAUDE.md
+  commands.
+- ✅ Tests:
+  - unit: deployments, variants, realisation, window search against brute force, evaluation
+    contract, report, summary line, figure, `base_plans`;
+  - property: every variant legal, untriggered races and SC-off equal the fixed plan, the moved
+    stop is on a neutralised lap;
+  - CLI and fixture end-to-end runs (byte-identical re-run);
+  - app smoke: the section renders, and with SC risk 0 there is no reaction;
+  - a 3 s budget test (0.7 s locally for 5 plans x 10k races x 70 laps).
+
+### Results (reports/policy/2026, 14 races, default settings)
+- The fastest fixed plan has a useful rule at 9/14 races. Its average saving is median 0.15 s and at
+  most 1.20 s (China). When the rule fires it saves 0.4–4.9 s.
+- At 7/14 races the fastest plan once rules are allowed is a different plan, by 0.18–0.90 s
+  (Australia: S-26-H plus a rule vs the fixed H-32-S, whose final soft stint is already at its
+  26-lap cap).
+- No race shows a negative average saving (a rule is kept only if it beats the fixed plan on the
+  selection draws; scored on fresh draws).
+
+### Decisions
+- 📝 The policy is time-only and single-car: the savings are an upper bound (the field pits too).
+  There is one reaction, no extra stop.
+- 📝 The budget test is a plain timing test, not a pytest-benchmark: the CI regression gate's
+  baseline only holds the engine benchmark, and a new benchmark name fails the gate's name check.
+- 📝 The CLI and app use the optimiser's best rows (one per compound sequence) plus the baseline as
+  base plans (`base_plans`).
+
+## Phase 6, items 2 and 3
 (not started)

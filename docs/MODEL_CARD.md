@@ -113,6 +113,9 @@ degradation slope, softer degrading slower than harder, pit loss outside 10–40
   Monaco). In 2026 the softer compound degraded faster in only 13 of 26 adjacent compound pairs, against
   19/25 in 2024. That is treated as real tyre behaviour and flagged, not forced (methodology
   §2.8). A gap-pooling fix was tested and left off (ADR 0010).
+- **Safety Car reactions (Phase 6) are time-only.** A "box under the Safety Car" rule's saving
+  ignores the rest of the field pitting at the same time (queues, double-stacking, lost places),
+  so it is an upper bound. There is one reaction per race, and it never adds a stop (ADR 0012).
 - **Simplifications.**
   - Real plans with a used-set stint are simulated on new tyres.
   - A red flag is simulated as a Safety Car, and its free tyre change is not modelled.

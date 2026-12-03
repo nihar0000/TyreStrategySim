@@ -525,6 +525,50 @@ wear no faster than the harder ones, §2.8), not from the offsets. The switches
 - Not modelled: used tyre sets, the tyre allocation, the free tyre change under a red flag,
   traffic, and the standing start.
 
+### 6.3 Reacting to a Safety Car (Phase 6, ADR 0012)
+
+**Why.** The table above ranks *fixed* plans: "M-18-H" stops on lap 18 whatever happens. A real pit
+wall reacts. If a Safety Car comes out on lap 15, the car pits now, because a stop while the field
+is neutralised costs much less (about 40 % of a green stop under an SC, 57–82 % under a VSC; §3.3).
+Whether that pays depends on *when* the Safety Car comes:
+- too early, and the next stint is longer than the tyre can manage;
+- too late, and the stop has already been made.
+
+So the question becomes "which plan, plus which reaction rule?", and a rule has to be judged over
+many races, most of which have no Safety Car at the right moment.
+
+**The rule.** A policy is a fixed plan plus *"box on the first SC (or SC/VSC) between laps a and b"*.
+The first Safety Car in the window moves the plan's next stop to that lap, as long as the moved
+plan still obeys the stint rules (minimum stint, the compound's tyre-life cap). It reacts once
+per race and never adds a stop.
+
+**How it is scored.** A rule on one plan can only turn it into a handful of fixed plans: the plan
+itself, or the plan with its next stop moved to some lap. The simulator runs all of them once, on
+the same random races as everything else (common random numbers, §5.2). Each simulated race then
+uses the version its own Safety Cars lead to. Every window is scored from those same times, which
+takes well under a second. The window is **chosen on one set of simulated races and reported on a
+fresh set**. Picking the best of about a thousand windows and then judging it on the races it was
+picked from would flatter it, the same trap as the backtest's winner's curse (§7.1).
+
+Reported per plan (`tyresim policy`, the app's Strategy page):
+- the average saving against the fixed plan;
+- how often the rule fires, and the saving when it does;
+- P(faster / slower);
+- P10/P50/P90 and CVaR-90.
+
+**What it found (2026, `reports/policy/2026/`, 14 races).**
+- **A useful rule for the fastest fixed plan at 9 races,** but a small average gain: median
+  0.15 s, at most 1.2 s (China). Most races have no Safety Car in the window. When the rule does
+  fire it saves 0.4–4.9 s.
+- **At 7 races, allowing a rule changes which plan is fastest,** by 0.2–0.9 s. Some plans leave
+  room to react (Australia: S-26-H plus a rule beats the fixed H-32-S by 0.9 s. H-32-S's final
+  soft stint is already at the soft's 26-lap cap, so it can never pit early for a Safety Car).
+- These margins are small, so treat them as tie-breakers between plans that are already close.
+
+**Limits.** Time only, single car. In a real race most of the field pits under the Safety Car too
+(queues in the pit lane, double-stacking, lost places), so the savings are an upper bound. There is
+no extra stop under a Safety Car, no reaction to a second one, and no undercut or overcut.
+
 ## 7. Does the optimiser agree with the teams? (strategy backtest, ADR 0011)
 
 ### 7.1 What is measured
@@ -632,4 +676,9 @@ artifacts and reports. It never fits a model or calls an API.
   expected times that the ranking starts from. It is drawn against the most common real plan,
   so its end value differs from the table's "gap to best", which is a Monte Carlo mean (with
   Safety Cars) against the best plan.
+
+  **React to a Safety Car?** tries a reaction rule for the best plans under the page's own
+  settings (§6.3). The table shows each rule, its average saving, how often it fires and the
+  saving when it does. With the Safety Car risk set to 0 no rule can help, so every plan keeps
+  its fixed stops.
 - **Backtest**: the season reports of §7, interactive.

@@ -20,7 +20,7 @@ uv sync                          # install deps
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src
 uv run pytest -q                 # unit + property + integration (fixtures only; sockets blocked)
-uv run tyresim --help            # CLI: ingest | clean | inspect | fit | simulate | optimise | backtest | report
+uv run tyresim --help            # CLI: ingest | clean | inspect | fit | simulate | optimise | policy | backtest | report
 uv run tyresim ingest --season 2024 [--rounds 1,2]   # NETWORK: OpenF1 + Jolpica -> data/raw (owner's machine only)
 uv run tyresim ingest --season 2024 --results-only     # NETWORK: add the official classification (Jolpica) to ingested rounds
 uv run tyresim clean --season 2024                   # data/raw -> data/clean + cleaning_report.json
@@ -32,6 +32,8 @@ uv run tyresim fit --season 2026 --models race,pit   # refresh race facts + pit 
 uv run tyresim optimise --season 2026 --circuit japan [--n-sims N] [--seed S] [--max-stops K] [--driver 1] [--top 10]
                                  # ranked plans + pit windows -> reports/strategy/<season>/rNN.{json,md}
 uv run tyresim simulate --season 2026 --circuit japan [--strategy M-18-H ...] [--sc model|off|forced|replay]
+uv run tyresim policy --season 2026 --circuit japan [--n-sims N] [--seed S] [--base K] [--out DIR]
+                                 # Safety Car reaction rules for the best plans -> reports/policy/<season>/rNN.{json,md}
 uv run tyresim backtest --season 2026 [--rounds 1,3] [--n-sims N] [--seed S] [--out DIR]
                                  # hindsight backtest vs top-10 real plans, fix on/off -> reports/backtest/<season>/backtest.json
                                  # (runs with --rounds/--n-sims/--seed are written only with --out DIR)
