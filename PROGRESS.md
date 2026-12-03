@@ -639,9 +639,9 @@ All README and model-card numbers were re-derived from `reports/` and matched. F
 - `pyarrow>=15,<20` ties the app to Python ≤ 3.13. Raising the cap would let it install on newer
   Python too (a dependency change: ask first, then re-run the suite).
 
-## Phase 6: Reactive Safety Car policies (2026-12-03, branch `feat/phase6-reactive-sc`)
+## Phase 6: Reactive Safety Car policies (2026-12-02, branch `feat/phase6-reactive-sc`)
 
-Plan approved 2026-12-03 (stretch item 1 of PROJECT_SPEC §4). Items 2 (FP2 race-weekend mode) and 3
+Plan approved 2026-12-02 (stretch item 1 of PROJECT_SPEC §4). Items 2 (FP2 race-weekend mode) and 3
 (position-aware sim) come later.
 
 ### Done ✅
@@ -654,9 +654,10 @@ Plan approved 2026-12-03 (stretch item 1 of PROJECT_SPEC §4). Items 2 (FP2 race
   - the window is chosen on the draws of `seed` and scored on `seed + 1`. 100 % coverage.
 - ✅ `tyresim policy` (new CLI command, approved with the plan) and `eval/policy_report.py`:
   - reports in `reports/policy/<season>/rNN.{json,md}` (default settings only, `--out` otherwise);
-  - a summary line comparing the fastest fixed plan with the fastest plan once rules are allowed.
-- ✅ Config: `sim_policy_base_plans` (5) and `sim_policy_kinds` ([SC], [SC, VSC]), commented and
-  validated.
+  - a verdict line, in the terminal, the Markdown and the app: is any *confirmed* rule clearly
+    (> 2 paired standard errors) faster than the fastest fixed plan?
+- ✅ Config: `sim_policy_base_plans` (5), `sim_policy_kinds` ([SC], [SC, VSC]),
+  `sim_policy_min_gain_s` (0.1) and `sim_policy_confirm_z` (2), commented and validated.
 - ✅ App: "React to a Safety Car?" section on the Strategy page (table plus a two-bar chart), with
   the page's settings and cached.
 - ✅ Docs: ADR 0012, methodology §6.3 and §8, model card and README limitations, CLAUDE.md
@@ -670,19 +671,25 @@ Plan approved 2026-12-03 (stretch item 1 of PROJECT_SPEC §4). Items 2 (FP2 race
   - app smoke: the section renders, and with SC risk 0 there is no reaction;
   - a 3 s budget test (0.7 s locally for 5 plans x 10k races x 70 laps).
 
-### Results (reports/policy/2026, 14 races, default settings)
-- A rule is kept for the fastest fixed plan at 9/14 races (7 save at least 0.2 s on average). The
-  median saving is 0.15 s over all 14 races (0.36 s over the 9 with a rule), at most 1.20 s (China).
-  When the rule fires it saves 0.4–4.9 s.
-- At 7/14 races the fastest plan once rules are allowed is a different plan, by 0.18–0.90 s
-  (Australia: S-26-H plus a rule vs the fixed H-32-S, whose final soft stint is already at its
-  26-lap cap).
-- No race shows a negative average saving (a rule is kept only if it beats the fixed plan on the
-  selection draws; scored on fresh draws).
+### Results (reports/policy/2026, 14 races, default settings, `policy-2`)
+- The fastest fixed plan keeps a rule at 8/14 races, all confirmed. The median saving is 0.15 s over
+  all 14 races (0.37 s over the 8 with a rule), at most 1.20 ± 0.11 s (China). When the rule fires
+  it saves 1.7–4.9 s.
+- The other 6 say why:
+  - Australia, Miami and Monaco: the final soft stint is already at the soft's cap;
+  - Barcelona, Britain and the US GP: no window saved 0.1 s. At the US GP this dropped a 0.01 s
+    rule that was noise.
+- At 7/14 races a different plan with a confirmed rule is faster than the fastest fixed plan, by
+  0.18–0.90 s, each by about 3 or more paired standard errors (2.97 at Miami, 0.04–0.07 s SE).
+- Every kept rule is confirmed on the independent races (62/62 rows), and no row has a negative
+  average saving.
 
 ### Decisions
-- 📝 The policy is time-only and single-car: the savings are an upper bound (the field pits too).
-  There is one reaction, no extra stop.
+- 📝 The policy is time-only and single-car: the savings are likely optimistic (the field pits too),
+  and they scale with the assumed SC stop cost (0.4). At most one reaction, no extra stop.
+- 📝 Owner, 2026-12-02 (after the PR review): a minimum gain (0.1 s on the selection draws) plus
+  error bars and a "confirmed" label (saving > 2 SE on the scoring draws). The alternatives were a
+  statistical test only, or error bars only.
 - 📝 The budget test is a plain timing test, not a pytest-benchmark: the CI regression gate's
   baseline only holds the engine benchmark, and a new benchmark name fails the gate's name check.
 - 📝 The CLI and app use the optimiser's best rows (one per compound sequence) plus the baseline as
@@ -708,6 +715,47 @@ Plan approved 2026-12-03 (stretch item 1 of PROJECT_SPEC §4). Items 2 (FP2 race
   caught two deliberately planted bugs), a test that reported numbers come only from the scoring
   draws, and config validation for the new keys.
 - A fresh `tyresim policy` run reproduces the published 2026 reports byte for byte.
+
+### PR review (`/pr-review-toolkit:review-pr`, 4 agents: code, tests, silent failures, comments)
+No critical issues; the core logic was confirmed independently (no look-ahead, fair per-stop cost
+draws, independent seed streams).
+- **Important, fixed:**
+  - noise-level rules were kept and counted (US GP: 0.014 s, losing more races than it won).
+    Fixed with the minimum gain, standard errors and "confirmed" (owner's choice);
+  - no spread on any saving: added the saving SE and the paired margin vs the fastest fixed plan
+    with its SE;
+  - the verdict line could call a losing rule a win or flip signs, and it never reached the
+    terminal (an earlier edit had silently missed). It now names a rule only when confirmed and
+    > 2 SE faster, and it prints everywhere;
+  - "no reaction" covered four different situations: each row now states its reason.
+- **Medium, fixed:**
+  - the baseline note in the report header;
+  - `StrategyError` caught, and failures logged with context in the CLI and the app;
+  - a notice when fewer plans than `--base` survive the screen;
+  - the chart leaves a gap ("no rule") instead of a 0 s bar, and the app says why when nothing
+    reacts;
+  - the config validator names the bad option and rejects repeats.
+- **Docs, fixed:**
+  - the SC stop cost (0.4) is stated as assumed everywhere it matters;
+  - "no reaction to a second SC" (wrong: the rule skips unusable laps and keeps watching) became
+    "at most one reaction per race";
+  - "usually 5–20 variants" became 0–54, median 14; "~1,000 windows" became hundreds, up to
+    about 3,000;
+  - "upper bound" became "likely optimistic";
+  - the README's "median race" wording;
+  - the trigger defined precisely (a Safety Car that *starts* in the window).
+- **Tests added:**
+  - trigger-option choice (VSC-only race, cheap-SC/full-price-VSC race);
+  - row order;
+  - every summary branch word for word;
+  - a deterministic window check. It ends on lap 11, not the reviewer's predicted 14: a 4-lap SC
+    starting on lap 12-14 still covers the planned lap-15 stop, so reacting gains nothing;
+  - the statistics invariants against the scoring draws;
+  - the variant trick equals simulating each plan alone (replacing a test that couldn't fail);
+  - `moved()` moves exactly the next stop;
+  - minimum gain, reasons, thresholds;
+  - the pit-loss override reaches the policy;
+  - config repeats.
 
 ## Phase 6, items 2 and 3
 (not started)

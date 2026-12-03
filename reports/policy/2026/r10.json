@@ -1,12 +1,14 @@
 {
+  "confirm_z": 2.0,
   "context": {
     "base_plans": 5,
+    "baseline_note": "",
     "beta_source": "partially pooled: HARD (w=0.59), MEDIUM (w=0.44)",
     "compounds": [
       "HARD",
       "MEDIUM"
     ],
-    "config_hash": "f670d9cad694de5f",
+    "config_hash": "e3c1c5471a00fcf6",
     "driver": null,
     "excluded_compounds": {
       "SOFT": "only 25 clean laps from 5 stints"
@@ -66,11 +68,13 @@
     },
     "venue": "spa"
   },
+  "min_gain_s": 0.1,
   "min_stint_laps": 5,
   "n_laps": 45,
   "n_sims": 10000,
   "policies": [
     {
+      "confirmed": true,
       "family": "M-H",
       "fixed_cvar90_s": 5537.043,
       "fixed_mean_s": 5183.983,
@@ -79,6 +83,7 @@
       "is_baseline": true,
       "kinds": "SC/VSC",
       "n_variants": 7,
+      "no_reaction_reason": null,
       "p_faster": 0.072,
       "p_slower": 0.05,
       "plan": "M-18-H",
@@ -90,15 +95,19 @@
       "policy_p90_s": 5411.449,
       "reacts": true,
       "saving_mean_s": 0.227,
+      "saving_se_s": 0.028,
       "saving_when_triggered_s": 1.857,
       "selection_delta_s": -0.149,
       "trigger_rate": 0.122,
+      "vs_best_fixed_s": -0.227,
+      "vs_best_fixed_se_s": 0.028,
       "window": [
         12,
         16
       ]
     },
     {
+      "confirmed": true,
       "family": "H-M",
       "fixed_cvar90_s": 5537.29,
       "fixed_mean_s": 5184.113,
@@ -107,6 +116,7 @@
       "is_baseline": false,
       "kinds": "SC/VSC",
       "n_variants": 5,
+      "no_reaction_reason": null,
       "p_faster": 0.048,
       "p_slower": 0.031,
       "plan": "H-27-M",
@@ -118,15 +128,19 @@
       "policy_p90_s": 5412.651,
       "reacts": true,
       "saving_mean_s": 0.129,
+      "saving_se_s": 0.015,
       "saving_when_triggered_s": 1.616,
       "selection_delta_s": -0.103,
       "trigger_rate": 0.08,
+      "vs_best_fixed_s": 0.001,
+      "vs_best_fixed_se_s": 0.057,
       "window": [
         23,
         25
       ]
     },
     {
+      "confirmed": true,
       "family": "H-H-M",
       "fixed_cvar90_s": 5546.952,
       "fixed_mean_s": 5193.471,
@@ -135,6 +149,7 @@
       "is_baseline": false,
       "kinds": "SC",
       "n_variants": 26,
+      "no_reaction_reason": null,
       "p_faster": 0.174,
       "p_slower": 0.057,
       "plan": "H-18-H-35-M",
@@ -146,15 +161,19 @@
       "policy_p90_s": 5419.983,
       "reacts": true,
       "saving_mean_s": 1.198,
+      "saving_se_s": 0.037,
       "saving_when_triggered_s": 5.188,
       "selection_delta_s": -1.114,
       "trigger_rate": 0.231,
+      "vs_best_fixed_s": 8.29,
+      "vs_best_fixed_se_s": 0.062,
       "window": [
         5,
         32
       ]
     },
     {
+      "confirmed": true,
       "family": "M-H-H",
       "fixed_cvar90_s": 5545.97,
       "fixed_mean_s": 5193.188,
@@ -163,6 +182,7 @@
       "is_baseline": false,
       "kinds": "SC",
       "n_variants": 19,
+      "no_reaction_reason": null,
       "p_faster": 0.111,
       "p_slower": 0.055,
       "plan": "M-11-H-28-H",
@@ -174,15 +194,19 @@
       "policy_p90_s": 5420.704,
       "reacts": true,
       "saving_mean_s": 0.744,
+      "saving_se_s": 0.031,
       "saving_when_triggered_s": 4.476,
       "selection_delta_s": -0.756,
       "trigger_rate": 0.166,
+      "vs_best_fixed_s": 8.46,
+      "vs_best_fixed_se_s": 0.064,
       "window": [
         5,
         25
       ]
     },
     {
+      "confirmed": true,
       "family": "H-M-H",
       "fixed_cvar90_s": 5546.843,
       "fixed_mean_s": 5193.369,
@@ -191,6 +215,7 @@
       "is_baseline": false,
       "kinds": "SC/VSC",
       "n_variants": 18,
+      "no_reaction_reason": null,
       "p_faster": 0.19,
       "p_slower": 0.13,
       "plan": "H-17-M-28-H",
@@ -202,9 +227,12 @@
       "policy_p90_s": 5420.622,
       "reacts": true,
       "saving_mean_s": 0.699,
+      "saving_se_s": 0.034,
       "saving_when_triggered_s": 2.185,
       "selection_delta_s": -0.657,
       "trigger_rate": 0.32,
+      "vs_best_fixed_s": 8.686,
+      "vs_best_fixed_se_s": 0.063,
       "window": [
         9,
         27
@@ -220,5 +248,5 @@
     "SC",
     "SC/VSC"
   ],
-  "version": "policy-1"
+  "version": "policy-2"
 }

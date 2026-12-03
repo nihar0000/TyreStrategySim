@@ -109,8 +109,11 @@ flowchart LR
 5. **Reacting to a Safety Car** (Phase 6). For the best plans, `tyresim policy` and the app
    try rules like "box on the first Safety Car between laps 20 and 27". Each rule is chosen on
    one set of simulated races and judged on a fresh set, so a lucky window can't flatter
-   itself. In 2026 the fastest plan's rule saves 0.15 s on a median race (a few seconds in the
-   races where it fires), and at 7 of 14 races a rule changes which plan is fastest
+   itself. A rule must save at least 0.1 s per race, and every saving comes with its error bar.
+   In 2026 the fastest fixed plan keeps a confirmed rule at 8 of 14 races. Its average saving is
+   small: the median across the 14 races is 0.15 s, because most simulated races have no Safety
+   Car in the window. When a rule fires it saves 1.7–4.9 s. At 7 of 14 races a different plan
+   with a rule is clearly faster, by 0.2–0.9 s
    ([reports/policy/2026](reports/policy/2026/), methodology §6.3).
 
 The modelling decisions are recorded in [12 ADRs](docs/adr/), each with a plain-language reason.
@@ -148,8 +151,9 @@ Re-running `fit` and `backtest` with the same data, config and seed gives byte-i
 - **Hindsight backtest.** Each race's tyre curves are fitted on that race. A real pre-race
   forecast would fit on Friday long runs (planned, Phase 6).
 - **Safety Car reactions are time-only.** A rule's saving ignores that most of the field pits
-  under the same Safety Car (queues, lost places), so it is an upper bound. There is one
-  reaction per race and no extra stop.
+  under the same Safety Car (queues, lost places), so it is likely optimistic. The Safety Car
+  stop cost (40 % of a green stop) is an assumed value, and the savings scale with it. There is
+  at most one reaction per race and no extra stop.
 - **Dry races only.** Wet or disrupted races are excluded from fitting.
 - **Unofficial data.** OpenF1 and Jolpica timing data, with no official F1 feed or tyre
   telemetry. Some stint boundaries are a lap off. 2025 Round 1 is not ingested because its

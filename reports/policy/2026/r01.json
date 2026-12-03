@@ -1,13 +1,15 @@
 {
+  "confirm_z": 2.0,
   "context": {
     "base_plans": 5,
+    "baseline_note": "",
     "beta_source": "partially pooled: HARD (w=0.95), MEDIUM (w=0.61), SOFT (w=0.66)",
     "compounds": [
       "HARD",
       "MEDIUM",
       "SOFT"
     ],
-    "config_hash": "f670d9cad694de5f",
+    "config_hash": "e3c1c5471a00fcf6",
     "driver": null,
     "excluded_compounds": {},
     "flags": [
@@ -66,11 +68,13 @@
     },
     "venue": "albert_park"
   },
+  "min_gain_s": 0.1,
   "min_stint_laps": 5,
   "n_laps": 58,
   "n_sims": 10000,
   "policies": [
     {
+      "confirmed": true,
       "family": "S-H",
       "fixed_cvar90_s": 5519.737,
       "fixed_mean_s": 5168.116,
@@ -79,6 +83,7 @@
       "is_baseline": false,
       "kinds": "SC",
       "n_variants": 19,
+      "no_reaction_reason": null,
       "p_faster": 0.173,
       "p_slower": 0.054,
       "plan": "S-26-H",
@@ -90,15 +95,19 @@
       "policy_p90_s": 5406.314,
       "reacts": true,
       "saving_mean_s": 1.121,
+      "saving_se_s": 0.038,
       "saving_when_triggered_s": 4.936,
       "selection_delta_s": -1.077,
       "trigger_rate": 0.227,
+      "vs_best_fixed_s": -0.901,
+      "vs_best_fixed_se_s": 0.07,
       "window": [
         12,
         23
       ]
     },
     {
+      "confirmed": null,
       "family": "H-S",
       "fixed_cvar90_s": 5519.421,
       "fixed_mean_s": 5167.896,
@@ -107,6 +116,7 @@
       "is_baseline": false,
       "kinds": null,
       "n_variants": 1,
+      "no_reaction_reason": "no earlier stop keeps the stints legal (SOFT stint of 27 laps (> cap 26))",
       "p_faster": 0.0,
       "p_slower": 0.0,
       "plan": "H-32-S",
@@ -118,12 +128,16 @@
       "policy_p90_s": 5408.023,
       "reacts": false,
       "saving_mean_s": 0.0,
+      "saving_se_s": 0.0,
       "saving_when_triggered_s": null,
       "selection_delta_s": 0.0,
       "trigger_rate": 0.0,
+      "vs_best_fixed_s": 0.0,
+      "vs_best_fixed_se_s": 0.0,
       "window": null
     },
     {
+      "confirmed": true,
       "family": "M-H",
       "fixed_cvar90_s": 5522.475,
       "fixed_mean_s": 5171.893,
@@ -132,6 +146,7 @@
       "is_baseline": false,
       "kinds": "SC",
       "n_variants": 20,
+      "no_reaction_reason": null,
       "p_faster": 0.183,
       "p_slower": 0.06,
       "plan": "M-27-H",
@@ -143,15 +158,19 @@
       "policy_p90_s": 5410.382,
       "reacts": true,
       "saving_mean_s": 1.12,
+      "saving_se_s": 0.039,
       "saving_when_triggered_s": 4.604,
       "selection_delta_s": -1.12,
       "trigger_rate": 0.243,
+      "vs_best_fixed_s": 2.877,
+      "vs_best_fixed_se_s": 0.11,
       "window": [
         12,
         24
       ]
     },
     {
+      "confirmed": null,
       "family": "H-M",
       "fixed_cvar90_s": 5522.368,
       "fixed_mean_s": 5171.825,
@@ -160,6 +179,7 @@
       "is_baseline": false,
       "kinds": null,
       "n_variants": 1,
+      "no_reaction_reason": "no earlier stop keeps the stints legal (MEDIUM stint of 28 laps (> cap 27))",
       "p_faster": 0.0,
       "p_slower": 0.0,
       "plan": "H-31-M",
@@ -171,12 +191,16 @@
       "policy_p90_s": 5411.372,
       "reacts": false,
       "saving_mean_s": 0.0,
+      "saving_se_s": 0.0,
       "saving_when_triggered_s": null,
       "selection_delta_s": 0.0,
       "trigger_rate": 0.0,
+      "vs_best_fixed_s": 3.929,
+      "vs_best_fixed_se_s": 0.099,
       "window": null
     },
     {
+      "confirmed": true,
       "family": "H-S-S",
       "fixed_cvar90_s": 5529.71,
       "fixed_mean_s": 5177.488,
@@ -185,6 +209,7 @@
       "is_baseline": false,
       "kinds": "SC/VSC",
       "n_variants": 12,
+      "no_reaction_reason": null,
       "p_faster": 0.238,
       "p_slower": 0.174,
       "plan": "H-17-S-38-S",
@@ -196,15 +221,19 @@
       "policy_p90_s": 5418.015,
       "reacts": true,
       "saving_mean_s": 0.79,
+      "saving_se_s": 0.039,
       "saving_when_triggered_s": 1.917,
       "selection_delta_s": -0.751,
       "trigger_rate": 0.412,
+      "vs_best_fixed_s": 8.801,
+      "vs_best_fixed_se_s": 0.092,
       "window": [
         12,
         37
       ]
     },
     {
+      "confirmed": true,
       "family": "M-H",
       "fixed_cvar90_s": 5529.455,
       "fixed_mean_s": 5179.761,
@@ -213,6 +242,7 @@
       "is_baseline": true,
       "kinds": "SC",
       "n_variants": 8,
+      "no_reaction_reason": null,
       "p_faster": 0.061,
       "p_slower": 0.037,
       "plan": "M-15-H",
@@ -224,9 +254,12 @@
       "policy_p90_s": 5418.486,
       "reacts": true,
       "saving_mean_s": 0.245,
+      "saving_se_s": 0.024,
       "saving_when_triggered_s": 2.518,
       "selection_delta_s": -0.277,
       "trigger_rate": 0.098,
+      "vs_best_fixed_s": 11.619,
+      "vs_best_fixed_se_s": 0.093,
       "window": [
         8,
         12
@@ -242,5 +275,5 @@
     "SC",
     "SC/VSC"
   ],
-  "version": "policy-1"
+  "version": "policy-2"
 }
