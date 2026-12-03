@@ -541,10 +541,10 @@ the stacked PRs later.
   - the test socket guard doesn't block DNS lookups.
 
 ### Phase 5 acceptance (PROJECT_SPEC §12)
-- ⏳ Public app URL: waiting on the owner (repo public, then Deploy on share.streamlit.io with
-  `app/Home.py`).
+- ✅ Public app URL: https://tyre-strategy-sim.streamlit.app/ (Streamlit Community Cloud, `main`,
+  Python 3.12), linked from the README (2026-12-03).
 - ✅ README has a hero screenshot, headline numbers, an architecture diagram, a quick start in
-  ≤ 5 commands and a limitations section. The live link is added after deployment.
+  ≤ 5 commands and a limitations section.
 
 ### Decisions
 - 📝 Strategy page distribution defaults to the paired race-by-race gap. Raw race-time boxes are
@@ -620,12 +620,24 @@ All README and model-card numbers were re-derived from `reports/` and matched. F
   report 6 s). Cold, clone to report is about 139 s, so the "under 2 minutes" target is met
   warm but not cold; fit at the default 200 bootstrap draws is most of it.
 
-### Blocked ⏳
-- Baseline file: the "benchmark" artifact (run on `92c9307`) needs a signed-in download. The owner
-  downloads it from the Actions run page and commits `benchmark.json` as
-  `tests/benchmark/baseline/ci-ubuntu-py312.json`.
-- Owner steps from the pre-Phase 6 list: open and merge the stacked PRs (phase2 → main, then 3, 4,
-  5), deploy on Streamlit Community Cloud from `main`, add the live link to the README.
+- ✅ Clean clone, full test suite (`uv run --offline pytest -q`): exit 0, coverage 97 %, about
+  20 minutes on this laptop. The README now says so and gives the quick unit-only command.
+- ✅ Stacked PRs merged into `main` with merge commits, CI green on each: #1 Phase 2, #2 Phase 3,
+  #3 Phase 4, #4 Phase 5 (2026-12-03). The repo deletes merged head branches automatically, which
+  closed the next stacked PR instead of retargeting it (#2, #3): each was restored by recreating
+  its base branch at the merged commit, reopening and retargeting to `main`. Next time, retarget
+  the next PR to `main` before merging the one below it.
+- ✅ CI on the merged `main` (`4619562`) green. Its benchmark result is committed as the regression
+  baseline `tests/benchmark/baseline/ci-ubuntu-py312.json` (ubuntu-latest, Python 3.12.16, mean
+  0.042 s over 5 rounds), so the > 30 % gate is now active.
+- ✅ Deployed on Streamlit Community Cloud: https://tyre-strategy-sim.streamlit.app/. The first
+  deploy failed: the app was created on the default Python 3.14 and `pyarrow==19.0.1` (pinned
+  `<20`) has no 3.14 wheel, so it tried to build from source without cmake. Recreated on Python
+  3.12; the README deploy steps now warn about it.
+
+### Known debt
+- `pyarrow>=15,<20` ties the app to Python ≤ 3.13. Raising the cap would let it install on newer
+  Python too (a dependency change: ask first, then re-run the suite).
 
 ## Phase 6
 (not started)
