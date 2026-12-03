@@ -12,12 +12,14 @@ from tyresim.sim.policy import (
     PolicyError,
     ScPolicy,
     deployment_laps,
+    evaluate_policies,
     kinds_label,
     moved,
     next_deployment,
     policy_variants,
     realise,
     realise_from_triggers,
+    search_windows,
     trigger_laps,
 )
 from tyresim.sim.strategy import MAX_STOPS, Strategy
@@ -60,9 +62,9 @@ class TestPolicyObject:
         base = Strategy.parse("M-15-H")
         p = ScPolicy(base, (8, 14), frozenset({"SC", "VSC"}))
         assert p.reacts
-        assert p.label == "M-15-H · box on first SC/VSC, laps 8-14"
+        assert p.label == "M-15-H + box on first SC/VSC, laps 8-14"
         assert ScPolicy(base, (9, 9), frozenset({"SC"})).label.endswith("SC, lap 9")
-        assert ScPolicy(base, None, frozenset({"SC"})).label == "M-15-H · no reaction"
+        assert ScPolicy(base, None, frozenset({"SC"})).label == "M-15-H, no reaction"
 
     @pytest.mark.parametrize(
         ("window", "kinds"),
@@ -180,3 +182,122 @@ class TestRealise:
         # About 60 % of a 22 s stop saved, less the extra tyre wear of a
         # longer HARD stint and the shorter MEDIUM stint's offset change.
         assert 8.0 < saving < race.pit.median_s * 0.6
+
+
+class TestSearchWindows:
+    def test_matches_brute_force(self) -> None:
+        rng = np.random.default_rng(3)
+        n_laps, n = 12, 200
+        var = np.zeros(n_laps + 1, dtype=np.int64)
+        legal = [3, 4, 5, 8, 9]
+        for i, t in enumerate(legal, start=1):
+            var[t] = i
+        times = 100.0 + rng.normal(0, 1, size=(len(legal) + 1, n))
+        times[1:] -= rng.uniform(-0.5, 2.0, size=(len(legal), 1))  # some variants faster
+        st = np.where(rng.random((n, n_laps)) < 0.08, SC, G).astype(np.int8)
+        nxt = trigger_laps(st, {"SC"}, var)
+        got = search_windows(times, var, nxt)
+
+        best, best_w = 0.0, None
+        for a in legal:
+            for b in [x for x in legal if x >= a]:
+                idx = realise_from_triggers(nxt, (a, b), var)
+                d = float((times[idx, np.arange(n)] - times[0]).mean())
+                if d < best - 1e-12:
+                    best, best_w = d, (a, b)
+        assert got.window == best_w
+        assert got.delta_s == pytest.approx(best)
+
+    def test_no_window_when_reacting_never_helps(self) -> None:
+        n_laps, n = 10, 50
+        var = np.zeros(n_laps + 1, dtype=np.int64)
+        var[4], var[5] = 1, 2
+        times = np.full((3, n), 100.0)
+        times[1:] += 1.0  # every reaction is slower
+        st = np.full((n, n_laps), G, dtype=np.int8)
+        st[:, 3] = SC
+        got = search_windows(times, var, trigger_laps(st, {"SC"}, var))
+        assert got.window is None
+        assert got.delta_s == 0.0
+
+    def test_no_legal_lap(self) -> None:
+        var = np.zeros(11, dtype=np.int64)
+        st = np.zeros((5, 10), dtype=np.int8)
+        got = search_windows(np.ones((1, 5)), var, trigger_laps(st, {"SC"}, var))
+        assert got.window is None
+
+
+class TestEvaluatePolicies:
+    BASES = ("M-15-H", "H-14-M")
+
+    def _eval(self, race: object, bases: tuple[str, ...] = BASES, **kw: object) -> object:
+        return evaluate_policies(
+            race,
+            [Strategy.parse(b) for b in bases],
+            n_sims=kw.pop("n_sims", 2000),
+            seed=kw.pop("seed", 7),
+            min_stint=5,
+            kinds_options=kw.pop("kinds_options", [{"SC"}, {"SC", "VSC"}]),
+            **kw,
+        )
+
+    def test_cheap_safety_car_stops_pay(self) -> None:
+        # Frequent Safety Cars and a stop under SC at 40 % of a 22 s stop.
+        race = _race(sc_rate=0.04, vsc_rate=0.03, sc_mult=0.4, vsc_mult=0.6)
+        res = self._eval(race)
+        for row in res.rows:
+            assert row.policy.reacts
+            assert row.saving_mean > 0.5
+            assert row.trigger_rate > 0.2
+            assert row.saving_when_triggered > 2.0
+            assert row.policy_mean == pytest.approx(row.fixed_mean - row.saving_mean)
+
+    def test_no_safety_cars_means_no_reaction(self) -> None:
+        race = _race(sc_rate=0.0, vsc_rate=0.0, p_lap1=0.0)
+        for row in self._eval(race).rows:
+            assert not row.policy.reacts
+            assert row.saving_mean == 0.0
+            assert row.trigger_rate == 0.0
+            assert row.saving_when_triggered is None
+            assert row.policy_mean == row.fixed_mean
+
+    def test_full_price_stops_give_little(self) -> None:
+        # With no discount under SC, reacting only moves the stop earlier.
+        race = _race(sc_rate=0.04, vsc_rate=0.03, sc_mult=1.0, vsc_mult=1.0)
+        for row in self._eval(race).rows:
+            assert row.saving_mean < 0.3
+
+    def test_rows_dont_depend_on_other_base_plans(self) -> None:
+        race = _race(sc_rate=0.04, vsc_rate=0.03)
+        alone = self._eval(race, ("M-15-H",)).rows[0]
+        both = [r for r in self._eval(race).rows if r.policy.base.label == "M-15-H"][0]
+        assert alone == both
+
+    def test_reproducible_and_scored_on_other_draws(self) -> None:
+        race = _race(sc_rate=0.04, vsc_rate=0.03)
+        a, b = self._eval(race), self._eval(race)
+        assert a == b
+        assert a.scoring_seed == a.seed + 1
+
+    def test_baseline_flag_duplicates_and_json(self) -> None:
+        race = _race(sc_rate=0.04, vsc_rate=0.03)
+        res = self._eval(race, ("M-15-H", "M-15-H", "H-14-M"), baseline=Strategy.parse("H-14-M"))
+        assert len(res.rows) == 2
+        assert {r.policy.base.label: r.is_baseline for r in res.rows} == {
+            "M-15-H": False,
+            "H-14-M": True,
+        }
+        import json
+
+        d = json.loads(res.to_json())
+        assert d["version"] == "policy-1"
+        assert d["trigger_options"] == ["SC", "SC/VSC"]
+        assert [p["plan"] for p in d["policies"]] == [r.policy.base.label for r in res.rows]
+
+    @pytest.mark.parametrize(
+        ("bases", "kw"),
+        [((), {}), (("M-15-H",), {"n_sims": 1}), (("M-15-H",), {"kinds_options": []})],
+    )
+    def test_bad_input(self, bases: tuple[str, ...], kw: dict[str, object]) -> None:
+        with pytest.raises(PolicyError):
+            self._eval(_race(), bases, **kw)

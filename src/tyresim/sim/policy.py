@@ -31,26 +31,35 @@ leads to. Every window [a, b] can be scored from the same simulated times.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING
+import json
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import numpy.typing as npt
 
 from tyresim.data.clean import NEUTRAL_SC, NEUTRAL_VSC
 from tyresim.models.safety_car import SC_STATE, VSC_STATE
+from tyresim.sim.engine import draw_race, simulate
 from tyresim.sim.strategy import Strategy, StrategySet
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
 
     from tyresim.sim.engine import RaceDraws
+    from tyresim.sim.race import RaceModel
 
 IntArray = npt.NDArray[np.int64]
+FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
 StateArray = npt.NDArray[np.int8]
 
+POLICY_VERSION = "policy-1"
 TRIGGER_KINDS: tuple[str, ...] = (NEUTRAL_SC, NEUTRAL_VSC)
+# The window is chosen on the draws of `seed` and the chosen policy is scored
+# on the draws of seed + this offset: picking the best of ~1,000 windows on
+# the same draws it is then judged on would flatter it (winner's curse).
+POLICY_SCORING_SEED_OFFSET = 1
 
 
 class PolicyError(ValueError):
@@ -94,10 +103,10 @@ class ScPolicy:
     @property
     def label(self) -> str:
         if self.window is None:
-            return f"{self.base.label} · no reaction"
+            return f"{self.base.label}, no reaction"
         a, b = self.window
         laps = f"lap {a}" if a == b else f"laps {a}-{b}"
-        return f"{self.base.label} · box on first {kinds_label(self.kinds)}, {laps}"
+        return f"{self.base.label} + box on first {kinds_label(self.kinds)}, {laps}"
 
 
 def deployment_laps(state: StateArray, kinds: Collection[str]) -> BoolArray:
@@ -214,3 +223,248 @@ def realise(policy: ScPolicy, draws: RaceDraws, variant_of_lap: IntArray) -> Int
     """(N,) variant index of `policy` in each simulated race of `draws`."""
     nxt = trigger_laps(draws.state, policy.kinds, variant_of_lap)
     return realise_from_triggers(nxt, policy.window, variant_of_lap)
+
+
+# ---------------------------------------------------------------------------
+# Choosing the window
+
+
+@dataclass(frozen=True)
+class WindowChoice:
+    window: tuple[int, int] | None
+    delta_s: float  # mean (policy - fixed plan) race time on the draws it was chosen on
+
+
+def search_windows(
+    times: FloatArray, variant_of_lap: IntArray, next_trigger: IntArray
+) -> WindowChoice:
+    """The window [a, b] with the lowest mean race time, or None if none beats the plan.
+
+    times: (V, N) race time of every variant in every simulated race
+    (row 0 = the base plan). In race n a window [a, b] runs variant
+    variant_of_lap[t] if its first usable trigger t at or after lap a is at
+    most b, else the base. For one start lap a the per-race change
+    (variant - base) is known, so sorting the races by t and taking a
+    cumulative sum scores every end lap b at once. Start and end laps are
+    only tried where reacting is allowed (other laps give the same windows).
+    Ties keep the first window found (earliest start, then earliest end).
+    A window must be strictly faster than never reacting.
+    """
+    n_laps = next_trigger.shape[1] - 2
+    n = times.shape[1]
+    legal = np.flatnonzero(variant_of_lap[1 : n_laps + 1] > 0) + 1
+    best = WindowChoice(None, 0.0)
+    if legal.size == 0 or n == 0:
+        return best
+    base = times[0]
+    races = np.arange(n)
+    for a in legal.tolist():
+        t = next_trigger[:, a]
+        hit = t <= n_laps
+        delta = np.where(hit, times[variant_of_lap[np.minimum(t, n_laps)], races] - base, 0.0)
+        order = np.argsort(t, kind="stable")
+        csum = np.concatenate([[0.0], np.cumsum(delta[order])])
+        ends = legal[legal >= a]
+        k = np.searchsorted(t[order], ends, side="right")
+        means = csum[k] / n
+        i = int(np.argmin(means))
+        if means[i] < best.delta_s:
+            best = WindowChoice((a, int(ends[i])), float(means[i]))
+    return best
+
+
+# ---------------------------------------------------------------------------
+# Evaluating policies
+
+
+@dataclass(frozen=True)
+class PolicyStats:
+    """One base plan: the fixed plan against its best reaction rule.
+
+    Every number except selection_delta_s comes from the scoring draws,
+    independent of the draws the window was chosen on. saving = fixed plan's
+    time - policy's time, race by race on the same draws (positive = the
+    policy is faster).
+    """
+
+    policy: ScPolicy
+    is_baseline: bool
+    n_variants: int  # plans the policy can turn into (incl. the base)
+    selection_delta_s: float  # mean (policy - fixed) on the selection draws
+    fixed_mean: float
+    fixed_p10: float
+    fixed_p90: float
+    fixed_cvar90: float
+    policy_mean: float
+    policy_p10: float
+    policy_p50: float
+    policy_p90: float
+    policy_cvar90: float
+    saving_mean: float
+    trigger_rate: float  # share of races where the policy reacted
+    saving_when_triggered: float | None  # mean saving over those races
+    p_faster: float  # share of races where the policy beats the fixed plan
+    p_slower: float  # share where it loses to it
+
+
+@dataclass(frozen=True)
+class PolicyResult:
+    season: int
+    round: int
+    race_name: str
+    n_laps: int
+    seed: int  # selection draws
+    scoring_seed: int
+    n_sims: int
+    min_stint: int
+    kinds_options: tuple[frozenset[str], ...]
+    rows: tuple[PolicyStats, ...]  # by policy mean time
+    context: Mapping[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        def row(s: PolicyStats) -> dict[str, Any]:
+            p = s.policy
+            return {
+                "plan": p.base.label,
+                "family": p.base.family,
+                "is_baseline": s.is_baseline,
+                "policy": p.label,
+                "reacts": p.reacts,
+                "window": None if p.window is None else list(p.window),
+                "kinds": kinds_label(p.kinds) if p.reacts else None,
+                "n_variants": s.n_variants,
+                "selection_delta_s": _r(s.selection_delta_s),
+                "fixed_mean_s": _r(s.fixed_mean),
+                "fixed_p10_s": _r(s.fixed_p10),
+                "fixed_p90_s": _r(s.fixed_p90),
+                "fixed_cvar90_s": _r(s.fixed_cvar90),
+                "policy_mean_s": _r(s.policy_mean),
+                "policy_p10_s": _r(s.policy_p10),
+                "policy_p50_s": _r(s.policy_p50),
+                "policy_p90_s": _r(s.policy_p90),
+                "policy_cvar90_s": _r(s.policy_cvar90),
+                "saving_mean_s": _r(s.saving_mean),
+                "trigger_rate": _r(s.trigger_rate),
+                "saving_when_triggered_s": (
+                    None if s.saving_when_triggered is None else _r(s.saving_when_triggered)
+                ),
+                "p_faster": _r(s.p_faster),
+                "p_slower": _r(s.p_slower),
+            }
+
+        return {
+            "version": POLICY_VERSION,
+            "season": self.season,
+            "round": self.round,
+            "race_name": self.race_name,
+            "n_laps": self.n_laps,
+            "seed": self.seed,
+            "scoring_seed": self.scoring_seed,
+            "n_sims": self.n_sims,
+            "min_stint_laps": self.min_stint,
+            "trigger_options": [kinds_label(k) for k in self.kinds_options],
+            "policies": [row(r) for r in self.rows],
+            "context": dict(self.context),
+        }
+
+    def to_json(self) -> str:
+        return json.dumps(self.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n"
+
+
+def _r(x: float) -> float:
+    return round(float(x), 3)
+
+
+def _cvar90(x: FloatArray) -> float:
+    """Mean of the worst 10 % of race times (the bad-luck case), as in the optimiser."""
+    return float(x[x >= np.quantile(x, 0.9)].mean())
+
+
+def evaluate_policies(
+    race: RaceModel,
+    bases: Sequence[Strategy],
+    *,
+    n_sims: int,
+    seed: int,
+    min_stint: int,
+    kinds_options: Sequence[Collection[str]],
+    baseline: Strategy | None = None,
+    context: Mapping[str, Any] | None = None,
+) -> PolicyResult:
+    """Best reaction rule for each base plan, scored against the fixed plan.
+
+    For each base plan: simulate all its variants on the selection draws
+    (seed), pick the window and trigger kinds with the lowest mean time
+    (search_windows; "no reaction" if nothing beats the plan), then simulate
+    the variants again on the scoring draws (seed + POLICY_SCORING_SEED_OFFSET)
+    and compare the chosen policy with the fixed plan race by race. Both
+    draw sets use the fitted Safety Car risk ("model"). The same draws serve
+    every base plan (common random numbers), so rows compare like with like.
+    """
+    if n_sims < 2:
+        msg = "n_sims must be at least 2"
+        raise PolicyError(msg)
+    if not bases:
+        msg = "no base plans to evaluate"
+        raise PolicyError(msg)
+    options = tuple(_kinds(k) for k in kinds_options)
+    if not options:
+        msg = "kinds_options is empty"
+        raise PolicyError(msg)
+    score_seed = seed + POLICY_SCORING_SEED_OFFSET
+    select = draw_race(race, n_sims, seed)
+    score = draw_race(race, n_sims, score_seed)
+    races = np.arange(n_sims)
+    rows: list[PolicyStats] = []
+    for base in dict.fromkeys(bases):  # unique, in order
+        vset, var = policy_variants(
+            base, race.n_laps, min_stint=min_stint, caps=race.caps, compounds=race.compounds
+        )
+        sel_times = simulate(race, vset, select)
+        choice, kinds = WindowChoice(None, 0.0), options[0]
+        for k in options:
+            c = search_windows(sel_times, var, trigger_laps(select.state, k, var))
+            if c.window is not None and c.delta_s < choice.delta_s:
+                choice, kinds = c, k
+        policy = ScPolicy(base, choice.window, kinds)
+        times = simulate(race, vset, score)
+        idx = realise(policy, score, var)
+        fixed, pol = times[0], times[idx, races]
+        saving = fixed - pol
+        hit = idx > 0
+        rows.append(
+            PolicyStats(
+                policy=policy,
+                is_baseline=base == baseline,
+                n_variants=len(vset),
+                selection_delta_s=choice.delta_s,
+                fixed_mean=float(fixed.mean()),
+                fixed_p10=float(np.quantile(fixed, 0.1)),
+                fixed_p90=float(np.quantile(fixed, 0.9)),
+                fixed_cvar90=_cvar90(fixed),
+                policy_mean=float(pol.mean()),
+                policy_p10=float(np.quantile(pol, 0.1)),
+                policy_p50=float(np.quantile(pol, 0.5)),
+                policy_p90=float(np.quantile(pol, 0.9)),
+                policy_cvar90=_cvar90(pol),
+                saving_mean=float(saving.mean()),
+                trigger_rate=float(hit.mean()),
+                saving_when_triggered=float(saving[hit].mean()) if hit.any() else None,
+                p_faster=float((saving > 0).mean()),
+                p_slower=float((saving < 0).mean()),
+            )
+        )
+    rows.sort(key=lambda s: (s.policy_mean, s.policy.base.label))
+    return PolicyResult(
+        season=race.season,
+        round=race.round,
+        race_name=race.race_name,
+        n_laps=race.n_laps,
+        seed=seed,
+        scoring_seed=score_seed,
+        n_sims=n_sims,
+        min_stint=min_stint,
+        kinds_options=options,
+        rows=tuple(rows),
+        context=dict(context or {}),
+    )
