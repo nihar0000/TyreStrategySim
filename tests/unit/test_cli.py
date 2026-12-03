@@ -23,7 +23,17 @@ from tyresim.data.ingest import (
 
 runner = CliRunner()
 
-COMMANDS = ("ingest", "clean", "inspect", "fit", "simulate", "optimise", "backtest", "report")
+COMMANDS = (
+    "ingest",
+    "clean",
+    "inspect",
+    "fit",
+    "simulate",
+    "optimise",
+    "policy",
+    "backtest",
+    "report",
+)
 
 
 def _result(*statuses: str) -> IngestResult:
@@ -251,7 +261,7 @@ def test_backtest_and_report_without_inputs_exit_1(
     assert message in result.output
 
 
-@pytest.mark.parametrize("command", ["simulate", "optimise"])
+@pytest.mark.parametrize("command", ["simulate", "optimise", "policy"])
 def test_simulator_without_artifacts_exits_1(command: str) -> None:
     result = runner.invoke(app, [command, "--season", "2024", "--circuit", "bahrain"])
     assert result.exit_code == 1

@@ -234,6 +234,20 @@ sim_offset_order_guard: false
 # pooling, when on) contradicted the physical order more often than not.
 sim_offset_guard_flag_share: 0.5
 
+# ── Reactive Safety Car policies (Phase 6, ADR 0012) ─────────────────────────────
+# `tyresim policy` looks for a "box under the Safety Car" rule for the optimiser's
+# best plans: this many table rows (one per compound sequence), plus the real
+# baseline. Each costs one simulation of its variants (a few dozen plans), so 5
+# keeps the search well inside the simulator's 3 s budget.
+sim_policy_base_plans: 5
+# Which neutralisations may trigger the reaction; each option is searched and
+# the better one kept per plan. ["SC"] reacts to Safety Cars only (the bigger
+# discount, about 40 % of a green stop); ["SC", "VSC"] also to Virtual Safety
+# Cars (a smaller discount, but far more of them in 2026).
+sim_policy_kinds:
+  - ["SC"]
+  - ["SC", "VSC"]
+
 # ── Strategy backtest (PROJECT_SPEC §9, ADR 0011) ────────────────────────────────
 # The recommendation is compared with the real plans of the top-N classified
 # finishers (the spec says top 10: the cars whose strategy was a deliberate

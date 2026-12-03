@@ -301,3 +301,44 @@ class TestEvaluatePolicies:
     def test_bad_input(self, bases: tuple[str, ...], kw: dict[str, object]) -> None:
         with pytest.raises(PolicyError):
             self._eval(_race(), bases, **kw)
+
+
+class TestReport:
+    def test_text_and_markdown(self) -> None:
+        from tyresim.eval.policy_report import policy_markdown, policy_text
+
+        race = _race(sc_rate=0.04, vsc_rate=0.03)
+        res = evaluate_policies(
+            race,
+            [Strategy.parse("M-15-H"), Strategy.parse("H-14-M")],
+            n_sims=500,
+            seed=1,
+            min_stint=5,
+            kinds_options=[{"SC"}],
+            baseline=Strategy.parse("H-14-M"),
+        )
+        text = policy_text(res, race)
+        assert "30 laps, 500 simulated races, median car" in text
+        assert "independent draws (seed 2)" in text
+        assert "H-14-M (baseline)" in text
+        assert "upper bound" in text
+        text.encode("ascii")  # prints on any console
+        md = policy_markdown(res, race)
+        assert md.startswith("# Safety Car reactions: 2024 R1")
+        table = [line for line in md.splitlines() if line.startswith("|")]
+        assert len(table) == 2 + len(res.rows)
+        assert all(line.count("|") == table[0].count("|") for line in table)
+
+    def test_no_reaction_row(self) -> None:
+        from tyresim.eval.policy_report import policy_text
+
+        race = _race()
+        res = evaluate_policies(
+            race,
+            [Strategy.parse("M-15-H")],
+            n_sims=50,
+            seed=1,
+            min_stint=5,
+            kinds_options=[{"SC"}],
+        )
+        assert "no reaction" in policy_text(res, race)

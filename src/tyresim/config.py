@@ -258,6 +258,10 @@ class Settings(BaseSettings):
     sim_pool_offsets: bool = False  # off by default: rejected by the backtest (ADR 0010)
     sim_offset_order_guard: bool = False
     sim_offset_guard_flag_share: float = Field(default=0.5, ge=0, le=1)
+    sim_policy_base_plans: int = Field(default=5, ge=1)
+    sim_policy_kinds: list[list[str]] = Field(
+        default_factory=lambda: [["SC"], ["SC", "VSC"]], min_length=1
+    )
     backtest_top_n: int = Field(default=10, ge=1)
     backtest_regret_tolerance_s: float = Field(default=5.0, gt=0)
 
@@ -324,6 +328,16 @@ class Settings(BaseSettings):
         if too_early:
             msg = f"seasons before {MIN_SUPPORTED_SEASON} have no OpenF1 data: {too_early}"
             raise ValueError(msg)
+        return v
+
+    @field_validator("sim_policy_kinds")
+    @classmethod
+    def _policy_kinds(cls, v: list[list[str]]) -> list[list[str]]:
+        allowed = {"SC", "VSC"}
+        for option in v:
+            if not option or not set(option) <= allowed:
+                msg = f"each sim_policy_kinds option must be a non-empty subset of {allowed}"
+                raise ValueError(msg)
         return v
 
     @field_validator("outlier_rolling_window_laps")
