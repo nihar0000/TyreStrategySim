@@ -131,6 +131,24 @@ def test_strategy_page_ranks_plans_with_overrides() -> None:
     assert p_double >= p_default
 
 
+def test_strategy_page_shows_safety_car_reactions() -> None:
+    at = _strategy()
+    assert not at.error, [e.value for e in at.error]
+    assert any(h.value == "React to a Safety Car?" for h in at.subheader)
+    reactions = next(d.value for d in at.dataframe if "Reaction rule" in d.value.columns)
+    assert len(reactions) >= 1
+    assert reactions["Reacts in"].between(0, 1).all()
+    assert any("judged on seed" in c.value for c in at.caption)
+    assert any(i.value.startswith("Fastest") for i in at.info)  # the verdict line
+    # With no Safety Cars at all, no rule can help: every plan keeps its fixed
+    # stops, and the table says why instead of an unexplained "no reaction".
+    clean = _strategy(sc_mult=0.0)
+    rules = next(d.value for d in clean.dataframe if "Reaction rule" in d.value.columns)
+    assert rules["Reaction rule"].str.startswith("no reaction: ").all()
+    assert (rules["Average saving (s)"] == "+0.00 ± 0.00").all()
+    assert any("Safety Car risk is set to 0" in i.value for i in clean.info)
+
+
 def test_pit_loss_override_reaches_the_ranking() -> None:
     # 2026 R1: a cheap stop makes a two-stop plan win, a dear one a one-stop plan.
     cheap = _strategy(2026, "R1 ", pit=12.0)

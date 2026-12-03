@@ -299,6 +299,26 @@ class TestValidators:
         with pytest.raises(ValidationError):
             Settings(seasons=())
 
+    def test_policy_defaults(self) -> None:
+        s = Settings()
+        assert s.sim_policy_base_plans == 5
+        assert s.sim_policy_kinds == [["SC"], ["SC", "VSC"]]
+
+    @pytest.mark.parametrize(
+        "kinds",
+        [[], [[]], [["RED"]], [["SC", "RED"]], [["sc"]], [["SC"], []]],
+    )
+    def test_policy_kinds_must_be_non_empty_subsets_of_sc_vsc(self, kinds: object) -> None:
+        with pytest.raises(ValidationError):
+            Settings(sim_policy_kinds=kinds)
+
+    def test_policy_kinds_vsc_only_allowed(self) -> None:
+        assert Settings(sim_policy_kinds=[["VSC"]]).sim_policy_kinds == [["VSC"]]
+
+    def test_policy_base_plans_must_be_positive(self) -> None:
+        with pytest.raises(ValidationError):
+            Settings(sim_policy_base_plans=0)
+
 
 class TestConfigHash:
     def test_hash_is_deterministic(self) -> None:
@@ -317,3 +337,21 @@ class TestConfigHash:
 
     def test_hash_is_16_chars(self) -> None:
         assert len(Settings().config_hash()) == 16
+
+
+def test_policy_gain_and_confirmation_defaults_and_bounds() -> None:
+    s = Settings()
+    assert s.sim_policy_min_gain_s == 0.1
+    assert s.sim_policy_confirm_z == 2.0
+    with pytest.raises(ValidationError):
+        Settings(sim_policy_min_gain_s=-0.1)
+    with pytest.raises(ValidationError):
+        Settings(sim_policy_confirm_z=0.0)
+
+
+@pytest.mark.parametrize(
+    "kinds", [[["SC"], ["SC"]], [["SC", "SC"]], [["SC", "VSC"], ["VSC", "SC"]]]
+)
+def test_policy_kinds_reject_repeats(kinds: list[list[str]]) -> None:
+    with pytest.raises(ValidationError, match="sim_policy_kinds"):
+        Settings(sim_policy_kinds=kinds)

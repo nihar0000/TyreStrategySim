@@ -9,6 +9,7 @@ Commands
   fit       Fit race facts, degradation and pit-loss models per season (--models).
   simulate  Simulate given plans at one race (Monte Carlo, common random numbers).
   optimise  Run the two-stage strategy optimiser and print a ranked table.
+  policy    Find a 'box under the Safety Car' rule for the best plans (Phase 6).
   backtest  Evaluate recommended strategies against historical results.
   report    Generate the HTML/Markdown report for a season.
 
@@ -687,6 +688,101 @@ def optimise(
         return
     write_text(result.to_json(), target / f"r{race.round:02d}.json")
     write_text(optimise_markdown(result, race), target / f"r{race.round:02d}.md")
+    typer.echo(f"Wrote {target / f'r{race.round:02d}.json'} and .md")
+
+
+@app.command()
+def policy(
+    season: Annotated[int, typer.Option("--season", help="Season of the race.")],
+    circuit: Annotated[str, typer.Option("--circuit", help="Round number or part of the name.")],
+    n_sims: Annotated[int | None, typer.Option("--n-sims", min=2, help="Simulated races.")] = None,
+    seed: Annotated[int | None, typer.Option("--seed", min=0, help="Random seed.")] = None,
+    base: Annotated[
+        int | None,
+        typer.Option("--base", min=1, help="How many of the optimiser's best plans to try."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Directory for the JSON + Markdown (needed with overrides)."),
+    ] = None,
+) -> None:
+    """Reactive Safety Car policies: should the best plans box under a Safety Car?
+
+    Runs the optimiser (same seed and simulated races), then for each of its
+    best plans (one per compound sequence) plus the real baseline, finds the
+    reaction window and trigger (SC, or SC/VSC) that saves the most time (at
+    least sim_policy_min_gain_s), and scores it against the fixed plan on
+    independent simulated races, with standard errors. With default
+    settings it writes reports/policy/<season>/rNN.{json,md}; a run with any
+    override (--n-sims, --seed, --base) writes only with --out. Uses only
+    saved artifacts (run `tyresim fit` first).
+    """
+    from tyresim.data.io import write_text
+    from tyresim.eval.policy_report import policy_markdown, policy_text
+    from tyresim.sim.engine import SimulationError
+    from tyresim.sim.optimise import OptimiseError, race_context
+    from tyresim.sim.optimise import optimise as run_optimise
+    from tyresim.sim.policy import PolicyError, base_plans, evaluate_policies
+    from tyresim.sim.race import RaceModelError, load_race_model
+    from tyresim.sim.strategy import StrategyError
+
+    cfg, log = _start("policy")
+    try:
+        race = load_race_model(season, circuit, cfg)
+    except RaceModelError as exc:
+        _fail(str(exc))
+    used_seed = cfg.random_seed if seed is None else seed
+    used_sims = n_sims or cfg.n_sims
+    n_base = base or cfg.sim_policy_base_plans
+    context = {**race_context(race), "config_hash": cfg.config_hash()}
+    try:
+        opt = run_optimise(
+            race,
+            n_sims=used_sims,
+            seed=used_seed,
+            max_stops=cfg.max_stops,
+            min_stint=cfg.sim_min_stint_laps,
+            n_top=cfg.n_top_strategies,
+            per_family=cfg.stage1_max_per_family,
+            window_tolerance_s=cfg.pit_window_tolerance_s,
+            table_rows=n_base,
+            context=context,
+        )
+        if len(opt.rows) < n_base:
+            typer.echo(
+                f"Only {len(opt.rows)} compound sequences survived the optimiser's screen; "
+                f"evaluating {len(opt.rows)} plans (asked for {n_base})."
+            )
+        bases, baseline = base_plans(opt, n_base)
+        result = evaluate_policies(
+            race,
+            bases,
+            n_sims=used_sims,
+            seed=used_seed,
+            min_stint=cfg.sim_min_stint_laps,
+            kinds_options=cfg.sim_policy_kinds,
+            min_gain_s=cfg.sim_policy_min_gain_s,
+            confirm_z=cfg.sim_policy_confirm_z,
+            baseline=baseline,
+            context={**context, "base_plans": n_base, "baseline_note": opt.baseline_note},
+        )
+    except (OptimiseError, SimulationError, PolicyError, StrategyError) as exc:
+        log.error("policy_failed", season=season, round=race.round, seed=used_seed, error=str(exc))
+        _fail(str(exc))
+    log.info("policies", season=season, round=race.round, seed=used_seed, plans=len(result.rows))
+    _log_flags(log, race.flags, season, race.round)
+    typer.echo(policy_text(result, race))
+    overrides = any(x is not None for x in (n_sims, seed, base))
+    target = (
+        out
+        if out is not None
+        else (None if overrides else cfg.reports_dir / "policy" / str(season))
+    )
+    if target is None:
+        typer.echo("Not written: settings were overridden; pass --out DIR to save this run.")
+        return
+    write_text(result.to_json(), target / f"r{race.round:02d}.json")
+    write_text(policy_markdown(result, race), target / f"r{race.round:02d}.md")
     typer.echo(f"Wrote {target / f'r{race.round:02d}.json'} and .md")
 
 

@@ -31,14 +31,23 @@ from tyresim.app_data import (  # noqa: E402
     sc_probability,
     with_overrides,
 )
+from tyresim.eval.policy_report import confirmed_text, rule_text, summary_line  # noqa: E402
+from tyresim.logging import get_logger  # noqa: E402
 from tyresim.sim.engine import SimulationError  # noqa: E402
 from tyresim.sim.optimise import OptimiseError, OptimiseResult, optimise  # noqa: E402
+from tyresim.sim.policy import (  # noqa: E402
+    PolicyError,
+    PolicyResult,
+    base_plans,
+    evaluate_policies,
+)
 from tyresim.sim.race import RaceModel, RaceModelError  # noqa: E402
 from tyresim.sim.strategy import Strategy, StrategyError  # noqa: E402
 from tyresim.viz.plots import (  # noqa: E402
     cumulative_gap_figure,
     distribution_figure,
     pit_window_figure,
+    policy_gain_figure,
     sc_sensitivity_figure,
 )
 
@@ -52,6 +61,7 @@ st.markdown(
 )
 
 cfg = settings()
+LOG = get_logger("app.strategy")
 SC_MODE_HELP = {
     "model": "random Safety Cars and VSCs (season risk adjusted for this venue's history)",
     "off": "no neutralisations",
@@ -100,6 +110,33 @@ def _distribution(
 ) -> np.ndarray:
     race = _overridden(season, round_num, sc_mult, pit_loss)
     return distribution(race, [Strategy.parse(x) for x in labels], n_sims, seed, sc_mode)
+
+
+@st.cache_data(max_entries=16, show_spinner="Trying Safety Car reactions...")
+def _policies(
+    season: int,
+    round_num: int,
+    n_sims: int,
+    seed: int,
+    max_stops: int,
+    sc_mult: float,
+    pit_loss: float | None,
+) -> PolicyResult:
+    """Reaction rules for the optimiser's best plans, under the page's settings."""
+    opt = _optimise(season, round_num, n_sims, seed, max_stops, sc_mult, pit_loss)
+    bases, baseline = base_plans(opt, cfg.sim_policy_base_plans)
+    return evaluate_policies(
+        _overridden(season, round_num, sc_mult, pit_loss),
+        bases,
+        n_sims=n_sims,
+        seed=seed,
+        min_stint=cfg.sim_min_stint_laps,
+        kinds_options=cfg.sim_policy_kinds,
+        min_gain_s=cfg.sim_policy_min_gain_s,
+        confirm_z=cfg.sim_policy_confirm_z,
+        baseline=baseline,
+        context={"baseline_note": opt.baseline_note},
+    )
 
 
 def _clock(seconds: float) -> str:
@@ -317,6 +354,81 @@ st.plotly_chart(
     ),
     width="stretch",
 )
+
+st.subheader("React to a Safety Car?")
+st.markdown(
+    "A stop while the field is neutralised costs less than a normal one. For each of the "
+    'best plans, this tries rules like *"box on the first Safety Car between laps 20 and '
+    "27\"*: the plan's next stop moves to the Safety Car lap if the plan still obeys the "
+    "stint rules. The window is chosen on one set of simulated races and judged on a fresh "
+    f"set, so a lucky window can't flatter itself. A rule must save at least "
+    f"{cfg.sim_policy_min_gain_s:g} s on average, and it is 'confirmed' only if it still "
+    "clearly helps on the fresh races."
+)
+try:
+    pol = _policies(entry.season, entry.round, n_sims, seed, max_stops, sc_mult, pit_loss)
+except (PolicyError, SimulationError, StrategyError) as exc:
+    LOG.error(
+        "policy_failed",
+        season=entry.season,
+        round=entry.round,
+        n_sims=n_sims,
+        seed=seed,
+        sc_mult=sc_mult,
+        pit_loss=pit_loss,
+        error=str(exc),
+    )
+    st.error(
+        f"Couldn't evaluate Safety Car reactions: {exc}. Try fewer stops or reset the overrides."
+    )
+else:
+    st.info(summary_line(pol))
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Plan": s.policy.base.label + (" (baseline)" if s.is_baseline else ""),
+                    "Reaction rule": rule_text(s),
+                    "Average saving (s)": f"{s.saving_mean:+.2f} ± {s.saving_se:.2f}",
+                    "Confirmed": confirmed_text(s),
+                    "Reacts in": s.trigger_rate,
+                    "Saving when it reacts (s)": (
+                        None
+                        if s.saving_when_triggered is None
+                        else round(s.saving_when_triggered, 1)
+                    ),
+                    "Faster / slower than fixed": f"{s.p_faster:.0%} / {s.p_slower:.0%}",
+                    "Mean with the rule": _clock(s.policy_mean),
+                }
+                for s in pol.rows
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+        column_config={"Reacts in": st.column_config.NumberColumn(format="percent")},
+    )
+    if any(s.policy.reacts for s in pol.rows):
+        st.plotly_chart(
+            policy_gain_figure(
+                [
+                    (s.policy.base.label, s.saving_mean, s.saving_when_triggered, s.trigger_rate)
+                    for s in pol.rows
+                ]
+            ),
+            width="stretch",
+        )
+    else:
+        st.info(
+            "No plan gets a reaction rule here; the table says why for each one"
+            + (" (the Safety Car risk is set to 0)." if sc_mult == 0 else ".")
+        )
+    st.caption(
+        f"Windows chosen on seed {pol.seed}, judged on seed {pol.scoring_seed} "
+        f"({pol.n_sims:,} races each, modelled Safety Car risk). The SC stop cost is an "
+        "assumed value and the savings scale with it. Time only: in a real race most of the "
+        "field pits under the Safety Car too (queues, lost places), which this single-car "
+        "model doesn't see, so treat the savings as likely optimistic."
+    )
 
 with st.expander("Model inputs for this race"):
     st.markdown(

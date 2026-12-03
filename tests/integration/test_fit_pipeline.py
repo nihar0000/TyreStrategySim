@@ -326,6 +326,41 @@ def test_optimise_prints_a_ranked_table(fitted: str, workdir: Path) -> None:
     assert path.read_bytes() == first
 
 
+def test_policy_prints_reactions_and_writes_only_with_out(fitted: str, workdir: Path) -> None:
+    quick = ["policy", "--season", "2024", "--circuit", "bahrain", "--n-sims", "300"]
+    dry = runner.invoke(app, quick, env=_env(workdir))
+    assert dry.exit_code == 0, dry.output
+    assert "Not written" in dry.output
+    assert not (workdir / "reports" / "policy" / "2024" / "r01.json").exists()
+    out_dir = workdir / "reports" / "policy" / "2024"
+    argv = [*quick, "--base", "3", "--out", str(out_dir)]
+    result = runner.invoke(app, argv, env=_env(workdir))
+    assert result.exit_code == 0, result.output
+    assert "2024 R01 Bahrain Grand Prix: 57 laps" in result.output
+    assert "Reaction rule" in result.output and "Saving if reacts" in result.output
+    path = out_dir / "r01.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["version"] == "policy-2"
+    assert data["min_gain_s"] == 0.1 and data["confirm_z"] == 2.0
+    assert "baseline_note" in data["context"] and data["context"]["base_plans"] == 3
+    assert data["seed"] == 42 and data["scoring_seed"] == 43 and data["n_sims"] == 300
+    assert data["trigger_options"] == ["SC", "SC/VSC"]
+    plans = [p["plan"] for p in data["policies"]]
+    assert 2 <= len(plans) <= 4  # up to 3 best plans + the baseline, if it isn't one of them
+    assert sum(p["is_baseline"] for p in data["policies"]) == 1
+    for p in data["policies"]:
+        if p["reacts"]:
+            assert p["window"][0] <= p["window"][1]
+            assert p["confirmed"] in (True, False) and p["no_reaction_reason"] is None
+        else:
+            assert p["confirmed"] is None and p["no_reaction_reason"]
+        assert p["policy_mean_s"] == pytest.approx(p["fixed_mean_s"] - p["saving_mean_s"], abs=0.01)
+    first = path.read_bytes()
+    again = runner.invoke(app, argv, env=_env(workdir))
+    assert again.exit_code == 0, again.output
+    assert path.read_bytes() == first
+
+
 def test_simulate_the_baseline_and_a_given_plan(fitted: str, workdir: Path) -> None:
     argv = ["simulate", "--season", "2024", "--circuit", "1", "--n-sims", "300"]
     result = runner.invoke(app, argv, env=_env(workdir))

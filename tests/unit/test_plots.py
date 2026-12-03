@@ -62,3 +62,14 @@ def test_sc_sensitivity_is_relative_to_each_column_best() -> None:
     assert list(fig.data[0].y) == [0.0, 2.0]
     assert list(fig.data[1].y) == [1.0, 0.0]
     assert list(fig.data[2].y) == [0.0, 5.0]
+
+
+def test_policy_gain_figure() -> None:
+    from tyresim.viz.plots import policy_gain_figure
+
+    fig = policy_gain_figure([("M-28-H", 0.9, 4.2, 0.21), ("S-20-H", 0.0, None, 0.0)])
+    avg, when = fig.data
+    assert list(avg.x) == ["M-28-H", "S-20-H"]
+    assert list(avg.y) == [0.9, 0.0]
+    assert list(when.y) == [4.2, None]  # never reacts: a gap, not a 0 s bar
+    assert list(when.text) == ["reacts in 21%", "no rule"]

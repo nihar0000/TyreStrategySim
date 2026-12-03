@@ -525,6 +525,82 @@ wear no faster than the harder ones, §2.8), not from the offsets. The switches
 - Not modelled: used tyre sets, the tyre allocation, the free tyre change under a red flag,
   traffic, and the standing start.
 
+### 6.3 Reacting to a Safety Car (Phase 6, ADR 0012)
+
+**Why.** The table above ranks *fixed* plans: "M-18-H" stops on lap 18 whatever happens. A real pit
+wall reacts. If a Safety Car comes out on lap 15, the car pits now, because a stop while the field
+is neutralised costs less:
+- under an SC, about 40 % of a green stop. This is an **assumed** value: lap times can't measure
+  it (§3.3);
+- under a VSC, 77–84 % of a green stop at the 2026 races. Season medians were 0.70, 0.57 and 0.82
+  in 2024–2026.
+
+Whether reacting pays depends on *when* the Safety Car comes:
+- too early, and the next stint is longer than the tyre can manage;
+- too late, and the planned stop is already under the Safety Car (an SC lasts several laps).
+
+So the question becomes "which plan, plus which reaction rule?", and a rule has to be judged over
+many races, most of which have no Safety Car at the right moment.
+
+**The rule.** A policy is a fixed plan plus *"box on the first SC (or SC/VSC) between laps a and b"*.
+- **What triggers it:** a Safety Car that *starts* inside the window. With the SC/VSC option, a VSC
+  counts too. One already running when the window opens doesn't count.
+- **What it does:** it moves the plan's next stop to that lap, as long as the moved plan still
+  obeys the stint rules (minimum stint, the compound's tyre-life cap). If it doesn't, that Safety
+  Car is skipped and the rule waits for a later one.
+- **Limits of the rule:** it reacts at most once per race and never adds a stop.
+
+**How it is scored.** A rule on one plan can only turn it into a few fixed plans: the plan itself,
+or the plan with its next stop moved to some lap. The simulator runs all of them on the same
+random races as everything else (common random numbers, §5.2). Each simulated race then uses the
+version its own Safety Cars lead to. Every window (hundreds per plan) is scored from those same
+times, in well under a second.
+
+Two safeguards keep the answer honest:
+- **Chosen on one set of simulated races, reported on a fresh set.** Picking the best of hundreds
+  of windows and judging it on the races it was picked from would flatter it, the same trap as the
+  backtest's winner's curse (§7.1).
+- **A minimum gain and error bars.**
+  - A rule must save at least 0.1 s per race on average where it was chosen. Otherwise the plan
+    gets "no reaction", and the report says why: the plan breaks the stint rules, it can't stop
+    earlier, no Safety Car fell where it could react, or no window saved enough.
+  - Every saving comes with its standard error (the simulation's own noise).
+  - A rule is **confirmed** only if, on the fresh races, its saving is more than 2 standard errors
+    above zero.
+
+Reported per plan (`tyresim policy`, the app's Strategy page):
+- the average saving ± its standard error, and whether it is confirmed;
+- how often the rule fires, and the saving when it does;
+- P(faster / slower);
+- the margin against the fastest fixed plan ± its standard error;
+- P10/P50/P90 and CVaR-90.
+
+**What it found (2026, `reports/policy/2026/`, 14 races).**
+- **The fastest fixed plan keeps a rule at 8 races, all confirmed.** The average gain is small,
+  because most races have no Safety Car in the window: the median is 0.15 s over all 14 races
+  (0.37 s over the 8 with a rule), at most 1.2 s (China). When the rule does fire it saves
+  1.7–4.9 s.
+- **The report says why the other 6 have no rule.**
+  - At Australia, Miami and Monaco the final soft stint is already at the soft's cap, so the plan
+    can never pit early for a Safety Car.
+  - Elsewhere no window saved 0.1 s. At the US GP that threshold removed a 0.01 s "rule" that was
+    just noise.
+- **At 7 races, a different plan with a rule is faster than the fastest fixed plan,** by 0.2–0.9 s.
+  Each margin is about 3 or more standard errors, so it is not noise (Australia: S-26-H plus a
+  rule beats the fixed H-32-S by 0.90 ± 0.07 s).
+- These margins are still small next to a race's Safety Car luck, so treat them as tie-breakers
+  between plans that are already close.
+
+**Limits.**
+- **Time only, single car.** In a real race most of the field pits under the Safety Car too (queues
+  in the pit lane, double-stacking, lost places), so the savings are likely optimistic.
+- **The SC stop cost is assumed,** and the savings scale with it.
+- **The rule is simple:** no extra stop under a Safety Car, at most one reaction per race, and no
+  undercut or overcut.
+- **Only the first lap of a Safety Car triggers.** If pitting isn't allowed on that lap (the current
+  stint is still under the minimum, or the next stint would exceed its compound's cap), the rule
+  doesn't pit later in the same Safety Car, which is conservative.
+
 ## 7. Does the optimiser agree with the teams? (strategy backtest, ADR 0011)
 
 ### 7.1 What is measured
@@ -632,4 +708,11 @@ artifacts and reports. It never fits a model or calls an API.
   expected times that the ranking starts from. It is drawn against the most common real plan,
   so its end value differs from the table's "gap to best", which is a Monte Carlo mean (with
   Safety Cars) against the best plan.
+
+  **React to a Safety Car?** tries a reaction rule for the best plans under the page's own
+  settings (§6.3). The table shows each rule (or why there is none), its average saving ± its
+  standard error, whether it is confirmed, how often it fires and the saving when it does. A
+  verdict line above the table compares the fastest fixed plan with the best confirmed rule. With
+  the Safety Car risk set to 0 no rule can help, so every plan keeps its fixed stops and the
+  table says so.
 - **Backtest**: the season reports of §7, interactive.
