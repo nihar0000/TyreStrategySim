@@ -1,8 +1,10 @@
 """Property tests for reactive Safety Car policies (hypothesis).
 
 - every plan a policy can turn into obeys the rules;
-- a race with no usable trigger in the window runs exactly the fixed plan
-  (same time, race by race: common random numbers);
+- simulating a policy's variants together gives each plan exactly the time
+  it gets simulated on its own (the variant trick is exact);
+- a moved plan differs from its base in exactly one stop: the next one after
+  the trigger lap, moved to that lap;
 - with Safety Cars off, or no window, a policy is the fixed plan exactly;
 - the realised plan's stop that moved sits on a neutralised lap, so it is
   charged as a cheap stop;
@@ -95,17 +97,42 @@ def test_every_variant_is_legal(setup: tuple[object, Strategy, ScPolicy]) -> Non
 
 @FAST
 @given(_setup(), st.integers(0, 2**31 - 1))
-def test_untriggered_races_run_the_fixed_plan(
+def test_variant_trick_equals_simulating_each_plan_alone(
     setup: tuple[object, Strategy, ScPolicy], seed: int
 ) -> None:
+    from tyresim.sim.strategy import StrategySet
+
     race, base, pol = setup
     vset, var = _variants(race, base)
-    draws = draw_race(race, 300, seed)
+    draws = draw_race(race, 200, seed)
     times = simulate(race, vset, draws)
+    alone = simulate(race, StrategySet.from_strategies([base], race.compounds, race.n_laps), draws)
+    np.testing.assert_array_equal(times[0], alone[0])
     idx = realise(pol, draws, var)
-    policy_times = times[idx, np.arange(idx.size)]
-    untouched = idx == 0
-    np.testing.assert_array_equal(policy_times[untouched], times[0, untouched])
+    for v in np.unique(idx[idx > 0])[:3]:  # a few variants keep the example quick
+        one = StrategySet.from_strategies([vset.strategy(int(v))], race.compounds, race.n_laps)
+        np.testing.assert_array_equal(times[v], simulate(race, one, draws)[0])
+
+
+@FAST
+@given(_setup())
+def test_a_moved_plan_moves_exactly_the_next_stop(
+    setup: tuple[object, Strategy, ScPolicy],
+) -> None:
+    race, base, _ = setup
+    vset, var = _variants(race, base)
+    for t in range(1, race.n_laps + 1):
+        if var[t] == 0:
+            continue
+        plan = vset.strategy(int(var[t]))
+        changed = [
+            k for k, (x, y) in enumerate(zip(base.pit_laps, plan.pit_laps, strict=True)) if x != y
+        ]
+        assert len(changed) == 1
+        k = changed[0]
+        assert plan.pit_laps[k] == t
+        assert base.pit_laps[k] == min(lap for lap in base.pit_laps if lap > t)
+        assert (base.pit_laps[k - 1] if k else 0) < t < base.pit_laps[k]
 
 
 @FAST
@@ -232,6 +259,7 @@ def test_reported_numbers_come_from_the_scoring_draws_only(
 ) -> None:
     race, base, _ = setup
     n_sims = 300
+    min_gain = 0.05
     res = evaluate_policies(
         race,
         [base],
@@ -239,6 +267,7 @@ def test_reported_numbers_come_from_the_scoring_draws_only(
         seed=seed,
         min_stint=MIN_STINT,
         kinds_options=[{"SC"}, {"SC", "VSC"}],
+        min_gain_s=min_gain,
     )
     (row,) = res.rows
     assert res.scoring_seed == seed + POLICY_SCORING_SEED_OFFSET != seed
@@ -253,6 +282,27 @@ def test_reported_numbers_come_from_the_scoring_draws_only(
     assert row.policy_mean == float(t_score[idx, races].mean())
     assert row.saving_mean == float(saving.mean())
     assert row.trigger_rate == float((idx > 0).mean())
+    pol = t_score[idx, races]
+    assert row.p_faster == float((saving > 0).mean())
+    assert row.p_slower == float((saving < 0).mean())
+    assert row.p_faster + row.p_slower <= row.trigger_rate + 1e-12  # untriggered races tie
+    for q, got in ((0.1, row.policy_p10), (0.5, row.policy_p50), (0.9, row.policy_p90)):
+        assert got == float(np.quantile(pol, q))
+    assert row.fixed_p10 == float(np.quantile(t_score[0], 0.1))
+    assert row.policy_cvar90 == float(pol[pol >= np.quantile(pol, 0.9)].mean())
+    assert row.saving_se == pytest.approx(float(saving.std(ddof=1) / np.sqrt(n_sims)))
+    if row.trigger_rate > 0:
+        assert row.saving_when_triggered * row.trigger_rate == pytest.approx(row.saving_mean)
+    else:
+        assert row.saving_when_triggered is None
+    if row.policy.reacts:
+        assert row.confirmed == (row.saving_mean > res.confirm_z * row.saving_se)
+        assert row.no_reaction_reason is None
+    else:
+        assert row.confirmed is None
+        assert row.no_reaction_reason
+    # One base plan: it is its own fastest fixed plan.
+    assert row.vs_best_fixed_s == pytest.approx(-row.saving_mean)
 
     select = draw_race(race, n_sims, seed)
     t_sel = simulate(race, vset, select)
@@ -262,4 +312,4 @@ def test_reported_numbers_come_from_the_scoring_draws_only(
     # "No reaction" survives unless a window strictly beat the plan on the selection draws.
     assert (row.policy.window is None) == (row.selection_delta_s == 0.0)
     if row.policy.reacts:
-        assert row.selection_delta_s < 0.0
+        assert row.selection_delta_s < -min_gain  # the minimum gain, strictly

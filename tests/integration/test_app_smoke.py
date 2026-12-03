@@ -139,11 +139,14 @@ def test_strategy_page_shows_safety_car_reactions() -> None:
     assert len(reactions) >= 1
     assert reactions["Reacts in"].between(0, 1).all()
     assert any("judged on seed" in c.value for c in at.caption)
-    # With no Safety Cars at all, no rule can help: every plan keeps its fixed stops.
+    assert any(i.value.startswith("Fastest") for i in at.info)  # the verdict line
+    # With no Safety Cars at all, no rule can help: every plan keeps its fixed
+    # stops, and the table says why instead of an unexplained "no reaction".
     clean = _strategy(sc_mult=0.0)
     rules = next(d.value for d in clean.dataframe if "Reaction rule" in d.value.columns)
-    assert (rules["Reaction rule"] == "no reaction").all()
-    assert (rules["Average saving (s)"] == 0).all()
+    assert rules["Reaction rule"].str.startswith("no reaction: ").all()
+    assert (rules["Average saving (s)"] == "+0.00 ± 0.00").all()
+    assert any("Safety Car risk is set to 0" in i.value for i in clean.info)
 
 
 def test_pit_loss_override_reaches_the_ranking() -> None:

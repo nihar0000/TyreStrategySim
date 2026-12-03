@@ -407,9 +407,10 @@ def policy_gain_figure(rows: list[tuple[str, float, float | None, float]]) -> go
     fig.add_bar(x=labels, y=[r[1] for r in rows], name="Average saving per race")
     fig.add_bar(
         x=labels,
-        y=[0.0 if r[2] is None else r[2] for r in rows],
+        # None leaves a gap: "never reacts" must not look like "reacts and saves 0 s".
+        y=[r[2] for r in rows],
         name="Saving in races where it reacts",
-        text=[f"reacts in {r[3]:.0%}" for r in rows],
+        text=["no rule" if r[2] is None else f"reacts in {r[3]:.0%}" for r in rows],
         textposition="outside",
     )
     fig.update_layout(

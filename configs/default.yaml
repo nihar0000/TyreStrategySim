@@ -237,16 +237,28 @@ sim_offset_guard_flag_share: 0.5
 # ── Reactive Safety Car policies (Phase 6, ADR 0012) ─────────────────────────────
 # `tyresim policy` looks for a "box under the Safety Car" rule for the optimiser's
 # best plans: this many table rows (one per compound sequence), plus the real
-# baseline. Each costs one simulation of its variants (a few dozen plans), so 5
-# keeps the search well inside the simulator's 3 s budget.
+# baseline. Each costs two simulations (selection + scoring) of its variants (up to
+# about 50 plans); the policy step alone stays inside the simulator's 3 s budget
+# (tests/benchmark/test_policy_budget.py).
 sim_policy_base_plans: 5
 # Which neutralisations may trigger the reaction; each option is searched and
-# the better one kept per plan. ["SC"] reacts to Safety Cars only (the bigger
-# discount, about 40 % of a green stop); ["SC", "VSC"] also to Virtual Safety
-# Cars (a smaller discount, but far more of them in 2026).
+# the better one kept per plan. ["SC"] reacts to Safety Cars only (an SC stop
+# costs about 40 % of a green stop, an assumed value: sc_pit_loss_multiplier);
+# ["SC", "VSC"] also to Virtual Safety Cars (a VSC stop costs 57-84 % of a green
+# stop, estimated per season; more VSCs than SCs in 2026, far more than in 2024).
 sim_policy_kinds:
   - ["SC"]
   - ["SC", "VSC"]
+# A rule is kept only if, on the draws it was chosen on, it saves at least this
+# many seconds per race on average. The best of hundreds of windows always looks a
+# little faster than never reacting just by chance; 0.1 s (about 0.002 s a lap) is
+# well above that selection noise at 10,000 races and still a fraction of what a
+# triggered reaction saves (seconds).
+sim_policy_min_gain_s: 0.1
+# A kept rule is reported as "confirmed" when its saving on the independent scoring
+# races exceeds this many standard errors (about 95 % one-sided at 2): otherwise it
+# is shown as "not confirmed", i.e. not distinguishable from never reacting.
+sim_policy_confirm_z: 2.0
 
 # ── Strategy backtest (PROJECT_SPEC §9, ADR 0011) ────────────────────────────────
 # The recommendation is compared with the real plans of the top-N classified

@@ -262,6 +262,8 @@ class Settings(BaseSettings):
     sim_policy_kinds: list[list[str]] = Field(
         default_factory=lambda: [["SC"], ["SC", "VSC"]], min_length=1
     )
+    sim_policy_min_gain_s: float = Field(default=0.1, ge=0)
+    sim_policy_confirm_z: float = Field(default=2.0, gt=0)
     backtest_top_n: int = Field(default=10, ge=1)
     backtest_regret_tolerance_s: float = Field(default=5.0, gt=0)
 
@@ -333,11 +335,21 @@ class Settings(BaseSettings):
     @field_validator("sim_policy_kinds")
     @classmethod
     def _policy_kinds(cls, v: list[list[str]]) -> list[list[str]]:
-        allowed = {"SC", "VSC"}
+        # The neutralisation kinds of data.clean (NEUTRAL_SC, NEUTRAL_VSC); repeated
+        # here because config must not import the data layer.
+        allowed = ("SC", "VSC")
+        seen: set[frozenset[str]] = set()
         for option in v:
-            if not option or not set(option) <= allowed:
-                msg = f"each sim_policy_kinds option must be a non-empty subset of {allowed}"
+            if not option or not set(option) <= set(allowed) or len(set(option)) != len(option):
+                msg = (
+                    f"sim_policy_kinds option {option!r} must be a non-empty subset of "
+                    f"{list(allowed)} without repeats"
+                )
                 raise ValueError(msg)
+            if frozenset(option) in seen:
+                msg = f"sim_policy_kinds lists {option!r} twice"
+                raise ValueError(msg)
+            seen.add(frozenset(option))
         return v
 
     @field_validator("outlier_rolling_window_laps")

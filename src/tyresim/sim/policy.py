@@ -4,7 +4,8 @@ Reactive Safety Car policies: "box under the Safety Car" rules, evaluated as pol
 Plain-language why: a fixed plan ("M-28-H") stops on lap 28 whatever
 happens. A real pit wall reacts: if a Safety Car (SC) comes out on lap 22,
 the car pits *now*, because a stop while the field is neutralised costs
-roughly half a normal stop. Whether that is worth it depends on when the SC
+less (under an SC about 40 % of a normal stop, an assumed config value;
+under a VSC 57-84 %, estimated from the data). Whether that is worth it depends on when the SC
 comes: too early and the next stint gets too long for the tyre. So the
 question is not "which plan?" but "which plan, plus which reaction rule?",
 and the rule has to be judged over many simulated races, most of which have
@@ -23,23 +24,24 @@ A policy (ScPolicy) is a fixed plan plus a reaction rule:
 
 How it is evaluated without leaving the vectorised engine: within one base
 plan a policy can only ever produce a small set of fixed plans, the base or
-the base with its next stop moved to some lap t (one variant per lap). All
-variants are simulated once with the usual common random numbers, and each
-simulated race then just picks the variant its own Safety Car timeline
-leads to. Every window [a, b] can be scored from the same simulated times.
+the base with its next stop moved to some lap t (at most one variant per
+lap, where the move is legal). All variants are simulated with the usual
+common random numbers, and each simulated race then just picks the variant
+its own Safety Car timeline leads to. Every window [a, b] can be scored
+from the same simulated times.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import numpy.typing as npt
 
 from tyresim.data.clean import NEUTRAL_SC, NEUTRAL_VSC
-from tyresim.models.safety_car import SC_STATE, VSC_STATE
+from tyresim.models.safety_car import GREEN_STATE, SC_STATE, VSC_STATE
 from tyresim.sim.engine import draw_race, simulate
 from tyresim.sim.strategy import Strategy, StrategySet
 
@@ -55,10 +57,11 @@ FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
 StateArray = npt.NDArray[np.int8]
 
-POLICY_VERSION = "policy-1"
+# policy-2: minimum gain, saving SE, "confirmed", no-reaction reasons, vs fastest fixed plan.
+POLICY_VERSION = "policy-2"
 TRIGGER_KINDS: tuple[str, ...] = (NEUTRAL_SC, NEUTRAL_VSC)
 # The window is chosen on the draws of `seed` and the chosen policy is scored
-# on the draws of seed + this offset: picking the best of ~1,000 windows on
+# on the draws of seed + this offset: picking the best of hundreds of windows on
 # the same draws it is then judged on would flatter it (winner's curse).
 POLICY_SCORING_SEED_OFFSET = 1
 
@@ -123,7 +126,8 @@ def deployment_laps(state: StateArray, kinds: Collection[str]) -> BoolArray:
     a deployment; a VSC that turns into an SC is one deployment. With {SC}
     alone, a lap starts a deployment when it is SC and the lap before
     wasn't, including an SC that follows a VSC (the field is neutralised and
-    the stop is cheap either way).
+    the stop is cheap either way). With {VSC} alone, a lap starts one when
+    it is VSC and the lap before wasn't.
     """
     wanted = _kinds(kinds)
     if wanted == {NEUTRAL_SC}:
@@ -131,7 +135,7 @@ def deployment_laps(state: StateArray, kinds: Collection[str]) -> BoolArray:
     elif wanted == {NEUTRAL_VSC}:
         on = state == VSC_STATE
     else:
-        on = state != 0
+        on = state != GREEN_STATE
     prev = np.zeros_like(on)
     prev[:, 1:] = on[:, :-1]
     out: BoolArray = on & ~prev
@@ -184,8 +188,9 @@ def policy_variants(
     others are the base with its next stop moved to a lap t, one per lap at
     which that move is legal. variant_of_lap[t] (t = 0..L) is the variant a
     reaction on lap t produces, 0 where reacting is not allowed (no stop
-    left, or the moved plan would break a rule). A base that itself breaks
-    a rule (a real baseline outside the search space) gets no variants: its
+    left, the plan already stops on lap t, or the moved plan would break a
+    rule; always 0 on the last lap). A base that itself breaks a rule (a
+    real baseline outside the search space) gets no moved variants: its
     policy can never react.
     """
     variant_of_lap = np.zeros(n_laps + 1, dtype=np.int64)
@@ -243,9 +248,12 @@ class WindowChoice:
 
 
 def search_windows(
-    times: FloatArray, variant_of_lap: IntArray, next_trigger: IntArray
+    times: FloatArray,
+    variant_of_lap: IntArray,
+    next_trigger: IntArray,
+    min_gain_s: float = 0.0,
 ) -> WindowChoice:
-    """The window [a, b] with the lowest mean race time, or None if none beats the plan.
+    """The window [a, b] with the lowest mean race time, if it saves at least min_gain_s.
 
     times: (V, N) race time of every variant in every simulated race
     (row 0 = the base plan). In race n a window [a, b] runs variant
@@ -255,14 +263,19 @@ def search_windows(
     cumulative sum scores every end lap b at once. Start and end laps are
     only tried where reacting is allowed (other laps give the same windows).
     Ties keep the first window found (earliest start, then earliest end).
-    A window must be strictly faster than never reacting.
+
+    Why a minimum gain: the best of hundreds of windows is almost always a
+    little faster than never reacting just by chance. A rule must save at
+    least min_gain_s on average (strictly) to be worth a pit-wall call;
+    otherwise the result is "no reaction" (window None, delta 0).
     """
     n_laps = next_trigger.shape[1] - 2
     n = times.shape[1]
     legal = np.flatnonzero(variant_of_lap[1 : n_laps + 1] > 0) + 1
-    best = WindowChoice(None, 0.0)
+    best_window: tuple[int, int] | None = None
+    best_delta = -min_gain_s
     if legal.size == 0 or n == 0:
-        return best
+        return WindowChoice(None, 0.0)
     base = times[0]
     races = np.arange(n)
     for a in legal.tolist():
@@ -275,9 +288,9 @@ def search_windows(
         k = np.searchsorted(t[order], ends, side="right")
         means = csum[k] / n
         i = int(np.argmin(means))
-        if means[i] < best.delta_s:
-            best = WindowChoice((a, int(ends[i])), float(means[i]))
-    return best
+        if means[i] < best_delta:
+            best_window, best_delta = (a, int(ends[i])), float(means[i])
+    return WindowChoice(best_window, best_delta if best_window is not None else 0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -291,7 +304,8 @@ class PolicyStats:
     Every number except selection_delta_s comes from the scoring draws,
     independent of the draws the window was chosen on. saving = fixed plan's
     time - policy's time, race by race on the same draws (positive = the
-    policy is faster).
+    policy is faster). Standard errors are of the mean over the simulated
+    races, paired (same races), so they measure the simulation's noise.
     """
 
     policy: ScPolicy
@@ -308,10 +322,19 @@ class PolicyStats:
     policy_p90: float
     policy_cvar90: float
     saving_mean: float
+    saving_se: float
+    # The rule held up on the independent races: saving_mean > confirm_z x
+    # saving_se. None when there is no rule to confirm.
+    confirmed: bool | None
+    no_reaction_reason: str | None  # why there is no rule (None if there is one)
     trigger_rate: float  # share of races where the policy reacted
     saving_when_triggered: float | None  # mean saving over those races
     p_faster: float  # share of races where the policy beats the fixed plan
     p_slower: float  # share where it loses to it
+    # This policy against the fastest *fixed* plan among the rows, race by
+    # race: mean (policy - that fixed plan) and its paired standard error.
+    vs_best_fixed_s: float
+    vs_best_fixed_se: float
 
 
 @dataclass(frozen=True)
@@ -325,6 +348,8 @@ class PolicyResult:
     n_sims: int
     min_stint: int
     kinds_options: tuple[frozenset[str], ...]
+    min_gain_s: float
+    confirm_z: float
     rows: tuple[PolicyStats, ...]  # by policy mean time
     context: Mapping[str, Any] = field(default_factory=dict)
 
@@ -339,6 +364,8 @@ class PolicyResult:
                 "reacts": p.reacts,
                 "window": None if p.window is None else list(p.window),
                 "kinds": kinds_label(p.kinds) if p.reacts else None,
+                "no_reaction_reason": s.no_reaction_reason,
+                "confirmed": s.confirmed,
                 "n_variants": s.n_variants,
                 "selection_delta_s": _r(s.selection_delta_s),
                 "fixed_mean_s": _r(s.fixed_mean),
@@ -351,12 +378,15 @@ class PolicyResult:
                 "policy_p90_s": _r(s.policy_p90),
                 "policy_cvar90_s": _r(s.policy_cvar90),
                 "saving_mean_s": _r(s.saving_mean),
+                "saving_se_s": _r(s.saving_se),
                 "trigger_rate": _r(s.trigger_rate),
                 "saving_when_triggered_s": (
                     None if s.saving_when_triggered is None else _r(s.saving_when_triggered)
                 ),
                 "p_faster": _r(s.p_faster),
                 "p_slower": _r(s.p_slower),
+                "vs_best_fixed_s": _r(s.vs_best_fixed_s),
+                "vs_best_fixed_se_s": _r(s.vs_best_fixed_se),
             }
 
         return {
@@ -369,6 +399,8 @@ class PolicyResult:
             "scoring_seed": self.scoring_seed,
             "n_sims": self.n_sims,
             "min_stint_laps": self.min_stint,
+            "min_gain_s": self.min_gain_s,
+            "confirm_z": self.confirm_z,
             "trigger_options": [kinds_label(k) for k in self.kinds_options],
             "policies": [row(r) for r in self.rows],
             "context": dict(self.context),
@@ -387,6 +419,11 @@ def _cvar90(x: FloatArray) -> float:
     return float(x[x >= np.quantile(x, 0.9)].mean())
 
 
+def _se(x: FloatArray) -> float:
+    """Standard error of the mean of x (paired differences: the simulation noise)."""
+    return float(x.std(ddof=1) / np.sqrt(x.size))
+
+
 def base_plans(result: OptimiseResult, n: int) -> tuple[list[Strategy], Strategy | None]:
     """The plans to try reactions on: the optimiser's n best rows, plus the baseline.
 
@@ -401,6 +438,29 @@ def base_plans(result: OptimiseResult, n: int) -> tuple[list[Strategy], Strategy
     return bases, baseline
 
 
+def no_reaction_reason(
+    base: Strategy,
+    n_laps: int,
+    *,
+    min_stint: int,
+    caps: Mapping[str, int],
+    n_variants: int,
+    any_trigger: bool,
+    min_gain_s: float,
+) -> str:
+    """Why a plan ends up with no reaction rule, in words a strategist can act on."""
+    problems = base.problems(n_laps, min_stint, caps)
+    if problems:
+        return "the plan itself breaks the stint rules (" + "; ".join(problems) + ")"
+    if n_variants == 1:
+        earlier = moved(base, base.pit_laps[0] - 1) if base.pit_laps[0] > 1 else None
+        why = earlier.problems(n_laps, min_stint, caps) if earlier is not None else []
+        return "no earlier stop keeps the stints legal" + (f" ({why[0]})" if why else "")
+    if not any_trigger:
+        return "no Safety Car fell where this plan could react, in any simulated race"
+    return f"no window saved at least {min_gain_s:g} s on average"
+
+
 def evaluate_policies(
     race: RaceModel,
     bases: Sequence[Strategy],
@@ -409,18 +469,23 @@ def evaluate_policies(
     seed: int,
     min_stint: int,
     kinds_options: Sequence[Collection[str]],
+    min_gain_s: float = 0.0,
+    confirm_z: float = 2.0,
     baseline: Strategy | None = None,
     context: Mapping[str, Any] | None = None,
 ) -> PolicyResult:
     """Best reaction rule for each base plan, scored against the fixed plan.
 
     For each base plan: simulate all its variants on the selection draws
-    (seed), pick the window and trigger kinds with the lowest mean time
-    (search_windows; "no reaction" if nothing beats the plan), then simulate
-    the variants again on the scoring draws (seed + POLICY_SCORING_SEED_OFFSET)
-    and compare the chosen policy with the fixed plan race by race. Both
-    draw sets use the fitted Safety Car risk ("model"). The same draws serve
-    every base plan (common random numbers), so rows compare like with like.
+    (seed), pick the window and trigger kinds with the lowest mean time that
+    saves at least min_gain_s (search_windows; "no reaction" otherwise), then
+    simulate the variants again on the scoring draws (seed +
+    POLICY_SCORING_SEED_OFFSET) and compare the chosen policy with the fixed
+    plan race by race. A rule is "confirmed" when its saving on those
+    independent races exceeds confirm_z standard errors. Both draw sets use
+    the fitted Safety Car risk ("model"). The same draws serve every base
+    plan (common random numbers), so rows compare like with like, and each
+    row is also compared race by race with the fastest fixed plan.
     """
     if n_sims < 2:
         msg = "n_sims must be at least 2"
@@ -432,20 +497,27 @@ def evaluate_policies(
     if not options:
         msg = "kinds_options is empty"
         raise PolicyError(msg)
+    if min_gain_s < 0 or confirm_z <= 0:
+        msg = f"need min_gain_s >= 0 and confirm_z > 0, got {min_gain_s}, {confirm_z}"
+        raise PolicyError(msg)
     score_seed = seed + POLICY_SCORING_SEED_OFFSET
     select = draw_race(race, n_sims, seed)
     score = draw_race(race, n_sims, score_seed)
     races = np.arange(n_sims)
     rows: list[PolicyStats] = []
+    arrays: list[tuple[FloatArray, FloatArray]] = []  # (fixed, policy) per row, scoring draws
     for base in dict.fromkeys(bases):  # unique, in order
         vset, var = policy_variants(
             base, race.n_laps, min_stint=min_stint, caps=race.caps, compounds=race.compounds
         )
         sel_times = simulate(race, vset, select)
         choice, kinds = WindowChoice(None, 0.0), options[0]
+        any_trigger = False
         for k in options:
-            c = search_windows(sel_times, var, trigger_laps(select.state, k, var))
-            if c.window is not None and c.delta_s < choice.delta_s:
+            nxt = trigger_laps(select.state, k, var)
+            any_trigger = any_trigger or bool((nxt[:, 1] <= race.n_laps).any())
+            c = search_windows(sel_times, var, nxt, min_gain_s)
+            if c.window is not None and (choice.window is None or c.delta_s < choice.delta_s):
                 choice, kinds = c, k
         policy = ScPolicy(base, choice.window, kinds)
         times = simulate(race, vset, score)
@@ -453,6 +525,21 @@ def evaluate_policies(
         fixed, pol = times[0], times[idx, races]
         saving = fixed - pol
         hit = idx > 0
+        se = _se(saving)
+        reason = (
+            None
+            if policy.reacts
+            else no_reaction_reason(
+                base,
+                race.n_laps,
+                min_stint=min_stint,
+                caps=race.caps,
+                n_variants=len(vset),
+                any_trigger=any_trigger,
+                min_gain_s=min_gain_s,
+            )
+        )
+        arrays.append((fixed, pol))
         rows.append(
             PolicyStats(
                 policy=policy,
@@ -469,12 +556,26 @@ def evaluate_policies(
                 policy_p90=float(np.quantile(pol, 0.9)),
                 policy_cvar90=_cvar90(pol),
                 saving_mean=float(saving.mean()),
+                saving_se=se,
+                confirmed=bool(saving.mean() > confirm_z * se) if policy.reacts else None,
+                no_reaction_reason=reason,
                 trigger_rate=float(hit.mean()),
                 saving_when_triggered=float(saving[hit].mean()) if hit.any() else None,
                 p_faster=float((saving > 0).mean()),
                 p_slower=float((saving < 0).mean()),
+                vs_best_fixed_s=0.0,  # filled in below, once every row is known
+                vs_best_fixed_se=0.0,
             )
         )
+    best_fixed = arrays[min(range(len(rows)), key=lambda i: (rows[i].fixed_mean, i))][0]
+    rows = [
+        replace(
+            r,
+            vs_best_fixed_s=float((pol - best_fixed).mean()),
+            vs_best_fixed_se=_se(pol - best_fixed),
+        )
+        for r, (_, pol) in zip(rows, arrays, strict=True)
+    ]
     rows.sort(key=lambda s: (s.policy_mean, s.policy.base.label))
     return PolicyResult(
         season=race.season,
@@ -486,6 +587,8 @@ def evaluate_policies(
         n_sims=n_sims,
         min_stint=min_stint,
         kinds_options=options,
+        min_gain_s=min_gain_s,
+        confirm_z=confirm_z,
         rows=tuple(rows),
         context=dict(context or {}),
     )

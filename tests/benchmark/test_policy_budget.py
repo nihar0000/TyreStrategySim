@@ -4,7 +4,8 @@
 finish within the simulator's 3 s budget (PROJECT_SPEC §8). A plain timing
 test rather than a pytest-benchmark one: it runs in the ordinary test job
 and isn't part of the >30 % regression gate, whose baseline holds only the
-engine benchmark (about 0.7 s here on a laptop, so the margin is wide).
+engine benchmark. The policy search itself takes about 0.7 s on the owner's
+laptop (this synthetic race, optimiser not included), so the margin is wide.
 """
 
 from __future__ import annotations

@@ -301,7 +301,7 @@ class TestEvaluatePolicies:
         import json
 
         d = json.loads(res.to_json())
-        assert d["version"] == "policy-1"
+        assert d["version"] == "policy-2"
         assert d["trigger_options"] == ["SC", "SC/VSC"]
         assert [p["plan"] for p in d["policies"]] == [r.policy.base.label for r in res.rows]
 
@@ -332,7 +332,8 @@ class TestReport:
         assert "30 laps, 500 simulated races, median car" in text
         assert "independent draws (seed 2)" in text
         assert "H-14-M (baseline)" in text
-        assert "upper bound" in text
+        assert "likely optimistic" in text
+        assert any(line.startswith("Fastest") for line in text.splitlines())  # terminal verdict
         text.encode("ascii")  # prints on any console
         md = policy_markdown(res, race)
         assert md.startswith("# Safety Car reactions: 2024 R1")
@@ -380,10 +381,11 @@ class TestBasePlans:
 
 
 class TestSummaryLine:
-    def test_same_plan_and_different_plan(self) -> None:
-        from dataclasses import replace
+    """Every branch of the verdict, on hand-set numbers, word for word."""
 
-        from tyresim.eval.policy_report import summary_line
+    @staticmethod
+    def _rows() -> tuple[object, object, object]:
+        from dataclasses import replace
 
         race = _race(sc_rate=0.04, vsc_rate=0.03)
         res = evaluate_policies(
@@ -394,11 +396,241 @@ class TestSummaryLine:
             min_stint=5,
             kinds_options=[{"SC"}],
         )
-        a, b = res.rows
-        same = replace(res, rows=(replace(a, fixed_mean=a.fixed_mean - 100), b))
-        assert summary_line(same).startswith(f"Fastest plan: {a.policy.base.label};")
-        other = replace(res, rows=(a, replace(b, fixed_mean=a.fixed_mean - 100)))
-        line = summary_line(other)
-        assert line.startswith(f"Fastest fixed plan: {b.policy.base.label}.")
-        assert a.policy.label in line
+        a, b = (r for r in res.rows)
+        base = {"saving_se": 0.1, "vs_best_fixed_se": 0.1}
+        a = replace(a, **base)
+        b = replace(b, **base)
+        return res, a, b
+
+    def test_fastest_plan_keeps_its_confirmed_rule(self) -> None:
+        from dataclasses import replace
+
+        from tyresim.eval.policy_report import summary_line
+
+        res, a, b = self._rows()
+        a = replace(
+            a,
+            fixed_mean=5000.0,
+            policy_mean=4997.0,
+            saving_mean=3.0,
+            confirmed=True,
+            vs_best_fixed_s=-3.0,
+        )
+        b = replace(b, fixed_mean=5001.0, policy_mean=5001.0, confirmed=None, vs_best_fixed_s=1.0)
+        line = summary_line(replace(res, rows=(a, b)))
+        assert line == (
+            f"Fastest plan: {a.policy.base.label}; its rule ({a.policy.rule}) saves "
+            "3.00 +/- 0.10 s on average."
+        )
+
+    def test_another_plan_with_a_rule_is_clearly_faster(self) -> None:
+        from dataclasses import replace
+
+        from tyresim.eval.policy_report import summary_line
+
+        res, a, b = self._rows()
+        a = replace(a, fixed_mean=5001.0, policy_mean=4998.0, confirmed=True, vs_best_fixed_s=-2.0)
+        b = replace(b, fixed_mean=5000.0, policy_mean=5000.0, confirmed=None, vs_best_fixed_s=0.0)
+        line = summary_line(replace(res, rows=(a, b)))
+        assert line == (
+            f"Fastest fixed plan: {b.policy.base.label}. With a reaction rule, "
+            f"{a.policy.label} is faster by 2.00 +/- 0.10 s."
+        )
+
+    def test_rules_inside_the_noise_are_never_wins(self) -> None:
+        from dataclasses import replace
+
+        from tyresim.eval.policy_report import summary_line
+
+        res, a, b = self._rows()
+        # a's rule beats the fastest fixed plan by 0.15 s: less than 2 SE (0.2 s).
+        a = replace(
+            a, fixed_mean=5001.0, policy_mean=4999.85, confirmed=True, vs_best_fixed_s=-0.15
+        )
+        b = replace(
+            b,
+            fixed_mean=5000.0,
+            policy_mean=5000.05,
+            saving_mean=-0.05,
+            confirmed=False,
+            vs_best_fixed_s=0.05,
+        )
+        line = summary_line(replace(res, rows=(a, b)))
+        assert line.startswith(
+            f"Fastest fixed plan: {b.policy.base.label}; no reaction rule is clearly faster"
+        )
+        assert "is not confirmed: saves -0.05 +/- 0.10 s" in line
+
+    def test_fastest_plan_without_a_rule_says_why(self) -> None:
+        from dataclasses import replace
+
+        from tyresim.eval.policy_report import summary_line
+        from tyresim.sim.policy import ScPolicy
+
+        res, a, b = self._rows()
+        a = replace(
+            a,
+            policy=ScPolicy(a.policy.base, None, frozenset({"SC"})),
+            fixed_mean=5000.0,
+            policy_mean=5000.0,
+            confirmed=None,
+            no_reaction_reason="no earlier stop keeps the stints legal",
+            vs_best_fixed_s=0.0,
+        )
+        b = replace(b, fixed_mean=5002.0, policy_mean=5002.0, confirmed=None, vs_best_fixed_s=2.0)
+        line = summary_line(replace(res, rows=(a, b)))
+        assert line == (
+            f"Fastest fixed plan: {a.policy.base.label}; no reaction rule is clearly faster "
+            "(no reaction: no earlier stop keeps the stints legal)."
+        )
         assert summary_line(replace(res, rows=())) == "No plans evaluated."
+
+
+class TestChoicesAndReasons:
+    def test_vsc_only_race_picks_the_vsc_trigger(self) -> None:
+        race = _race(sc_rate=0.0, p_lap1=0.0, vsc_rate=0.05, vsc_mult=0.3)
+        res = evaluate_policies(
+            race,
+            [Strategy.parse("M-15-H")],
+            n_sims=2000,
+            seed=3,
+            min_stint=5,
+            kinds_options=[{"SC"}, {"SC", "VSC"}],
+        )
+        (row,) = res.rows
+        assert row.policy.reacts
+        assert row.policy.kinds == frozenset({"SC", "VSC"})
+
+    def test_cheap_sc_and_full_price_vsc_picks_sc_only(self) -> None:
+        # Reacting to a VSC buys nothing (full-price stop) and uses up the one
+        # reaction: the SC-only trigger must win.
+        race = _race(sc_rate=0.03, vsc_rate=0.08, sc_mult=0.3, vsc_mult=1.0)
+        res = evaluate_policies(
+            race,
+            [Strategy.parse("M-15-H")],
+            n_sims=3000,
+            seed=5,
+            min_stint=5,
+            kinds_options=[{"SC", "VSC"}, {"SC"}],
+        )
+        (row,) = res.rows
+        assert row.policy.kinds == frozenset({"SC"})
+
+    def test_deterministic_race_window_stops_where_the_plan_already_gets_the_sc(self) -> None:
+        # No noise, an SC stop at 40 % and every Safety Car 4 laps long. M-15-H
+        # may react on laps 5..14, but an SC that starts on lap 12-14 is still
+        # out on lap 15, when the fixed plan stops anyway: it already gets the
+        # cheap stop, and reacting only lengthens the hard stint. So the best
+        # window ends on lap 15 - 4 = 11.
+        race = _race(sc_rate=0.04, vsc_rate=0.0, sc_mult=0.4, sc_durations=(4,))
+        res = evaluate_policies(
+            race,
+            [Strategy.parse("M-15-H")],
+            n_sims=2000,
+            seed=9,
+            min_stint=5,
+            kinds_options=[{"SC"}],
+        )
+        (row,) = res.rows
+        assert row.policy.window is not None
+        assert row.policy.window[0] >= 5
+        assert row.policy.window[1] == 11
+        assert row.confirmed is True
+        assert row.saving_se > 0
+
+    def test_rows_are_sorted_by_policy_mean(self) -> None:
+        race = _race(sc_rate=0.04, vsc_rate=0.03)
+        res = evaluate_policies(
+            race,
+            [Strategy.parse(x) for x in ("H-14-M", "M-15-H", "M-10-H")],
+            n_sims=1000,
+            seed=2,
+            min_stint=5,
+            kinds_options=[{"SC"}],
+        )
+        means = [r.policy_mean for r in res.rows]
+        assert means == sorted(means)
+        fastest_fixed = min(r.fixed_mean for r in res.rows)
+        for r in res.rows:
+            assert r.vs_best_fixed_s == pytest.approx(r.policy_mean - fastest_fixed)
+
+    def test_min_gain_drops_noise_level_rules(self) -> None:
+        race = _race(sc_rate=0.04, vsc_rate=0.03, sc_mult=0.95, vsc_mult=0.95)
+        kw = {"n_sims": 1000, "seed": 4, "min_stint": 5, "kinds_options": [{"SC"}, {"SC", "VSC"}]}
+        loose = evaluate_policies(race, [Strategy.parse("M-15-H")], min_gain_s=0.0, **kw).rows[0]
+        strict = evaluate_policies(race, [Strategy.parse("M-15-H")], min_gain_s=5.0, **kw).rows[0]
+        assert not strict.policy.reacts
+        assert strict.no_reaction_reason == "no window saved at least 5 s on average"
+        if loose.policy.reacts:
+            assert -5.0 < loose.selection_delta_s < 0.0
+
+    def test_no_reaction_reasons(self) -> None:
+        from tyresim.sim.policy import no_reaction_reason
+
+        caps = {H: 20, M: 25}
+        kw = {"min_stint": 5, "caps": caps, "min_gain_s": 0.1}
+        broken = no_reaction_reason(
+            Strategy.parse("M-3-H"), 30, n_variants=1, any_trigger=True, **kw
+        )
+        assert broken.startswith("the plan itself breaks the stint rules (MEDIUM stint of 3")
+        stuck = no_reaction_reason(
+            Strategy.parse("M-10-H"), 30, n_variants=1, any_trigger=True, **kw
+        )  # HARD already at its cap of 20
+        assert stuck == "no earlier stop keeps the stints legal (HARD stint of 21 laps (> cap 20))"
+        quiet = no_reaction_reason(
+            Strategy.parse("M-15-H"), 30, n_variants=5, any_trigger=False, **kw
+        )
+        assert quiet.startswith("no Safety Car fell where this plan could react")
+        assert (
+            no_reaction_reason(Strategy.parse("M-15-H"), 30, n_variants=5, any_trigger=True, **kw)
+            == "no window saved at least 0.1 s on average"
+        )
+
+    def test_reasons_reach_the_rows(self) -> None:
+        race = _race(sc_rate=0.0, vsc_rate=0.0, p_lap1=0.0)
+        res = evaluate_policies(
+            race,
+            [Strategy.parse("M-15-H")],
+            n_sims=200,
+            seed=1,
+            min_stint=5,
+            kinds_options=[{"SC"}],
+        )
+        assert res.rows[0].no_reaction_reason.startswith("no Safety Car fell")
+
+    def test_bad_thresholds(self) -> None:
+        with pytest.raises(PolicyError):
+            evaluate_policies(
+                _race(),
+                [Strategy.parse("M-15-H")],
+                n_sims=50,
+                seed=1,
+                min_stint=5,
+                kinds_options=[{"SC"}],
+                min_gain_s=-1.0,
+            )
+        with pytest.raises(PolicyError):
+            evaluate_policies(
+                _race(),
+                [Strategy.parse("M-15-H")],
+                n_sims=50,
+                seed=1,
+                min_stint=5,
+                kinds_options=[{"SC"}],
+                confirm_z=0.0,
+            )
+
+    def test_a_bigger_pit_loss_makes_reacting_worth_more(self) -> None:
+        # The app's pit-loss override must reach the policy evaluation: with
+        # dearer stops, the Safety Car discount (and the saving) grows.
+        from tyresim.app_data import with_overrides
+
+        race = _race(sc_rate=0.04, vsc_rate=0.0, sc_mult=0.4)
+        kw = {"n_sims": 1000, "seed": 6, "min_stint": 5, "kinds_options": [{"SC"}]}
+        cheap = evaluate_policies(
+            with_overrides(race, pit_loss_s=12.0), [Strategy.parse("M-15-H")], **kw
+        )
+        dear = evaluate_policies(
+            with_overrides(race, pit_loss_s=35.0), [Strategy.parse("M-15-H")], **kw
+        )
+        assert dear.rows[0].saving_when_triggered > cheap.rows[0].saving_when_triggered + 5.0

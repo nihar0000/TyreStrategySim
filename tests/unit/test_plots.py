@@ -71,5 +71,5 @@ def test_policy_gain_figure() -> None:
     avg, when = fig.data
     assert list(avg.x) == ["M-28-H", "S-20-H"]
     assert list(avg.y) == [0.9, 0.0]
-    assert list(when.y) == [4.2, 0.0]  # never reacted: drawn as 0, not missing
-    assert list(when.text) == ["reacts in 21%", "reacts in 0%"]
+    assert list(when.y) == [4.2, None]  # never reacts: a gap, not a 0 s bar
+    assert list(when.text) == ["reacts in 21%", "no rule"]

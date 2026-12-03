@@ -340,15 +340,20 @@ def test_policy_prints_reactions_and_writes_only_with_out(fitted: str, workdir: 
     assert "Reaction rule" in result.output and "Saving if reacts" in result.output
     path = out_dir / "r01.json"
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["version"] == "policy-1"
+    assert data["version"] == "policy-2"
+    assert data["min_gain_s"] == 0.1 and data["confirm_z"] == 2.0
+    assert "baseline_note" in data["context"] and data["context"]["base_plans"] == 3
     assert data["seed"] == 42 and data["scoring_seed"] == 43 and data["n_sims"] == 300
     assert data["trigger_options"] == ["SC", "SC/VSC"]
     plans = [p["plan"] for p in data["policies"]]
-    assert 2 <= len(plans) <= 4  # 3 best plans + the baseline, if it isn't one of them
+    assert 2 <= len(plans) <= 4  # up to 3 best plans + the baseline, if it isn't one of them
     assert sum(p["is_baseline"] for p in data["policies"]) == 1
     for p in data["policies"]:
         if p["reacts"]:
             assert p["window"][0] <= p["window"][1]
+            assert p["confirmed"] in (True, False) and p["no_reaction_reason"] is None
+        else:
+            assert p["confirmed"] is None and p["no_reaction_reason"]
         assert p["policy_mean_s"] == pytest.approx(p["fixed_mean_s"] - p["saving_mean_s"], abs=0.01)
     first = path.read_bytes()
     again = runner.invoke(app, argv, env=_env(workdir))

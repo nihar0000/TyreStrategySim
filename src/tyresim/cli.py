@@ -708,10 +708,11 @@ def policy(
 ) -> None:
     """Reactive Safety Car policies: should the best plans box under a Safety Car?
 
-    Runs the optimiser (default settings), then for each of its best plans
-    (one per compound sequence) plus the real baseline, finds the reaction
-    window and trigger (SC, or SC/VSC) that saves the most time, and scores
-    it against the fixed plan on independent simulated races. With default
+    Runs the optimiser (same seed and simulated races), then for each of its
+    best plans (one per compound sequence) plus the real baseline, finds the
+    reaction window and trigger (SC, or SC/VSC) that saves the most time (at
+    least sim_policy_min_gain_s), and scores it against the fixed plan on
+    independent simulated races, with standard errors. With default
     settings it writes reports/policy/<season>/rNN.{json,md}; a run with any
     override (--n-sims, --seed, --base) writes only with --out. Uses only
     saved artifacts (run `tyresim fit` first).
@@ -723,6 +724,7 @@ def policy(
     from tyresim.sim.optimise import optimise as run_optimise
     from tyresim.sim.policy import PolicyError, base_plans, evaluate_policies
     from tyresim.sim.race import RaceModelError, load_race_model
+    from tyresim.sim.strategy import StrategyError
 
     cfg, log = _start("policy")
     try:
@@ -746,6 +748,11 @@ def policy(
             table_rows=n_base,
             context=context,
         )
+        if len(opt.rows) < n_base:
+            typer.echo(
+                f"Only {len(opt.rows)} compound sequences survived the optimiser's screen; "
+                f"evaluating {len(opt.rows)} plans (asked for {n_base})."
+            )
         bases, baseline = base_plans(opt, n_base)
         result = evaluate_policies(
             race,
@@ -754,10 +761,13 @@ def policy(
             seed=used_seed,
             min_stint=cfg.sim_min_stint_laps,
             kinds_options=cfg.sim_policy_kinds,
+            min_gain_s=cfg.sim_policy_min_gain_s,
+            confirm_z=cfg.sim_policy_confirm_z,
             baseline=baseline,
-            context={**context, "base_plans": n_base},
+            context={**context, "base_plans": n_base, "baseline_note": opt.baseline_note},
         )
-    except (OptimiseError, SimulationError, PolicyError) as exc:
+    except (OptimiseError, SimulationError, PolicyError, StrategyError) as exc:
+        log.error("policy_failed", season=season, round=race.round, seed=used_seed, error=str(exc))
         _fail(str(exc))
     log.info("policies", season=season, round=race.round, seed=used_seed, plans=len(result.rows))
     _log_flags(log, race.flags, season, race.round)

@@ -337,3 +337,21 @@ class TestConfigHash:
 
     def test_hash_is_16_chars(self) -> None:
         assert len(Settings().config_hash()) == 16
+
+
+def test_policy_gain_and_confirmation_defaults_and_bounds() -> None:
+    s = Settings()
+    assert s.sim_policy_min_gain_s == 0.1
+    assert s.sim_policy_confirm_z == 2.0
+    with pytest.raises(ValidationError):
+        Settings(sim_policy_min_gain_s=-0.1)
+    with pytest.raises(ValidationError):
+        Settings(sim_policy_confirm_z=0.0)
+
+
+@pytest.mark.parametrize(
+    "kinds", [[["SC"], ["SC"]], [["SC", "SC"]], [["SC", "VSC"], ["VSC", "SC"]]]
+)
+def test_policy_kinds_reject_repeats(kinds: list[list[str]]) -> None:
+    with pytest.raises(ValidationError, match="sim_policy_kinds"):
+        Settings(sim_policy_kinds=kinds)
