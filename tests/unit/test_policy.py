@@ -342,3 +342,27 @@ class TestReport:
             kinds_options=[{"SC"}],
         )
         assert "no reaction" in policy_text(res, race)
+
+
+class TestBasePlans:
+    def test_best_rows_plus_baseline_once(self) -> None:
+        from tyresim.sim.optimise import optimise
+        from tyresim.sim.policy import base_plans
+
+        race = _race(sc_rate=0.02, baseline=Strategy.parse("M-12-H"))
+        opt = optimise(
+            race,
+            n_sims=200,
+            seed=1,
+            max_stops=2,
+            min_stint=5,
+            n_top=20,
+            per_family=2,
+            window_tolerance_s=1.0,
+            table_rows=10,
+        )
+        bases, baseline = base_plans(opt, 2)
+        assert bases[:2] == [r.strategy for r in opt.rows[:2]]
+        assert baseline == Strategy.parse("M-12-H")
+        assert bases.count(baseline) == 1
+        assert len(bases) == (2 if baseline in bases[:2] else 3)

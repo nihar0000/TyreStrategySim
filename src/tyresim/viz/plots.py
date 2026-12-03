@@ -392,3 +392,31 @@ def sc_sensitivity_figure(rows: list[tuple[str, float, float, float]]) -> go.Fig
         legend={"orientation": "h", "y": -0.2},
     )
     return fig
+
+
+def policy_gain_figure(rows: list[tuple[str, float, float | None, float]]) -> go.Figure:
+    """What a "box under the Safety Car" rule buys each plan (Phase 6).
+
+    rows: (plan label, mean saving per race, mean saving in the races where
+    the rule fired or None, share of races where it fired). Two bars per
+    plan, because the average over all races is small (most races have no
+    Safety Car in the window) even when a reaction is worth seconds.
+    """
+    labels = [r[0] for r in rows]
+    fig = go.Figure()
+    fig.add_bar(x=labels, y=[r[1] for r in rows], name="Average saving per race")
+    fig.add_bar(
+        x=labels,
+        y=[0.0 if r[2] is None else r[2] for r in rows],
+        name="Saving in races where it reacts",
+        text=[f"reacts in {r[3]:.0%}" for r in rows],
+        textposition="outside",
+    )
+    fig.update_layout(
+        title="Boxing under a Safety Car: seconds saved vs the fixed plan",
+        barmode="group",
+        yaxis_title="Seconds saved (positive = faster)",
+        template="plotly_white",
+        legend={"orientation": "h", "y": -0.2},
+    )
+    return fig

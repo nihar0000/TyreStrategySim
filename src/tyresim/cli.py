@@ -721,7 +721,7 @@ def policy(
     from tyresim.sim.engine import SimulationError
     from tyresim.sim.optimise import OptimiseError, race_context
     from tyresim.sim.optimise import optimise as run_optimise
-    from tyresim.sim.policy import PolicyError, evaluate_policies
+    from tyresim.sim.policy import PolicyError, base_plans, evaluate_policies
     from tyresim.sim.race import RaceModelError, load_race_model
 
     cfg, log = _start("policy")
@@ -746,10 +746,7 @@ def policy(
             table_rows=n_base,
             context=context,
         )
-        bases = [r.strategy for r in opt.rows]
-        baseline = opt.baseline.strategy if opt.baseline is not None else None
-        if baseline is not None:
-            bases.append(baseline)
+        bases, baseline = base_plans(opt, n_base)
         result = evaluate_policies(
             race,
             bases,

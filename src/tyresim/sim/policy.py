@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
 
     from tyresim.sim.engine import RaceDraws
+    from tyresim.sim.optimise import OptimiseResult
     from tyresim.sim.race import RaceModel
 
 IntArray = npt.NDArray[np.int64]
@@ -378,6 +379,20 @@ def _r(x: float) -> float:
 def _cvar90(x: FloatArray) -> float:
     """Mean of the worst 10 % of race times (the bad-luck case), as in the optimiser."""
     return float(x[x >= np.quantile(x, 0.9)].mean())
+
+
+def base_plans(result: OptimiseResult, n: int) -> tuple[list[Strategy], Strategy | None]:
+    """The plans to try reactions on: the optimiser's n best rows, plus the baseline.
+
+    Rows are one per compound sequence (the best of each), so the reactions
+    are tried on genuinely different plans. The real baseline is added when
+    it isn't already one of them, so "what teams did" gets a reaction rule too.
+    """
+    bases = [r.strategy for r in result.rows[:n]]
+    baseline = None if result.baseline is None else result.baseline.strategy
+    if baseline is not None and baseline not in bases:
+        bases.append(baseline)
+    return bases, baseline
 
 
 def evaluate_policies(
