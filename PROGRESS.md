@@ -207,7 +207,7 @@ Plan approved 2026-11-23 (owner decisions: curated C-number file; build on 2024,
 | Within race: beats previous race (≥ 5 stints) | 15/15 | 11/15 | 11/14 |
 | GBM on residuals beats structured | 10/20 | 10/20 | 6/17 |
 | Across races: LORO / forward chaining beat constant pace | 6/20, 6/18 | 5/20, 8/19 | 6/17, 7/16 |
-| Predictive interval coverage (target 80 %) | 68 % | 68 % | 77 % |
+| Predictive interval coverage (target 80 %) | 68 % | 68 % | 75 % (77 % before the 2026 restart-lap fix, see Phase 3) |
 | Softer degrades faster (compound pairs) | 19/25 | 17/23 | 13/26 |
 
 - **2024 Monaco is now not fitted:** only 178 of 1,000 bootstrap resamples could separate
@@ -224,7 +224,7 @@ Plan approved 2026-11-23 (owner decisions: curated C-number file; build on 2024,
 
 ### Next
 - Open the Phase 2 PR (`feat/phase2-degradation` → `main`) and merge it after review.
-- Then plan Phase 3 (pit loss, Safety Car model, simulator) in plan mode.
+- Phase 3: see below.
 
 ### Decisions
 - 📝 One artifact per season × race holds all compounds (joint γ, correlated draws) (ADR 0005).
@@ -241,5 +241,111 @@ Plan approved 2026-11-23 (owner decisions: curated C-number file; build on 2024,
 - 📝 Owner, 2026-11-23: the 2026 "softer not faster" result is real; degradation is treated as
   circuit-specific (new circuits: season-pooled slope with τ² added, Phase 3).
 
-## Phases 3–6
+## Phase 3: Pit loss, Safety Car model, simulator (2026-11-24, branch `feat/phase3-simulator`)
+
+Plan approved 2026-11-24. Branched from `feat/phase2-degradation` because the Phase 2 PR isn't
+open yet (no `gh` here): open the Phase 2 PR on GitHub first; the Phase 3 PR then targets `main`.
+
+Owner decisions: SC/VSC risk pools a venue across seasons (hand-curated venue key, ADR 0008);
+thin compounds are left out of the strategy search; new-circuit forecasting moves to Phase 6; the
+soft-tyre bias (below) is documented now and measured/fixed in Phase 4; the 2026 restart-lap bug
+is fixed with a full 2026 degradation refit.
+
+### Done ✅
+- ✅ Config: venue key per race (`configs/circuits.yaml`, replaces the unused pit-lane priors) and
+  Phase 3 settings, each commented; `sc_prior_alpha/beta` removed (`5e81f71`).
+- ✅ Typed SC / VSC / red-flag periods from race control (`cb2cd6c`).
+- ✅ **Real-data fix (`c8b759c`, refit `3018787`)**: 2026 race control sends red flags as "RED FLAG -
+  RACE SUSPENDED" with no flag=RED, and a standing restart after a formation lap left five
+  143–165 s laps clean at 2026 Monaco (in its degradation fit). Both fixed; re-cleaning all 68 races
+  changes exactly those 5 laps. 2026 refitted: Monaco CV MAE 1.64 → 1.15 s; headline counts
+  unchanged; predictive coverage 77 % → 75 %.
+- ✅ Race facts per race: distance, real strategies, baseline, stint caps, SC events (`55931d7`).
+- ✅ Pit-loss model (`c7bdf75`): green stops against the degradation model's laps (ADR 0009); SC/VSC
+  stops to the end of the neutralisation against cars that stayed out; per-race core with the
+  median's SE; season slow-stop tail and VSC multiplier from data, leaving the race out.
+- ✅ Safety Car model (`82ca4b3`): per-season rates × venue relative risk, lap-1 bump, durations,
+  lap-time factors; vectorised timelines with model / off / forced modes.
+- ✅ `tyresim fit --models race,deg,pit` and the strategy-inputs report (`55e842c`).
+- ✅ Strategy generator (`1aebeeb`), race model + CRN engine + benchmark (`73c031d`), two-stage
+  optimiser (`9578036`), `tyresim simulate` / `tyresim optimise` (`19193cc`).
+- ✅ Docs (`d99726c`): methodology §3–6, ADRs 0006 (CRN), 0007 (two-stage optimiser), 0008 (venue
+  SC history), 0009 (pit-loss reference); data dictionary; CLAUDE.md commands.
+- ✅ Artifacts (`e589c66`): race facts and pit loss for 2024–2026; optimiser reports for every
+  usable 2026 race (`reports/strategy/2026/`).
+
+### Phase 3 acceptance (PROJECT_SPEC §12)
+- ✅ Benchmark under budget: 10k sims × 20 plans × 70 laps in 0.26 s (budget 3 s); CI job added.
+- ✅ Property tests pass: monotone in pit loss and in degradation, CRN independence from the plan
+  set and order, every generated plan legal, timelines inside the race.
+- ✅ `tyresim optimise --season 2026 --circuit japan` prints a ranked table with P10/P50/P90,
+  CVaR-90, P(beats baseline), SC sensitivity and pit windows (7 s end to end).
+
+### Results (from the pipeline runs)
+- Pit loss: usable models for 18/20 races (2024; Saudi Arabia and Qatar), 20/20 (2025), 14/17
+  (2026; Monza, Baku, Las Vegas): the others had < 5 measurable green stops. 20 implausible green
+  stops (garage visits, mis-timed laps) were dropped after QA. Same venue across seasons agrees
+  within ~1 s (Bahrain 24.5/24.2 s, COTA 21.5/21.5/21.6 s); correlation with OpenF1 lane time per
+  stop 0.80 (2024), 0.78 (2025), 0.58 (2026). Slow stops 9–11 % per season. VSC multiplier from
+  data 0.70 / 0.57 / 0.82; SC multiplier on config 0.4 (lap-time measurement unstable: season
+  medians 0.28 / 0.67 / 0.90).
+- Safety Cars: P(any SC/VSC) ~0.5–0.6 per 2024 race, ~0.7–0.9 in 2026 (24 VSCs vs 7 in 2024).
+- 2026 optimiser vs the real baseline: 11 of 14 recommendations are one-stops; within 1 s at 5 of
+  13 races with a baseline (Belgium, Madrid and Singapore identical), 2.5–8 s at 4, 11–45 s at 4
+  (all soft-heavy). Example reports for 2024 Monza (r16) and 2025 Bahrain (r04) are committed.
+
+### Known issues / debt
+- **Soft bias (owner-reviewed, to fix in Phase 4):** where the soft is fitted, the optimiser
+  prefers soft-heavy plans (2025 Bahrain +31 s vs the real plan, 2026 Barcelona +45 s, pinned
+  on the soft stint cap). Cause: noisy, sometimes unphysical per-race compound offsets (2025 Bahrain:
+  fresh MEDIUM fitted 0.42 s/lap slower than fresh HARD). Plan: pool compound offsets by C-number
+  and add physical-order checks; judge on backtest regret.
+- OpenF1 stint boundaries are a lap off at 11 of 68 races. The strategy models repair them
+  (snap to the out-lap marker), but the degradation features still read the stint table, so tyre
+  ages after a stop can be one lap off at those races (Phase 2 refit needed to fix).
+- Phase 4 needs finishing order (top-10 finishers), which isn't ingested: one Jolpica results
+  request per round.
+- Benchmark regression gate (> 30 %) needs a baseline from the CI runner: commit the first CI
+  `benchmark.json` and enable `--benchmark-compare-fail=mean:30%`.
+- Not modelled: used sets, tyre allocation, red-flag free tyre change, traffic, standing start.
+
+### Decisions
+- 📝 Stops come from the real strategies (out-lap anchored), not `/pit`; `/pit` is used for lane time.
+- 📝 A stop's kind is its in-lap status; green in-lap + neutralised out-lap is left out.
+- 📝 `pit_min_green_stops` = 5, with the median's standard error sampled in every simulated race.
+- 📝 Season-level pit and SC numbers are never saved; they are recomputed from per-race artifacts
+  so they can always leave the target race out.
+- 📝 The table adds the paired gap to the best plan (P10..P90) and P(beats best), because absolute
+  race-time spread is dominated by Safety Cars that hit every plan alike.
+
+### QA
+- qa-engineer: PASS WITH ISSUES. 1 MAJOR (implausible single green stops, e.g. a 1091 s garage visit
+  at 2026 Australia, entered the pit-loss spread; 3.4 % of its simulated stops cost 0 s) fixed with
+  a per-stop plausibility gate and a core spread from non-slow stops. Minors fixed: > 3-stop plans
+  rejected, stale pit artifacts refused, one P(any SC) formula, windows labelled per stop; the
+  pooled-slope offset and timeline overlap documented. The benchmark regression gate stays open.
+- qa-engineer re-run: PASS WITH ISSUES (minor only). Its three minors were fixed too: a race's
+  pit-loss median outside 10–40 s is refused, pit models built with another version or slow-stop
+  threshold are refused, and pit artifacts are now version "pit-2". Final: 753+ tests pass,
+  coverage models/ + sim/ 96 %, ruff and mypy clean.
+
+### PR review (`/pr-review-toolkit:review-pr`, 5 agents: code, tests, silent failures, comments, types)
+- Critical, fixed: the baseline row published placeholder zeros (gap, ranks, P(beats best)); stale or
+  wrong numbers in docs and comments (SC medians, venue table, 2026 neutralisation counts, the soft
+  bias range, the Monaco/Singapore SC claim, the Japan baseline win rate).
+- Important, fixed: NaN can't become a ranking; pit artifacts are tied to the race facts too and
+  race-facts version / current config are checked; refused pit models no longer feed other races;
+  `optimise` writes the canonical report only with default settings and records the search
+  settings; compounds without a usable cap are excluded with a reason; the baseline uses
+  confirmed stops (race-facts-2); out-of-range VSC share and SC lap factors fall back to config;
+  simulate logs its seed and flags; clock() never prints 60 s; 7 surviving mutants now killed.
+- Deferred (latent, 0 cases in current data): unplaceable-lap status, unknown tyre age, lap-1
+  default for unplaceable periods, forced SC without history, season-deg provenance hash,
+  RaceDraws fingerprint, Literal kinds.
+
+### Next
+- Open the Phase 2 PR, then the Phase 3 PR.
+- Plan Phase 4 (backtest, finishing order, soft-bias fix) in plan mode.
+
+## Phases 4–6
 (not started)

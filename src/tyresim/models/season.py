@@ -134,6 +134,27 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
+def matching_round(clean_files: list[Path], season: int, circuit: str) -> int:
+    """The one round whose race `--circuit` names (round number or part of the name).
+
+    Raises SeasonFitError if the query is empty or matches no race or more
+    than one.
+    """
+    if not circuit.strip():
+        msg = "--circuit can't be empty"
+        raise SeasonFitError(msg)
+    names = {int(f.parent.name[1:]): str(read_parquet(f)["race_name"].iloc[0]) for f in clean_files}
+    hits = [r for r, n in names.items() if matches_circuit(n, r, circuit)]
+    if not hits:
+        msg = f"no {season} race matches --circuit {circuit!r}"
+        raise SeasonFitError(msg)
+    if len(hits) > 1:
+        options = ", ".join(f"R{r} {names[r]}" for r in hits)
+        msg = f"--circuit {circuit!r} matches several races ({options}); be more specific"
+        raise SeasonFitError(msg)
+    return hits[0]
+
+
 def fit_season(
     season: int, cfg: Settings, log: structlog.BoundLogger, circuit: str | None = None
 ) -> SeasonFitResult:
@@ -167,18 +188,7 @@ def fit_season(
     # even if the working tree changes while the run is going.
     code_version = git_sha()
 
-    if circuit is not None:
-        names = {
-            int(f.parent.name[1:]): str(read_parquet(f)["race_name"].iloc[0]) for f in clean_files
-        }
-        hits = [r for r, n in names.items() if matches_circuit(n, r, circuit)]
-        if not hits:
-            msg = f"no {season} race matches --circuit {circuit!r}"
-            raise SeasonFitError(msg)
-        if len(hits) > 1:
-            options = ", ".join(f"R{r} {names[r]}" for r in hits)
-            msg = f"--circuit {circuit!r} matches several races ({options}); be more specific"
-            raise SeasonFitError(msg)
+    target = matching_round(clean_files, season, circuit) if circuit is not None else None
 
     result = SeasonFitResult(season)
     result.not_ingested = {
@@ -188,7 +198,7 @@ def fit_season(
         round_num = int(path.parent.name[1:])
         clean = read_parquet(clean_laps_path(cfg.data_dir, season, round_num))
         race_name = str(clean["race_name"].iloc[0])
-        if circuit is not None and not matches_circuit(race_name, round_num, circuit):
+        if target is not None and round_num != target:
             continue
         stints = read_parquet(raw_table_path(cfg.data_dir, season, round_num, "stints"))
         try:

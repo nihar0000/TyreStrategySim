@@ -1,0 +1,24 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "2c42a10fab6827d7",
+  "flags": [],
+  "git_sha": "041c0ca3",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 22.57505,
+    "green_q1_s": 20.727233,
+    "green_q3_s": 23.401698,
+    "n_green": 16.0
+  },
+  "model_version": "pit-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "53b92677ed70294774545059c10c314fd13fcd66c380a0532413b98efc573e30",
+  "race_name": "Las Vegas Grand Prix",
+  "round": 22,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    22
+  ]
+}

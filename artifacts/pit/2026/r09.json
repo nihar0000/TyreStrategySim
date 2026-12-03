@@ -1,0 +1,24 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "ce5a987eaf10e0b7",
+  "flags": [],
+  "git_sha": "041c0ca3",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 20.667844,
+    "green_q1_s": 19.791985,
+    "green_q3_s": 21.636149,
+    "n_green": 17.0
+  },
+  "model_version": "pit-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "c2daaf98f32950059d8ca617e972e4177628300329be38bae4c1bd2d049cd4e1",
+  "race_name": "British Grand Prix",
+  "round": 9,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    9
+  ]
+}

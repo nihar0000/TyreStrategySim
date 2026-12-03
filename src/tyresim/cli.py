@@ -6,8 +6,8 @@ Commands
   ingest    Download raw race data from OpenF1 (+ Jolpica schedule) to parquet.
   clean     Apply the lap-cleaning rules (§5) and write flagged parquet files.
   inspect   Describe what OpenF1 returns for one race (data-inspection spike).
-  fit       Fit degradation, pit-loss and SC models per season × circuit × compound.
-  simulate  Run the Monte Carlo simulator for a single race.
+  fit       Fit race facts, degradation and pit-loss models per season (--models).
+  simulate  Simulate given plans at one race (Monte Carlo, common random numbers).
   optimise  Run the two-stage strategy optimiser and print a ranked table.
   backtest  Evaluate recommended strategies against historical results.
   report    Generate the HTML/Markdown report for a season.
@@ -33,6 +33,9 @@ from tyresim.logging import configure_logging, get_logger, log_run_start
 
 if TYPE_CHECKING:
     import structlog
+
+    from tyresim.models.degradation import DegFit
+    from tyresim.models.season import SeasonFitResult
 
 app = typer.Typer(
     name="tyresim",
@@ -79,6 +82,14 @@ def _parse_rounds(value: str | None) -> list[int] | None:
         msg = f"round numbers must be >= 1, got {value!r}"
         raise typer.BadParameter(msg)
     return rounds
+
+
+def _log_flags(
+    log: structlog.BoundLogger, flags: tuple[str, ...], season: int, round_num: int
+) -> None:
+    """Physics and data-quality flags go to the logs too (CLAUDE.md rule 10)."""
+    for code in flags:
+        log.warning("physics_flag", season=season, round=round_num, code=code)
 
 
 def _not_implemented(command: str, phase: int) -> NoReturn:
@@ -225,6 +236,18 @@ def inspect(
 # ---------------------------------------------------------------------------
 
 
+FIT_MODELS = ("race", "deg", "pit")
+
+
+def _parse_models(value: str) -> set[str]:
+    wanted = {part.strip().lower() for part in value.split(",") if part.strip()}
+    unknown = sorted(wanted - set(FIT_MODELS))
+    if not wanted or unknown:
+        msg = f"--models takes a comma-separated subset of {', '.join(FIT_MODELS)}; got {value!r}"
+        raise typer.BadParameter(msg)
+    return wanted
+
+
 @app.command()
 def fit(
     season: Annotated[int, typer.Option("--season", help="Season year to fit.")],
@@ -235,19 +258,155 @@ def fit(
     skip_validation: Annotated[
         bool, typer.Option("--skip-validation", help="Fit and save, but skip held-out scoring.")
     ] = False,
+    models: Annotated[
+        str,
+        typer.Option(
+            "--models",
+            help="Comma-separated: race (race facts), deg (degradation), pit (pit loss).",
+        ),
+    ] = ",".join(FIT_MODELS),
 ) -> None:
-    """Fit the tyre-degradation model per race; save artifacts and a report.
+    """Fit the per-race models; save artifacts and season reports.
 
-    Builds features from the clean layer, fits every race that cleaning
-    kept, bootstraps uncertainty, pools slopes by C-number, flags physically
-    odd results, then scores the model on held-out stints against naive
-    baselines. With --circuit (a round number or part of the race name) only
-    that race is fitted; pooling and validation need the whole season, so
-    the season report and pooled artifact are removed until the next full
-    run, and if that race no longer fits its old artifact is removed too.
-    (Planned, Phase 3: pit-loss and Safety Car models.)
+    Runs, in order: race (race facts: distance, real strategies, baseline,
+    stint caps, Safety Car periods), deg (the tyre-degradation model) and
+    pit (pit loss, measured against the degradation model). `--models race,pit`
+    reuses the saved degradation artifacts, so the race facts, Safety Car
+    and pit inputs can be refreshed without the several-minute degradation fit.
+
+    deg: builds features from the clean layer, fits every race that
+    cleaning kept, bootstraps uncertainty, pools slopes by C-number, flags
+    physically odd results, then scores the model on held-out stints
+    against naive baselines. With --circuit (a round number or part of the
+    race name) only that race is fitted; pooling and validation need the
+    whole season, so the season report and pooled artifact are removed
+    until the next full run, and if that race no longer fits its old
+    artifact is removed too.
     """
+    wanted = _parse_models(models)
+    cfg, log = _start("fit")
+    failed = False
+    if "race" in wanted:
+        failed |= _fit_race_facts(season, circuit, cfg, log)
+    deg_result = None
+    if "deg" in wanted:
+        deg_result = _fit_degradation(season, circuit, skip_validation, cfg, log)
+        failed |= not deg_result.fitted
+    if "pit" in wanted:
+        fits = {f.round: f for f in deg_result.fitted} if deg_result is not None else None
+        failed |= _fit_pit_loss(season, circuit, fits, cfg, log)
+    if circuit is None and wanted & {"race", "pit"}:
+        _write_strategy_report(season, cfg)
+    if failed:
+        raise typer.Exit(EXIT_FAILURE)
 
+
+def _fit_race_facts(
+    season: int, circuit: str | None, cfg: Settings, log: structlog.BoundLogger
+) -> bool:
+    """Build race facts; True if nothing could be built."""
+    from tyresim.data.circuits import CircuitsError
+    from tyresim.models.season import SeasonFitError
+    from tyresim.models.season_strategy import fit_race_facts
+
+    try:
+        result = fit_race_facts(season, cfg, log, circuit=circuit)
+    except (SeasonFitError, CircuitsError) as exc:
+        _fail(str(exc))
+    for f in result.facts:
+        base = (
+            "-".join(
+                [f.baseline.compounds[0][0]]
+                + [
+                    f"{lap}-{c[0]}"
+                    for lap, c in zip(f.baseline.pit_laps, f.baseline.compounds[1:], strict=True)
+                ]
+            )
+            if f.baseline
+            else "none"
+        )
+        events = ", ".join(f"{e.kind} {e.start_lap}-{e.end_lap}" for e in f.sc_events) or "none"
+        wet = " WET" if not f.dry else ""
+        typer.echo(
+            f"[{season} R{f.round:02d}] {_ascii(f.race_name)[:26]:<26} race facts: "
+            f"{f.n_laps} laps{wet}, baseline {base}, SC/VSC: {events}"
+        )
+    for round_num, reason in sorted(result.facts_failed.items()):
+        typer.echo(f"[{season} R{round_num:02d}] race facts FAILED  {_ascii(reason)}")
+    typer.echo(f"Race facts for {len(result.facts)} race(s), {len(result.facts_failed)} failed.")
+    return not result.facts
+
+
+def _fit_pit_loss(
+    season: int,
+    circuit: str | None,
+    fits: dict[int, DegFit] | None,
+    cfg: Settings,
+    log: structlog.BoundLogger,
+) -> bool:
+    """Measure pit loss; True if no pit-loss model could be measured at all.
+
+    A model with too few green stops is still saved (and flagged): the race
+    just can't be optimised, which is a property of the race, not a failure.
+    """
+    from tyresim.models.season import SeasonFitError
+    from tyresim.models.season_strategy import fit_pit_season
+
+    try:
+        result = fit_pit_season(season, cfg, log, circuit=circuit, deg_fits=fits)
+    except SeasonFitError as exc:
+        _fail(str(exc))
+    for m in result.pit:
+        q1, q3 = m.green_quartiles
+        flags = f"  FLAGS: {', '.join(f.code for f in m.flags)}" if m.flags else ""
+        typer.echo(
+            f"[{season} R{m.round:02d}] {_ascii(m.race_name)[:26]:<26} pit loss "
+            f"{m.green_median:.1f} s [{q1:.1f}, {q3:.1f}] from {m.n_green} green stops{flags}"
+        )
+    for round_num, reason in sorted(result.pit_skipped.items()):
+        typer.echo(f"[{season} R{round_num:02d}] pit loss SKIPPED  {_ascii(reason)}")
+    usable = sum(m.usable for m in result.pit)
+    typer.echo(
+        f"Pit loss for {len(result.pit)} race(s) ({usable} usable), "
+        f"{len(result.pit_skipped)} skipped."
+    )
+    return not result.pit
+
+
+def _write_strategy_report(season: int, cfg: Settings) -> None:
+    from tyresim.data.io import write_text
+    from tyresim.eval.strategy_report import (
+        build_report,
+        report_dir,
+        report_json,
+        report_markdown,
+    )
+    from tyresim.models.registry import ArtifactError
+    from tyresim.models.season_strategy import load_all_race_facts, load_pit_models
+
+    try:
+        data = build_report(
+            season,
+            load_all_race_facts(cfg.artifacts_dir),
+            load_pit_models(cfg.artifacts_dir, season),
+            cfg,
+        )
+    except ArtifactError as exc:
+        _fail(f"strategy inputs report: {exc}")
+    out = report_dir(cfg.reports_dir, season)
+    write_text(report_json(data), out / "report.json")
+    write_text(report_markdown(data), out / "report.md")
+    typer.echo(f"Strategy inputs report: {out / 'report.md'}")
+
+
+def _fit_degradation(
+    season: int,
+    circuit: str | None,
+    skip_validation: bool,
+    cfg: Settings,
+    log: structlog.BoundLogger,
+) -> SeasonFitResult:
+    """The degradation fit, validation and season report (Phase 2)."""
     from tyresim.data.io import write_text
     from tyresim.data.nominations import NominationsError
     from tyresim.eval.deg_report import fits_json, report_dir, report_markdown
@@ -255,7 +414,6 @@ def fit(
     from tyresim.models.season import SeasonFitError, fit_season
     from tyresim.viz.plots import deg_curve_figure, figures_html
 
-    cfg, log = _start("fit")
     try:
         result = fit_season(season, cfg, log, circuit=circuit)
     except (SeasonFitError, NominationsError) as exc:
@@ -334,34 +492,173 @@ def fit(
     if circuit is None:
         summary += f" Report: {out_dir / 'report.md'}"
     typer.echo(summary)
-    if n_fit == 0:
-        raise typer.Exit(EXIT_FAILURE)
+    return result
 
 
 @app.command()
 def simulate(
-    season: Annotated[int, typer.Option("--season")],
-    circuit: Annotated[str, typer.Option("--circuit")],
-    n_sims: Annotated[int | None, typer.Option("--n-sims")] = None,
-    seed: Annotated[int | None, typer.Option("--seed")] = None,
+    season: Annotated[int, typer.Option("--season", help="Season of the race.")],
+    circuit: Annotated[str, typer.Option("--circuit", help="Round number or part of the name.")],
+    strategy: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--strategy",
+            help="Plan to simulate, e.g. M-22-H or S-15-M-40-H (repeatable). "
+            "Default: the baseline (most common real plan).",
+        ),
+    ] = None,
+    n_sims: Annotated[int | None, typer.Option("--n-sims", min=2, help="Simulated races.")] = None,
+    seed: Annotated[int | None, typer.Option("--seed", min=0, help="Random seed.")] = None,
+    driver: Annotated[
+        int | None, typer.Option("--driver", help="Car number (default: the median car).")
+    ] = None,
+    sc: Annotated[
+        str, typer.Option("--sc", help="Safety Cars: model (fitted risk), off, or forced (one).")
+    ] = "model",
 ) -> None:
-    """Run the Monte Carlo simulator for a single race. (Phase 3)"""
-    del season, circuit, n_sims, seed
-    _start("simulate")
-    _not_implemented("simulate", 3)
+    """Simulate given plans at one race and print their race-time distribution.
+
+    Uses only saved artifacts (run `tyresim fit` first). With several plans,
+    each is also compared race by race with the first one (same draws).
+    """
+    import numpy as np
+
+    from tyresim.eval.optimise_report import clock
+    from tyresim.models.safety_car import SC_MODES
+    from tyresim.sim.engine import SimulationError, draw_race
+    from tyresim.sim.engine import simulate as run
+    from tyresim.sim.race import RaceModelError, load_race_model
+    from tyresim.sim.strategy import Strategy, StrategyError, StrategySet
+
+    if sc not in SC_MODES:
+        raise typer.BadParameter(f"--sc must be one of {', '.join(SC_MODES)}; got {sc!r}")
+    cfg, log = _start("simulate")
+    try:
+        race = load_race_model(season, circuit, cfg, driver=driver)
+    except RaceModelError as exc:
+        _fail(str(exc))
+    try:
+        plans = [Strategy.parse(s) for s in strategy] if strategy else []
+    except StrategyError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    if not plans:
+        if race.baseline is None:
+            _fail(f"no baseline to simulate ({race.baseline_note}); pass --strategy")
+        plans = [race.baseline]
+    try:
+        packed = StrategySet.from_strategies(plans, race.compounds, race.n_laps)
+    except StrategyError as exc:
+        _fail(str(exc))
+    sims = n_sims or cfg.n_sims
+    used_seed = cfg.random_seed if seed is None else seed
+    try:
+        totals = run(race, packed, draw_race(race, sims, used_seed, sc))
+    except SimulationError as exc:
+        _fail(str(exc))
+    log.info(
+        "simulated",
+        season=season,
+        round=race.round,
+        seed=used_seed,
+        n_sims=sims,
+        sc=sc,
+        plans=[p.label for p in plans],
+    )
+    _log_flags(log, race.flags, season, race.round)
+    typer.echo(
+        f"{season} R{race.round:02d} {_ascii(race.race_name)}: {race.n_laps} laps, {sims} "
+        f"simulated races, seed {used_seed}, Safety Cars: {sc}"
+    )
+    if race.flags:
+        typer.echo(f"  Flags: {', '.join(race.flags)}")
+    for c, why in race.excluded_compounds.items():
+        typer.echo(f"  Left out: {c} ({_ascii(why)})")
+    for i, plan in enumerate(plans):
+        t = totals[i]
+        p10, p50, p90 = (float(x) for x in np.quantile(t, [0.1, 0.5, 0.9]))
+        line = (
+            f"  {plan.label:<17} mean {clock(float(t.mean()))}  sd {t.std():5.1f} s  "
+            f"P10/P50/P90 {clock(p10)} / {clock(p50)} / {clock(p90)}"
+        )
+        if i:
+            line += f"  gap {float((t - totals[0]).mean()):+.1f} s, beats {plans[0].label} in {(t < totals[0]).mean():.0%}"
+        typer.echo(line)
+        for problem in plan.problems(race.n_laps, cfg.sim_min_stint_laps, race.caps):
+            typer.echo(f"    NOTE: {_ascii(problem)}")
 
 
 @app.command()
 def optimise(
-    season: Annotated[int, typer.Option("--season")],
-    circuit: Annotated[str, typer.Option("--circuit")],
-    max_stops: Annotated[int | None, typer.Option("--max-stops")] = None,
-    seed: Annotated[int | None, typer.Option("--seed")] = None,
+    season: Annotated[int, typer.Option("--season", help="Season of the race.")],
+    circuit: Annotated[str, typer.Option("--circuit", help="Round number or part of the name.")],
+    max_stops: Annotated[
+        int | None, typer.Option("--max-stops", min=1, max=3, help="Most stops to consider.")
+    ] = None,
+    n_sims: Annotated[int | None, typer.Option("--n-sims", min=2, help="Simulated races.")] = None,
+    seed: Annotated[int | None, typer.Option("--seed", min=0, help="Random seed.")] = None,
+    driver: Annotated[
+        int | None, typer.Option("--driver", help="Car number (default: the median car).")
+    ] = None,
+    top: Annotated[int | None, typer.Option("--top", min=1, help="Rows in the table.")] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Directory for the JSON + Markdown (needed with overrides)."),
+    ] = None,
 ) -> None:
-    """Two-stage strategy optimiser: ranked table with P10/P50/P90. (Phase 3)"""
-    del season, circuit, max_stops, seed
-    _start("optimise")
-    _not_implemented("optimise", 3)
+    """Two-stage strategy optimiser: a ranked table with intervals and pit windows.
+
+    Scores every legal plan, simulates the best ones with common random
+    numbers and prints the table. With default settings it writes
+    reports/strategy/<season>/rNN.{json,md}; a run with any override
+    (--n-sims, --seed, --max-stops, --driver, --top) writes only with --out,
+    so an exploratory run never replaces the published report. Uses only
+    saved artifacts (run `tyresim fit` first).
+    """
+    from tyresim.data.io import write_text
+    from tyresim.eval.optimise_report import optimise_markdown, optimise_text
+    from tyresim.sim.engine import SimulationError
+    from tyresim.sim.optimise import OptimiseError, race_context
+    from tyresim.sim.optimise import optimise as run
+    from tyresim.sim.race import RaceModelError, load_race_model
+
+    cfg, log = _start("optimise")
+    try:
+        race = load_race_model(season, circuit, cfg, driver=driver)
+    except RaceModelError as exc:
+        _fail(str(exc))
+    used_seed = cfg.random_seed if seed is None else seed
+    try:
+        result = run(
+            race,
+            n_sims=n_sims or cfg.n_sims,
+            seed=used_seed,
+            max_stops=max_stops or cfg.max_stops,
+            min_stint=cfg.sim_min_stint_laps,
+            n_top=cfg.n_top_strategies,
+            per_family=cfg.stage1_max_per_family,
+            window_tolerance_s=cfg.pit_window_tolerance_s,
+            table_rows=top or cfg.optimise_table_rows,
+            context={**race_context(race), "config_hash": cfg.config_hash()},
+        )
+    except (OptimiseError, SimulationError) as exc:
+        _fail(str(exc))
+    log.info(
+        "optimised", season=season, round=race.round, seed=used_seed, plans=result.n_candidates
+    )
+    _log_flags(log, race.flags, season, race.round)
+    typer.echo(optimise_text(result, race))
+    overrides = any(x is not None for x in (n_sims, seed, max_stops, driver, top))
+    target = (
+        out
+        if out is not None
+        else (None if overrides else cfg.reports_dir / "strategy" / str(season))
+    )
+    if target is None:
+        typer.echo("Not written: settings were overridden; pass --out DIR to save this run.")
+        return
+    write_text(result.to_json(), target / f"r{race.round:02d}.json")
+    write_text(optimise_markdown(result, race), target / f"r{race.round:02d}.md")
+    typer.echo(f"Wrote {target / f'r{race.round:02d}.json'} and .md")
 
 
 @app.command()

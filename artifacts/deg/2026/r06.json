@@ -1,24 +1,24 @@
 {
-  "config_hash": "f0074578ac22cac6",
+  "config_hash": "f1d6657c2e0bb35e",
   "data_hash": "aa6ea68ef1c1a93b",
   "flags": [
     "softer_degrades_slower:SOFT<MEDIUM",
     "sigma_fallback"
   ],
-  "git_sha": "2092cf36",
+  "git_sha": "c8b759c2",
   "kind": "deg_race",
   "metrics": {
-    "beta:HARD": 0.024525,
-    "beta:MEDIUM": 0.028536,
-    "beta:SOFT": 0.023496,
-    "cv_mae": 1.644448,
-    "cv_mae_linear": 1.661801,
-    "gamma": -0.024299,
-    "sigma_pooled": 0.48187
+    "beta:HARD": 0.025325,
+    "beta:MEDIUM": 0.029222,
+    "beta:SOFT": 0.025868,
+    "cv_mae": 1.152499,
+    "cv_mae_linear": 1.171592,
+    "gamma": -0.025802,
+    "sigma_pooled": 0.472882
   },
   "model_version": "deg-1",
   "nominations_hash": "fcf2fbaec36560ad",
-  "payload_sha256": "7f45a7d268a79341121e3ff4e560210e77a0175e1c755dd43aa55a34127a33d2",
+  "payload_sha256": "6c724a489c7de8c9747a8acaa3aedc8e6a683eecc99366d19b406ed54c7aff49",
   "race_name": "Monaco Grand Prix",
   "round": 6,
   "schema_version": 1,

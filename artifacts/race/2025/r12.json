@@ -1,0 +1,24 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "f5bd3e09159275c0",
+  "flags": [
+    "no_baseline: no finisher ran an all-dry, two-compound plan"
+  ],
+  "git_sha": "041c0ca3",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 37.0,
+    "n_laps": 52.0
+  },
+  "model_version": "race-facts-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "64fe03fb9f8d2d44b67d00d568921eb7f83e535c79d2e98d510b1a00906c0eb8",
+  "race_name": "British Grand Prix",
+  "round": 12,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    12
+  ]
+}

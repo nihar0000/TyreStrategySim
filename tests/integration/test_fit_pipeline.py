@@ -38,6 +38,7 @@ def _env(root: Path) -> dict[str, str]:
         "TYRESIM_COMPOUND_NOMINATIONS_FILE": str(
             REPO_ROOT / "configs" / "compound_nominations.yaml"
         ),
+        "TYRESIM_CIRCUITS_FILE": str(REPO_ROOT / "configs" / "circuits.yaml"),
         # Smaller resampling keeps the test quick; the code path is identical.
         "TYRESIM_N_BOOTSTRAP": "30",
         "TYRESIM_VALIDATION_BOOTSTRAP": "10",
@@ -57,9 +58,57 @@ def fitted(workdir: Path) -> str:
 def test_dry_races_fitted_wet_race_skipped(fitted: str) -> None:
     assert "R01] Bahrain Grand Prix" in fitted
     assert "R02] Saudi Arabian Grand Prix" in fitted
-    sp = next(line for line in fitted.splitlines() if "R21] Sao Paulo Grand Prix" in line)
-    assert "SKIPPED  race excluded" in sp
+    sp = [line for line in fitted.splitlines() if "R21] Sao Paulo Grand Prix" in line]
+    assert any("SKIPPED  race excluded" in line for line in sp)
     assert "Fitted 2 race(s), 1 skipped" in fitted
+
+
+def test_race_facts_and_pit_loss(fitted: str, workdir: Path) -> None:
+    from tyresim.features.race_facts import RaceFacts
+    from tyresim.models.pit_loss import PitLossModel
+    from tyresim.models.season_strategy import pit_loss_path, race_facts_path
+
+    assert "Race facts for 3 race(s), 0 failed." in fitted
+    sp = next(
+        line for line in fitted.splitlines() if "R21] Sao Paulo" in line and "race facts" in line
+    )
+    assert "WET" in sp and "VSC 28-29" in sp and "RED 30-33" in sp
+    assert "[2024 R21] pit loss SKIPPED  no degradation model" in fitted
+    facts, meta = load_artifact(
+        race_facts_path(workdir / "artifacts", 2024, 2), "race_facts", RaceFacts
+    )
+    assert facts.venue == "jeddah" and facts.n_laps == 50
+    assert meta.training_rounds == (2,) and len(meta.data_hash) == 16
+    bahrain, _ = load_artifact(
+        pit_loss_path(workdir / "artifacts", 2024, 1), "pit_loss", PitLossModel
+    )
+    assert bahrain.usable
+    assert 20.0 < bahrain.green_median < 30.0  # 2024 Bahrain: 24.5 s on the full data
+    assert not pit_loss_path(workdir / "artifacts", 2024, 21).exists()
+
+
+def test_strategy_inputs_report(fitted: str, workdir: Path) -> None:
+    out = workdir / "reports" / "strategy_inputs" / "2024"
+    md = (out / "report.md").read_text(encoding="utf-8")
+    assert "## Pit loss per race" in md and "Bahrain Grand Prix" in md
+    data = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    assert [r["round"] for r in data["races"]] == [1, 2, 21]
+    saudi = data["races"][1]
+    assert saudi["sc_events"] == [["SC", 7, 9]]
+    assert saudi["baseline"]["plan"] == "M-7-H"
+    assert data["pit_multipliers"]["SC"]["source"].startswith("config")
+
+
+def test_pit_only_reuses_the_saved_degradation(fitted: str, workdir: Path) -> None:
+    result = runner.invoke(app, ["fit", "--season", "2024", "--models", "pit"], env=_env(workdir))
+    assert result.exit_code == 0, result.output
+    assert "Fitted" not in result.output  # no degradation fit
+    assert "Pit loss for 2 race(s)" in result.output
+
+
+def test_unknown_model_name_is_a_usage_error(fitted: str, workdir: Path) -> None:
+    result = runner.invoke(app, ["fit", "--season", "2024", "--models", "tyres"], env=_env(workdir))
+    assert result.exit_code == 2
 
 
 def test_artifacts_load_with_provenance(fitted: str, workdir: Path) -> None:
@@ -236,3 +285,69 @@ def test_no_clean_data_fails(tmp_path: Path) -> None:
     result = runner.invoke(app, ["fit", "--season", "2024"], env=env)
     assert result.exit_code == 1
     assert "tyresim clean" in result.output
+
+
+# ---------------------------------------------------------------------------
+# Simulator and optimiser on the fitted fixtures (Phase 3)
+# ---------------------------------------------------------------------------
+
+
+def test_optimise_prints_a_ranked_table(fitted: str, workdir: Path) -> None:
+    # An override without --out prints the table but never replaces the report.
+    quick = ["optimise", "--season", "2024", "--circuit", "bahrain", "--n-sims", "200"]
+    dry = runner.invoke(app, quick, env=_env(workdir))
+    assert dry.exit_code == 0, dry.output
+    assert "Not written" in dry.output
+    assert not (workdir / "reports" / "strategy" / "2024" / "r01.json").exists()
+    out_dir = workdir / "reports" / "strategy" / "2024"
+    argv = [*quick[:-1], "500", "--out", str(out_dir)]
+    result = runner.invoke(app, argv, env=_env(workdir))
+    assert result.exit_code == 0, result.output
+    out = result.output
+    assert "2024 R01 Bahrain Grand Prix: 57 laps" in out
+    assert "Pit window" in out and "Race P10 / P50 / P90" in out
+    assert "Baseline (most common real plan):" in out
+    path = workdir / "reports" / "strategy" / "2024" / "r01.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["seed"] == 42 and data["n_sims"] == 500
+    assert data["search"]["max_stops"] == 3
+    assert len(data["ranking"]) >= 2 and data["ranking"][0]["windows"]
+    families = [r["family"] for r in data["ranking"]]
+    assert len(families) == len(set(families))  # one row per compound sequence
+    assert data["context"]["safety_car"]["sources"]["venue"].startswith("bahrain")
+    # Same seed, same artifacts: byte-identical output.
+    first = path.read_bytes()
+    again = runner.invoke(app, argv, env=_env(workdir))
+    assert again.exit_code == 0, again.output
+    assert path.read_bytes() == first
+
+
+def test_simulate_the_baseline_and_a_given_plan(fitted: str, workdir: Path) -> None:
+    argv = ["simulate", "--season", "2024", "--circuit", "1", "--n-sims", "300"]
+    result = runner.invoke(app, argv, env=_env(workdir))
+    assert result.exit_code == 0, result.output
+    assert "simulated races, seed 42, Safety Cars: model" in result.output
+    two = runner.invoke(
+        app,
+        [*argv, "--strategy", "S-15-H", "--strategy", "H-30-S", "--sc", "off"],
+        env=_env(workdir),
+    )
+    assert two.exit_code == 0, two.output
+    assert "beats S-15-H in" in two.output
+
+
+def test_simulate_rejects_bad_plans(fitted: str, workdir: Path) -> None:
+    base = ["simulate", "--season", "2024", "--circuit", "1", "--n-sims", "100"]
+    assert runner.invoke(app, [*base, "--strategy", "M22H"], env=_env(workdir)).exit_code == 2
+    # The 2024 Bahrain model has no MEDIUM (nobody raced it).
+    unmodelled = runner.invoke(app, [*base, "--strategy", "M-22-H"], env=_env(workdir))
+    assert unmodelled.exit_code == 1
+    assert "not among the modelled compounds" in unmodelled.output
+
+
+def test_optimise_a_race_without_a_model_explains_why(fitted: str, workdir: Path) -> None:
+    result = runner.invoke(
+        app, ["optimise", "--season", "2024", "--circuit", "sao paulo"], env=_env(workdir)
+    )
+    assert result.exit_code == 1
+    assert "no degradation model" in result.output

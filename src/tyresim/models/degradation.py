@@ -617,6 +617,64 @@ def deg_curve(
     return result
 
 
+def sim_warmup(
+    laps_in_stint: npt.NDArray[np.int64], stint: npt.NDArray[np.int64], warmup_laps: int
+) -> FloatArray:
+    """Warm-up indicator as the simulator and pit-loss model apply it.
+
+    1 for a set's first k *flying* laps after a pit stop (1 <= laps_in_stint
+    <= k, stint > 1), else 0. The out-lap (laps_in_stint 0) never gets it:
+    the fit never saw an out-lap (cleaning removes them), and the out-lap's
+    cold-tyre time is already inside the measured pit loss, so adding the
+    warm-up there too would count it twice. For every lap the fit did see,
+    this equals the fit's own indicator.
+    """
+    lis = np.asarray(laps_in_stint)
+    out: FloatArray = ((lis >= 1) & (lis <= warmup_laps) & (np.asarray(stint) > 1)).astype(
+        np.float64
+    )
+    return out
+
+
+def normal_lap_time(
+    spec: DegSpec,
+    params: FloatArray,
+    *,
+    driver: int,
+    lap_number: int,
+    compound: str,
+    tyre_age: int,
+    laps_in_stint: int,
+    stint: int,
+) -> float:
+    """The model's lap time for one car on one lap, with no pit stop in it.
+
+    Same terms as `predict`, but the warm-up follows `sim_warmup`, so the
+    out-lap of a stop gets no warm-up. The pit-loss model subtracts this from
+    real in-laps and out-laps; the simulator adds the measured loss back on
+    top of exactly this lap, so the two stay consistent.
+    """
+    names = spec.param_names
+    t = float(params[0])
+    if spec.progress:
+        t += float(params[names.index("gamma")]) * lap_number
+    if compound != spec.compounds[0]:
+        t += float(params[names.index(f"offset:{compound}")])
+    if driver != spec.drivers[0]:
+        t += float(params[names.index(f"driver:{driver}")])
+    form = spec.forms[compound]
+    t += float(params[names.index(f"beta:{compound}")]) * tyre_age
+    if form.warmup:
+        warm = sim_warmup(np.array([laps_in_stint]), np.array([stint]), spec.warmup_laps)[0]
+        t += float(params[names.index(f"warmup:{compound}")]) * float(warm)
+    if form.cliff_age is not None:
+        t += (
+            float(params[names.index(f"cliff:{compound}")])
+            * max(0.0, tyre_age - form.cliff_age) ** 2
+        )
+    return t
+
+
 def fit_race(
     df: pd.DataFrame,
     *,

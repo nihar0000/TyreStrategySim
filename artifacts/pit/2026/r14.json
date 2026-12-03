@@ -1,0 +1,24 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "1bdffb17002a5603",
+  "flags": [],
+  "git_sha": "041c0ca3",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 27.273733,
+    "green_q1_s": 26.572105,
+    "green_q3_s": 28.443605,
+    "n_green": 14.0
+  },
+  "model_version": "pit-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "9d1e1478e29bf7fc44d8b65b2728e36fbeab1e0edeacf3f5ee41c903ee3182ed",
+  "race_name": "Spanish Grand Prix",
+  "round": 14,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    14
+  ]
+}

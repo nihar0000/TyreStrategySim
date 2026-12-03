@@ -1,0 +1,24 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "b2b8090e5c413a0c",
+  "flags": [],
+  "git_sha": "041c0ca3",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 24.181269,
+    "green_q1_s": 23.056655,
+    "green_q3_s": 24.839544,
+    "n_green": 28.0
+  },
+  "model_version": "pit-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "f56e16e620a13ce94150e98aca3d01250360cc3e2eca1e6431fdd3e482822174",
+  "race_name": "Bahrain Grand Prix",
+  "round": 4,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    4
+  ]
+}

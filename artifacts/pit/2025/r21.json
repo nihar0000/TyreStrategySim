@@ -1,0 +1,24 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "cd70b05a15c42871",
+  "flags": [],
+  "git_sha": "041c0ca3",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 22.249186,
+    "green_q1_s": 21.741753,
+    "green_q3_s": 23.382272,
+    "n_green": 30.0
+  },
+  "model_version": "pit-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "f4422234477b84875f418099377b40b0f3d690f243cb818d8e119126808ae0f5",
+  "race_name": "S\u00e3o Paulo Grand Prix",
+  "round": 21,
+  "schema_version": 1,
+  "season": 2025,
+  "seed": 42,
+  "training_rounds": [
+    21
+  ]
+}

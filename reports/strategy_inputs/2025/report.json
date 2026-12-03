@@ -1,0 +1,1607 @@
+{
+  "config_hash": "f69d82594525741a",
+  "pit_multipliers": {
+    "SC": {
+      "source": "config (SC not estimated from lap times; measured median 0.67, n=65)",
+      "value": 0.4
+    },
+    "VSC": {
+      "source": "data (n=22)",
+      "value": 0.572379
+    }
+  },
+  "races": [
+    {
+      "baseline": {
+        "drivers": 12,
+        "finishers": 19,
+        "plan": "M-14-H"
+      },
+      "dry": true,
+      "n_laps": 56,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 1,
+          "lap1": 1,
+          "measured": 23,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 0,
+          "red_flag": 0,
+          "total": 25,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          21.841652,
+          23.465924
+        ],
+        "green_median_s": 23.094357,
+        "lane_median_s": 22.675,
+        "median_se_s": 0.314661,
+        "n_green": 23,
+        "n_sc": 0,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Chinese Grand Prix",
+      "round": 2,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.254009
+        },
+        "p_any": 0.688896,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.969367,
+          "VSC": 0.861659
+        },
+        "venue_expected": 2.258905,
+        "venue_observed": 3,
+        "venue_races": 2,
+        "venue_rr": 1.174011
+      },
+      "sc_events": [],
+      "stint_caps": {
+        "HARD": 49,
+        "MEDIUM": 22
+      },
+      "venue": "shanghai"
+    },
+    {
+      "baseline": {
+        "drivers": 13,
+        "finishers": 20,
+        "plan": "M-23-H"
+      },
+      "dry": true,
+      "n_laps": 53,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 17,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 4,
+          "red_flag": 0,
+          "total": 21,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          23.168341,
+          25.524898
+        ],
+        "green_median_s": 23.934365,
+        "lane_median_s": 23.515,
+        "median_se_s": 0.538798,
+        "n_green": 17,
+        "n_sc": 0,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Japanese Grand Prix",
+      "round": 3,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.254009
+        },
+        "p_any": 0.522413,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.595047,
+          "VSC": 0.528931
+        },
+        "venue_expected": 2.151377,
+        "venue_observed": 1,
+        "venue_races": 2,
+        "venue_rr": 0.722652
+      },
+      "sc_events": [],
+      "stint_caps": {
+        "HARD": 38,
+        "MEDIUM": 36,
+        "SOFT": 22
+      },
+      "venue": "suzuka"
+    },
+    {
+      "baseline": {
+        "drivers": 5,
+        "finishers": 19,
+        "plan": "S-9-M-28-H"
+      },
+      "dry": true,
+      "n_laps": 57,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 42,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 0,
+          "red_flag": 0,
+          "total": 42,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          23.056655,
+          24.839544
+        ],
+        "green_median_s": 24.181269,
+        "lane_median_s": 24.8165,
+        "median_se_s": 0.302447,
+        "n_green": 28,
+        "n_sc": 14,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Bahrain Grand Prix",
+      "round": 4,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.491939,
+          "VSC": 1.254009
+        },
+        "p_any": 0.542634,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.560266,
+          "VSC": 0.560266
+        },
+        "venue_expected": 0.612795,
+        "venue_observed": 0,
+        "venue_races": 1,
+        "venue_rr": 0.765464
+      },
+      "sc_events": [
+        [
+          "SC",
+          32,
+          35
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 32,
+        "MEDIUM": 31,
+        "SOFT": 30
+      },
+      "venue": "bahrain"
+    },
+    {
+      "baseline": {
+        "drivers": 13,
+        "finishers": 18,
+        "plan": "M-20-H"
+      },
+      "dry": true,
+      "n_laps": 50,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 3,
+          "measured": 16,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 0,
+          "red_flag": 0,
+          "total": 19,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          19.960375,
+          21.611642
+        ],
+        "green_median_s": 20.925689,
+        "lane_median_s": 20.6805,
+        "median_se_s": 0.39581,
+        "n_green": 16,
+        "n_sc": 0,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Saudi Arabian Grand Prix",
+      "round": 5,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.467425,
+          "VSC": 1.254009
+        },
+        "p_any": 0.649616,
+        "p_lap1": 0.122807,
+        "per_100_laps": {
+          "SC": 0.982284,
+          "VSC": 0.873141
+        },
+        "venue_expected": 0.503367,
+        "venue_observed": 1,
+        "venue_races": 1,
+        "venue_rr": 1.198386
+      },
+      "sc_events": [
+        [
+          "SC",
+          1,
+          3
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 52,
+        "MEDIUM": 25
+      },
+      "venue": "jeddah"
+    },
+    {
+      "baseline": {
+        "drivers": 2,
+        "finishers": 2,
+        "plan": "H-34-M"
+      },
+      "dry": false,
+      "n_laps": 57,
+      "notes": [],
+      "pit": null,
+      "race_name": "Miami Grand Prix",
+      "round": 6,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.254009
+        },
+        "p_any": 0.675661,
+        "p_lap1": 0.137931,
+        "per_100_laps": {
+          "SC": 0.916131,
+          "VSC": 0.814338
+        },
+        "venue_expected": 2.289924,
+        "venue_observed": 3,
+        "venue_races": 2,
+        "venue_rr": 1.165522
+      },
+      "sc_events": [
+        [
+          "VSC",
+          2,
+          3
+        ],
+        [
+          "VSC",
+          29,
+          30
+        ],
+        [
+          "VSC",
+          33,
+          34
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 37,
+        "MEDIUM": 35
+      },
+      "venue": "miami"
+    },
+    {
+      "baseline": {
+        "drivers": 11,
+        "finishers": 18,
+        "plan": "M-13-H-30-H"
+      },
+      "dry": true,
+      "n_laps": 63,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 1,
+          "lap1": 1,
+          "measured": 34,
+          "missing_time": 0,
+          "mixed_status": 1,
+          "no_reference": 0,
+          "not_in_model": 0,
+          "red_flag": 0,
+          "total": 37,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          26.882267,
+          28.625927
+        ],
+        "green_median_s": 27.993708,
+        "lane_median_s": 30.24,
+        "median_se_s": 0.512283,
+        "n_green": 10,
+        "n_sc": 9,
+        "n_vsc": 15,
+        "usable": true
+      },
+      "race_name": "Emilia Romagna Grand Prix",
+      "round": 7,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.486723,
+          "VSC": 1.254517
+        },
+        "p_any": 0.545822,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.546033,
+          "VSC": 0.477779
+        },
+        "venue_expected": 0.678451,
+        "venue_observed": 0,
+        "venue_races": 1,
+        "venue_rr": 0.7467
+      },
+      "sc_events": [
+        [
+          "VSC",
+          29,
+          31
+        ],
+        [
+          "SC",
+          46,
+          53
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 37,
+        "MEDIUM": 36
+      },
+      "venue": "imola"
+    },
+    {
+      "baseline": {
+        "drivers": 3,
+        "finishers": 17,
+        "plan": "H-48-M"
+      },
+      "dry": true,
+      "n_laps": 78,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 25,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 8,
+          "red_flag": 0,
+          "total": 34,
+          "unconfirmed": 1
+        },
+        "flags": [],
+        "green_iqr_s": [
+          19.002411,
+          22.077608
+        ],
+        "green_median_s": 19.80498,
+        "lane_median_s": 24.19,
+        "median_se_s": 0.387214,
+        "n_green": 25,
+        "n_sc": 0,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Monaco Grand Prix",
+      "round": 8,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.232955
+        },
+        "p_any": 0.647104,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.646674,
+          "VSC": 0.502968
+        },
+        "venue_expected": 3.1979,
+        "venue_observed": 2,
+        "venue_races": 2,
+        "venue_rr": 0.769542
+      },
+      "sc_events": [
+        [
+          "VSC",
+          2,
+          4
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 60,
+        "MEDIUM": 54,
+        "SOFT": 30
+      },
+      "venue": "monaco"
+    },
+    {
+      "baseline": {
+        "drivers": 8,
+        "finishers": 17,
+        "plan": "S-18-M-46-S-55-S"
+      },
+      "dry": true,
+      "n_laps": 66,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 53,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 0,
+          "red_flag": 0,
+          "total": 53,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          22.001773,
+          23.892897
+        ],
+        "green_median_s": 22.862782,
+        "lane_median_s": 22.041,
+        "median_se_s": 0.268261,
+        "n_green": 39,
+        "n_sc": 14,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Spanish Grand Prix",
+      "round": 9,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.4826,
+          "VSC": 1.254009
+        },
+        "p_any": 0.615564,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.61522,
+          "VSC": 0.61522
+        },
+        "venue_expected": 2.789492,
+        "venue_observed": 2,
+        "venue_races": 2,
+        "venue_rr": 0.835162
+      },
+      "sc_events": [
+        [
+          "SC",
+          55,
+          60
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 12,
+        "MEDIUM": 33,
+        "SOFT": 26
+      },
+      "venue": "barcelona"
+    },
+    {
+      "baseline": {
+        "drivers": 5,
+        "finishers": 18,
+        "plan": "H-56-M"
+      },
+      "dry": true,
+      "n_laps": 70,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 29,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 4,
+          "not_in_model": 0,
+          "red_flag": 0,
+          "total": 33,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          19.446233,
+          20.979567
+        ],
+        "green_median_s": 20.038806,
+        "lane_median_s": 23.562,
+        "median_se_s": 0.228066,
+        "n_green": 29,
+        "n_sc": 0,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Canadian Grand Prix",
+      "round": 10,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.47992,
+          "VSC": 1.254009
+        },
+        "p_any": 0.693059,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.740741,
+          "VSC": 0.740741
+        },
+        "venue_expected": 0.0,
+        "venue_observed": 0,
+        "venue_races": 0,
+        "venue_rr": 1.0
+      },
+      "sc_events": [
+        [
+          "SC",
+          67,
+          70
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 60,
+        "MEDIUM": 22,
+        "SOFT": 6
+      },
+      "venue": "montreal"
+    },
+    {
+      "baseline": {
+        "drivers": 4,
+        "finishers": 16,
+        "plan": "M-25-H-51-M"
+      },
+      "dry": true,
+      "n_laps": 70,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 26,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 6,
+          "red_flag": 0,
+          "total": 32,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          20.581122,
+          22.446162
+        ],
+        "green_median_s": 21.600788,
+        "lane_median_s": 21.536,
+        "median_se_s": 0.31452,
+        "n_green": 25,
+        "n_sc": 1,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Austrian Grand Prix",
+      "round": 11,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.469285,
+          "VSC": 1.254009
+        },
+        "p_any": 0.703717,
+        "p_lap1": 0.122807,
+        "per_100_laps": {
+          "SC": 0.826282,
+          "VSC": 0.734473
+        },
+        "venue_expected": 3.052027,
+        "venue_observed": 3,
+        "venue_races": 2,
+        "venue_rr": 0.989702
+      },
+      "sc_events": [
+        [
+          "SC",
+          1,
+          3
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 42,
+        "MEDIUM": 34,
+        "SOFT": 17
+      },
+      "venue": "red_bull_ring"
+    },
+    {
+      "baseline": null,
+      "dry": false,
+      "n_laps": 52,
+      "notes": [
+        "no_baseline: no finisher ran an all-dry, two-compound plan"
+      ],
+      "pit": null,
+      "race_name": "British Grand Prix",
+      "round": 12,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.254009
+        },
+        "p_any": 0.708946,
+        "p_lap1": 0.137931,
+        "per_100_laps": {
+          "SC": 1.11524,
+          "VSC": 0.991325
+        },
+        "venue_expected": 1.524022,
+        "venue_observed": 3,
+        "venue_races": 1,
+        "venue_rr": 1.418833
+      },
+      "sc_events": [
+        [
+          "VSC",
+          2,
+          4
+        ],
+        [
+          "VSC",
+          5,
+          7
+        ],
+        [
+          "SC",
+          14,
+          17
+        ],
+        [
+          "SC",
+          18,
+          21
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 14,
+        "MEDIUM": 14,
+        "SOFT": 15
+      },
+      "venue": "silverstone"
+    },
+    {
+      "baseline": null,
+      "dry": false,
+      "n_laps": 44,
+      "notes": [
+        "no_baseline: no finisher ran an all-dry, two-compound plan"
+      ],
+      "pit": null,
+      "race_name": "Belgian Grand Prix",
+      "round": 13,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.254009
+        },
+        "p_any": 0.563142,
+        "p_lap1": 0.137931,
+        "per_100_laps": {
+          "SC": 0.830293,
+          "VSC": 0.738039
+        },
+        "venue_expected": 1.78674,
+        "venue_observed": 2,
+        "venue_races": 2,
+        "venue_rr": 1.056318
+      },
+      "sc_events": [],
+      "stint_caps": {
+        "HARD": 35,
+        "MEDIUM": 36
+      },
+      "venue": "spa"
+    },
+    {
+      "baseline": {
+        "drivers": 8,
+        "finishers": 19,
+        "plan": "M-35-H"
+      },
+      "dry": true,
+      "n_laps": 70,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 24,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 5,
+          "red_flag": 0,
+          "total": 29,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          20.565945,
+          23.381837
+        ],
+        "green_median_s": 21.311118,
+        "lane_median_s": 21.5815,
+        "median_se_s": 0.309682,
+        "n_green": 24,
+        "n_sc": 0,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Hungarian Grand Prix",
+      "round": 14,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.254009
+        },
+        "p_any": 0.550037,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.494372,
+          "VSC": 0.439442
+        },
+        "venue_expected": 3.075721,
+        "venue_observed": 1,
+        "venue_races": 2,
+        "venue_rr": 0.591049
+      },
+      "sc_events": [],
+      "stint_caps": {
+        "HARD": 51,
+        "MEDIUM": 44,
+        "SOFT": 18
+      },
+      "venue": "hungaroring"
+    },
+    {
+      "baseline": {
+        "drivers": 5,
+        "finishers": 18,
+        "plan": "M-23-H-53-S"
+      },
+      "dry": true,
+      "n_laps": 72,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 2,
+          "lap1": 0,
+          "measured": 31,
+          "missing_time": 1,
+          "mixed_status": 5,
+          "no_reference": 0,
+          "not_in_model": 0,
+          "red_flag": 0,
+          "total": 39,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          18.203866,
+          19.997467
+        ],
+        "green_median_s": 18.928634,
+        "lane_median_s": 17.5815,
+        "median_se_s": 0.589154,
+        "n_green": 8,
+        "n_sc": 23,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Dutch Grand Prix",
+      "round": 15,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.500928,
+          "VSC": 1.273977
+        },
+        "p_any": 0.534342,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.396814,
+          "VSC": 0.46295
+        },
+        "venue_expected": 0.776936,
+        "venue_observed": 0,
+        "venue_races": 1,
+        "venue_rr": 0.720218
+      },
+      "sc_events": [
+        [
+          "SC",
+          23,
+          26
+        ],
+        [
+          "VSC",
+          31,
+          32
+        ],
+        [
+          "SC",
+          53,
+          57
+        ],
+        [
+          "SC",
+          65,
+          68
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 57,
+        "MEDIUM": 26,
+        "SOFT": 29
+      },
+      "venue": "zandvoort"
+    },
+    {
+      "baseline": {
+        "drivers": 10,
+        "finishers": 18,
+        "plan": "M-29-H"
+      },
+      "dry": true,
+      "n_laps": 53,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 13,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 6,
+          "red_flag": 0,
+          "total": 19,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          25.005822,
+          25.922416
+        ],
+        "green_median_s": 25.1434,
+        "lane_median_s": 24.717,
+        "median_se_s": 0.236186,
+        "n_green": 13,
+        "n_sc": 0,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Italian Grand Prix",
+      "round": 16,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.254009
+        },
+        "p_any": 0.602049,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.778356,
+          "VSC": 0.691872
+        },
+        "venue_expected": 2.231593,
+        "venue_observed": 2,
+        "venue_races": 2,
+        "venue_rr": 0.94527
+      },
+      "sc_events": [],
+      "stint_caps": {
+        "HARD": 55,
+        "MEDIUM": 49,
+        "SOFT": 11
+      },
+      "venue": "monza"
+    },
+    {
+      "baseline": {
+        "drivers": 10,
+        "finishers": 19,
+        "plan": "M-21-H"
+      },
+      "dry": true,
+      "n_laps": 51,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 1,
+          "measured": 19,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 0,
+          "red_flag": 0,
+          "total": 20,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          21.06566,
+          22.663903
+        ],
+        "green_median_s": 21.797869,
+        "lane_median_s": 20.504,
+        "median_se_s": 0.326027,
+        "n_green": 18,
+        "n_sc": 1,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Azerbaijan Grand Prix",
+      "round": 17,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.463906,
+          "VSC": 1.254009
+        },
+        "p_any": 0.67058,
+        "p_lap1": 0.122807,
+        "per_100_laps": {
+          "SC": 1.026915,
+          "VSC": 0.912813
+        },
+        "venue_expected": 1.990944,
+        "venue_observed": 3,
+        "venue_races": 2,
+        "venue_rr": 1.252836
+      },
+      "sc_events": [
+        [
+          "SC",
+          1,
+          4
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 44,
+        "MEDIUM": 40
+      },
+      "venue": "baku"
+    },
+    {
+      "baseline": {
+        "drivers": 8,
+        "finishers": 20,
+        "plan": "M-25-H"
+      },
+      "dry": true,
+      "n_laps": 62,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 1,
+          "lap1": 0,
+          "measured": 22,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 0,
+          "red_flag": 0,
+          "total": 23,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          23.14304,
+          26.880286
+        ],
+        "green_median_s": 23.825558,
+        "lane_median_s": 24.0575,
+        "median_se_s": 0.212769,
+        "n_green": 22,
+        "n_sc": 0,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Singapore Grand Prix",
+      "round": 18,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.254009
+        },
+        "p_any": 0.625147,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.715461,
+          "VSC": 0.635965
+        },
+        "venue_expected": 2.64181,
+        "venue_observed": 2,
+        "venue_races": 2,
+        "venue_rr": 0.861733
+      },
+      "sc_events": [],
+      "stint_caps": {
+        "HARD": 52,
+        "MEDIUM": 53,
+        "SOFT": 36
+      },
+      "venue": "marina_bay"
+    },
+    {
+      "baseline": {
+        "drivers": 13,
+        "finishers": 19,
+        "plan": "M-31-S"
+      },
+      "dry": true,
+      "n_laps": 56,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 19,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 2,
+          "red_flag": 0,
+          "total": 21,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          20.532784,
+          22.107244
+        ],
+        "green_median_s": 21.455761,
+        "lane_median_s": 24.026,
+        "median_se_s": 0.335519,
+        "n_green": 18,
+        "n_sc": 0,
+        "n_vsc": 1,
+        "usable": true
+      },
+      "race_name": "United States Grand Prix",
+      "round": 19,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.246278
+        },
+        "p_any": 0.663003,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.949626,
+          "VSC": 0.738598
+        },
+        "venue_expected": 2.335504,
+        "venue_observed": 3,
+        "venue_races": 2,
+        "venue_rr": 1.153268
+      },
+      "sc_events": [
+        [
+          "VSC",
+          7,
+          9
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 30,
+        "MEDIUM": 36,
+        "SOFT": 33
+      },
+      "venue": "cota"
+    },
+    {
+      "baseline": {
+        "drivers": 6,
+        "finishers": 17,
+        "plan": "S-24-M-47-S"
+      },
+      "dry": true,
+      "n_laps": 71,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 23,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 3,
+          "red_flag": 0,
+          "total": 26,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          21.978447,
+          24.16373
+        ],
+        "green_median_s": 23.263562,
+        "lane_median_s": 22.647,
+        "median_se_s": 0.314953,
+        "n_green": 23,
+        "n_sc": 0,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Mexico City Grand Prix",
+      "round": 20,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.270412
+        },
+        "p_any": 0.709878,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.86612,
+          "VSC": 0.673649
+        },
+        "venue_expected": 2.824129,
+        "venue_observed": 3,
+        "venue_races": 2,
+        "venue_rr": 1.036457
+      },
+      "sc_events": [
+        [
+          "VSC",
+          70,
+          71
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 52,
+        "MEDIUM": 45,
+        "SOFT": 40
+      },
+      "venue": "mexico_city"
+    },
+    {
+      "baseline": {
+        "drivers": 5,
+        "finishers": 17,
+        "plan": "M-34-S-50-M"
+      },
+      "dry": true,
+      "n_laps": 71,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 34,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 3,
+          "red_flag": 0,
+          "total": 37,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          21.741753,
+          23.382272
+        ],
+        "green_median_s": 22.249186,
+        "lane_median_s": 23.475,
+        "median_se_s": 0.14699,
+        "n_green": 30,
+        "n_sc": 2,
+        "n_vsc": 2,
+        "usable": true
+      },
+      "race_name": "S\u00e3o Paulo Grand Prix",
+      "round": 21,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.475666,
+          "VSC": 1.238333
+        },
+        "p_any": 0.676759,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.740056,
+          "VSC": 0.647549
+        },
+        "venue_expected": 0.0,
+        "venue_observed": 0,
+        "venue_races": 0,
+        "venue_rr": 1.0
+      },
+      "sc_events": [
+        [
+          "SC",
+          2,
+          5
+        ],
+        [
+          "VSC",
+          7,
+          8
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 31,
+        "MEDIUM": 43,
+        "SOFT": 31
+      },
+      "venue": "interlagos"
+    },
+    {
+      "baseline": {
+        "drivers": 11,
+        "finishers": 17,
+        "plan": "M-21-H"
+      },
+      "dry": true,
+      "n_laps": 50,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 2,
+          "measured": 20,
+          "missing_time": 0,
+          "mixed_status": 1,
+          "no_reference": 0,
+          "not_in_model": 0,
+          "red_flag": 0,
+          "total": 23,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          20.727233,
+          23.401698
+        ],
+        "green_median_s": 22.57505,
+        "lane_median_s": 21.431,
+        "median_se_s": 0.488343,
+        "n_green": 16,
+        "n_sc": 0,
+        "n_vsc": 4,
+        "usable": true
+      },
+      "race_name": "Las Vegas Grand Prix",
+      "round": 22,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.272336
+        },
+        "p_any": 0.481127,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.615029,
+          "VSC": 0.410019
+        },
+        "venue_expected": 1.990944,
+        "venue_observed": 1,
+        "venue_races": 2,
+        "venue_rr": 0.751702
+      },
+      "sc_events": [
+        [
+          "VSC",
+          2,
+          4
+        ],
+        [
+          "VSC",
+          16,
+          16
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 52,
+        "MEDIUM": 27,
+        "SOFT": 2
+      },
+      "venue": "las_vegas"
+    },
+    {
+      "baseline": {
+        "drivers": 11,
+        "finishers": 18,
+        "plan": "M-7-M-32-H"
+      },
+      "dry": true,
+      "n_laps": 57,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 21,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 17,
+          "not_in_model": 2,
+          "red_flag": 0,
+          "total": 40,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          26.520539,
+          28.205185
+        ],
+        "green_median_s": 27.439497,
+        "lane_median_s": 28.5425,
+        "median_se_s": 0.257175,
+        "n_green": 20,
+        "n_sc": 1,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Qatar Grand Prix",
+      "round": 23,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.466003,
+          "VSC": 1.254009
+        },
+        "p_any": 0.772939,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 1.174648,
+          "VSC": 1.174648
+        },
+        "venue_expected": 0.492424,
+        "venue_observed": 2,
+        "venue_races": 1,
+        "venue_rr": 1.604863
+      },
+      "sc_events": [
+        [
+          "SC",
+          7,
+          10
+        ]
+      ],
+      "stint_caps": {
+        "HARD": 27,
+        "MEDIUM": 27,
+        "SOFT": 24
+      },
+      "venue": "lusail"
+    },
+    {
+      "baseline": {
+        "drivers": 9,
+        "finishers": 20,
+        "plan": "M-16-H"
+      },
+      "dry": true,
+      "n_laps": 58,
+      "notes": [],
+      "pit": {
+        "counts": {
+          "implausible": 0,
+          "lap1": 0,
+          "measured": 24,
+          "missing_time": 0,
+          "mixed_status": 0,
+          "no_reference": 0,
+          "not_in_model": 3,
+          "red_flag": 0,
+          "total": 27,
+          "unconfirmed": 0
+        },
+        "flags": [],
+        "green_iqr_s": [
+          22.575532,
+          24.359573
+        ],
+        "green_median_s": 22.980023,
+        "lane_median_s": 21.9425,
+        "median_se_s": 0.30381,
+        "n_green": 24,
+        "n_sc": 0,
+        "n_vsc": 0,
+        "usable": true
+      },
+      "race_name": "Abu Dhabi Grand Prix",
+      "round": 24,
+      "safety_car": {
+        "flags": [],
+        "lap_factor": {
+          "SC": 1.479718,
+          "VSC": 1.254009
+        },
+        "p_any": 0.695019,
+        "p_lap1": 0.140351,
+        "per_100_laps": {
+          "SC": 0.953789,
+          "VSC": 0.847812
+        },
+        "venue_expected": 0.601852,
+        "venue_observed": 1,
+        "venue_races": 1,
+        "venue_rr": 1.153025
+      },
+      "sc_events": [],
+      "stint_caps": {
+        "HARD": 48,
+        "MEDIUM": 28,
+        "SOFT": 8
+      },
+      "venue": "yas_marina"
+    }
+  ],
+  "season": 2025,
+  "season_safety_car": {
+    "durations": {
+      "SC": [
+        1,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        6,
+        6,
+        6,
+        6,
+        6,
+        7,
+        8
+      ],
+      "VSC": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "lap_factor": {
+      "SC": 1.479718,
+      "VSC": 1.254009
+    },
+    "per_100_laps": {
+      "SC": 0.786026,
+      "VSC": 0.69869
+    },
+    "sources": {
+      "lap1": "8 of 58 races had a lap-1 deployment",
+      "lap_factor:SC": "data (692 laps)",
+      "lap_factor:VSC": "data (283 laps)",
+      "rate:SC": "2025: 9 deployments in 1145 laps (20 races)",
+      "rate:VSC": "2025: 8 deployments in 1145 laps (20 races)",
+      "venue": "venue unknown: season rate"
+    }
+  },
+  "slow_stop_tail": {
+    "mean_excess_s": 4.610905,
+    "p_slow": 0.102804,
+    "source": "data (n=428 stops, 44 slow)",
+    "threshold_s": 3.0
+  }
+}

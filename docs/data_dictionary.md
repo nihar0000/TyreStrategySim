@@ -39,6 +39,22 @@ so sessions are matched within `session_date_tolerance_days` (default 1).
 (43, 19 and 35 stops). In every case the `/pit` lap is the in-lap: lap + 1 is always an OpenF1
 `is_pit_out_lap`, and the `/pit` lap equals the stint's `lap_end`.
 
+**But not at every race** (checked 2026-11-24 over all 68 races). The laps feed's
+`is_pit_out_lap` is consistently right; the other two sources are not:
+- the stint table puts the boundary a lap early at some races: the new stint "starts" on the in-lap
+  (2024 Australia, 2024 Monaco, 2026 Australia, 2026 Canada, ...: 11 races with < 80 % of `/pit` laps
+  followed by a stint starting on the next lap), and is ~6 laps off at 2025 Miami;
+- one set appears as several 1-lap stints when cars are sent through the pit lane under a Safety
+  Car (2024 Qatar, 2025 Canada); `/pit` then also lists those drive-throughs;
+- `/pit` can miss real stops (2026 Australia).
+
+So the strategy models (`features/race_facts.py`) anchor stops on the out-lap marker: stints that
+continue the same set are merged, and a stint boundary moves to the out-lap marker's in-lap when one
+is within `stint_boundary_snap_laps` (2) laps; otherwise it is kept but marked unconfirmed (and not
+used to measure pit loss). `/pit` is used only for its pit-lane time. The degradation features
+(`laps_in_stint`, `tyre_age`) still come straight from the stint table, so at those races ages after
+a stop can be one lap off (a known Phase 2 limitation, see PROGRESS.md).
+
 **Rate limits.** OpenF1 publishes no limit for free historical access. With 2 s between requests,
 18 large responses downloaded with no HTTP 429, so `openf1_request_delay_s` defaults to 2.0.
 
@@ -130,10 +146,22 @@ Message patterns the cleaner relies on (exact text observed):
 | Event | Messages |
 |---|---|
 | Safety Car | `SAFETY CAR DEPLOYED` → `SAFETY CAR IN THIS LAP` → `TRACK CLEAR` (scope Track, flag CLEAR) |
-| Virtual Safety Car | `VIRTUAL SAFETY CAR DEPLOYED` → `VIRTUAL SAFETY CAR ENDING` → `TRACK CLEAR` |
-| Red flag | `RED FLAG` (flag RED) → `TRACK CLEAR` → `SESSION STARTED` |
+| Virtual Safety Car | 2024–2025: `VIRTUAL SAFETY CAR DEPLOYED` → `VIRTUAL SAFETY CAR ENDING` → `TRACK CLEAR`. **2026: `VSC DEPLOYED` → `VSC ENDING` → `TRACK CLEAR`** (every 2026 VSC; checked 2026-11-24 on all 21 ingested races). Both wordings are classified as VSC. |
+| Red flag | 2024–2025: `RED FLAG` (flag RED) → `TRACK CLEAR` → `SESSION STARTED`. **2026: no flag RED at all**; category `Other` `RED FLAG - RACE SUSPENDED` next to SessionStatus `SESSION ABORTED` (all four 2026 red flags: Monaco, Zandvoort, Monza, Mexico City). A message starting `RED FLAG`, flag RED, or `SESSION ABORTED` opens a red-flag window; notes that merely mention one (`... NOTED - RED FLAG INFRINGEMENT`) don't. |
+| Restart | `STANDING START` / `ROLLING START` (category `Other`) at the moment a race restarts. `RACE WILL RESUME AT 15:44 - STANDING START PROCEDURE` is an announcement sent while the cars are stopped. |
 | Local yellow | `YELLOW IN TRACK SECTOR 4` / `DOUBLE YELLOW IN TRACK SECTOR 4` → `CLEAR IN TRACK SECTOR 4` |
 | Deleted lap | `CAR 4 (NOR) TIME 1:37.787 DELETED - TRACK LIMITS AT TURN 15 LAP 3 18:08:35`, or `... AT TURN 15 (NEXT LAP)` (no lap number) |
+
+**Typed neutralisations** (`data/clean.py: neutralisations`). Each SC / VSC / red-flag window from
+the table above gets a kind and race control's `lap_number` (the leader's lap) at its opening and
+closing messages. A period that escalates takes its most severe kind (VSC → SC counts as SC,
+SC → red as RED). Counts over all ingested races, wet ones included:
+
+| Season | SC | VSC | Red |
+|---|---|---|---|
+| 2024 | 12 | 7 | 3 |
+| 2025 | 14 | 13 | 0 |
+| 2026 | 12 | 24 | 4 |
 
 ### `weather.parquet`
 
@@ -169,7 +197,7 @@ All raw `laps` columns, unchanged, plus:
 | `flag_inlap` | bool | `/pit` lap, or the lap before an out-lap |
 | `flag_outlap` | bool | `is_pit_out_lap`, or the lap after a `/pit` lap |
 | `flag_lap1` | bool | Standing start |
-| `flag_track_status` | bool | Lap overlaps a Safety Car, VSC, red-flag or (by default) local yellow window, or is a driver's first lap after a SC/VSC/red period ends |
+| `flag_track_status` | bool | Lap overlaps a Safety Car, VSC, red-flag or (by default) local yellow window, is a driver's first lap after a SC/VSC/red period ends, or is the lap in progress when a `STANDING START` / `ROLLING START` restart begins (after a red flag the field can do a formation lap first, so the start is a lap later: 2026 Monaco) |
 | `flag_deleted` | bool | Lap time deleted by the stewards (one lap per message: matched by lap time; ties broken by the stated "LAP n", else the latest lap before the message) |
 | `flag_missing_data` | bool | No lap time, no start time, or no known compound |
 | `flag_traffic` | bool | Mean gap to the car ahead over the lap < `traffic_gap_threshold_s` (1.5 s). Gaps of 0 (leader), null and `"+1 LAP"` mean no car close ahead |
@@ -223,6 +251,19 @@ Written by `tyresim fit` from the clean layer plus raw `stints` and
 | `tyre_age` | Int64 | yes | `tyre_age_at_start + laps_in_stint`: laps on the set (used qualifying sets start > 0) |
 | `is_clean` | bool | no | from the clean layer |
 | `model_ready` | bool | no | clean, dry, and every model input present: the laps the degradation model fits |
+
+## 5b. Strategy artifacts (`tyresim fit --models race,pit`)
+
+Saved with a JSON provenance sidecar like the degradation artifacts (`models/registry.py`).
+
+| Artifact | Path | What it holds |
+|---|---|---|
+| Race facts | `artifacts/race/{season}/rNN.joblib` | Every ingested race, wet ones too: race distance (leader's laps), dry or not, venue, every driver's real strategy (stints after merging continued sets and snapping boundaries to the out-lap marker; each stop marked confirmed or not), the baseline (most common all-dry two-compound plan among finishers, median pit laps), stint caps per compound, the SC/VSC/red periods in leader laps, green exposure laps, and the neutralised-lap time ratios. Sidecar data hash = raw manifest + circuits file. |
+| Pit loss | `artifacts/pit/{season}/rNN.joblib` | Races with a degradation model: every measured stop (driver, in-lap, kind GREEN/VSC/SC, loss, compounds, OpenF1 lane time) and why the others were left out. Sidecar data hash = raw manifest + the degradation artifact used. |
+
+Season-level numbers (slow-stop tail, SC/VSC pit multipliers, Safety Car hazard) are not saved:
+they are recomputed from these per-race artifacts whenever a race is simulated, so they can always
+leave that race out. `reports/strategy_inputs/{season}/report.{md,json}` shows them.
 
 ## 6. Known gaps
 

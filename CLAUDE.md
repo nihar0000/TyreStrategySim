@@ -24,7 +24,14 @@ uv run tyresim --help            # CLI: ingest | clean | inspect | fit | simulat
 uv run tyresim ingest --season 2024 [--rounds 1,2]   # NETWORK: OpenF1 + Jolpica -> data/raw (owner's machine only)
 uv run tyresim clean --season 2024                   # data/raw -> data/clean + cleaning_report.json
 uv run tyresim inspect --season 2024 --round 1       # NETWORK: describe OpenF1 data -> reports/inspect/
-uv run tyresim fit --season 2024 [--circuit bahrain] [--skip-validation]  # deg model -> artifacts/deg + reports/deg (several minutes per season; run one season at a time)
+uv run tyresim fit --season 2024 [--circuit bahrain] [--skip-validation] [--models race,deg,pit]
+                                 # race facts -> artifacts/race, deg model -> artifacts/deg + reports/deg (several
+                                 # minutes per season), pit loss -> artifacts/pit; reports/strategy_inputs/<season>
+uv run tyresim fit --season 2026 --models race,pit   # refresh race facts + pit loss only (reuses saved deg models)
+uv run tyresim optimise --season 2026 --circuit japan [--n-sims N] [--seed S] [--max-stops K] [--driver 1] [--top 10]
+                                 # ranked plans + pit windows -> reports/strategy/<season>/rNN.{json,md}
+uv run tyresim simulate --season 2026 --circuit japan [--strategy M-18-H ...] [--sc model|off|forced]
+uv run pytest -m benchmark --benchmark-only --no-cov  # simulator budget: 10k sims x 20 plans x 70 laps < 3 s
 # Phase 5 (app/ not created yet): uv run streamlit run app/Home.py
 ```
 

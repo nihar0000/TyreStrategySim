@@ -183,8 +183,6 @@ class TestInspect:
 @pytest.mark.parametrize(
     "argv",
     [
-        ["simulate", "--season", "2024", "--circuit", "bahrain"],
-        ["optimise", "--season", "2024", "--circuit", "bahrain"],
         ["backtest", "--season", "2024"],
         ["report", "--season", "2024"],
     ],
@@ -193,6 +191,20 @@ def test_unimplemented_commands_exit_3(argv: list[str]) -> None:
     result = runner.invoke(app, argv)
     assert result.exit_code == 3
     assert "not implemented" in result.output
+
+
+@pytest.mark.parametrize("command", ["simulate", "optimise"])
+def test_simulator_without_artifacts_exits_1(command: str) -> None:
+    result = runner.invoke(app, [command, "--season", "2024", "--circuit", "bahrain"])
+    assert result.exit_code == 1
+    assert "no race facts for 2024" in result.output
+
+
+def test_simulate_rejects_unknown_safety_car_mode() -> None:
+    result = runner.invoke(
+        app, ["simulate", "--season", "2024", "--circuit", "bahrain", "--sc", "sometimes"]
+    )
+    assert result.exit_code == 2
 
 
 def test_invalid_config_exits_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

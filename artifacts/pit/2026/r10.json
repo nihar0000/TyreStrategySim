@@ -1,0 +1,24 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "b1615cf45781666c",
+  "flags": [],
+  "git_sha": "041c0ca3",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 20.611319,
+    "green_q1_s": 19.588957,
+    "green_q3_s": 21.981259,
+    "n_green": 5.0
+  },
+  "model_version": "pit-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "4d6c9c57e72a49b6cd7f3daee9b50c1df9e8ef68c8a9fb2c373c325d53e21cd7",
+  "race_name": "Belgian Grand Prix",
+  "round": 10,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    10
+  ]
+}

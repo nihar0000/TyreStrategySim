@@ -1,0 +1,22 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "b13cac116466dfc6",
+  "flags": [],
+  "git_sha": "041c0ca3",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 51.0,
+    "n_laps": 58.0
+  },
+  "model_version": "race-facts-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "d84bf397b41553389c9f3685e0c71a394b254bd7d5eca07fb1890fb99c422a50",
+  "race_name": "Miami Grand Prix",
+  "round": 6,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    6
+  ]
+}

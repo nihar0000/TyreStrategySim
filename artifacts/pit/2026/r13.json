@@ -1,0 +1,26 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "6fb46339129e9475",
+  "flags": [
+    "pit_too_few_green_stops"
+  ],
+  "git_sha": "041c0ca3",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 32.602249,
+    "green_q1_s": 30.907535,
+    "green_q3_s": 34.296962,
+    "n_green": 2.0
+  },
+  "model_version": "pit-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "27f94a547ff45f9ea4b03949ecdf606d075507d2ee3ede1738fe435c51481efd",
+  "race_name": "Italian Grand Prix",
+  "round": 13,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    13
+  ]
+}

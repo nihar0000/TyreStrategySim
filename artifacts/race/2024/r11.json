@@ -1,0 +1,22 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "b13cac116466dfc6",
+  "flags": [],
+  "git_sha": "041c0ca3",
+  "kind": "race_facts",
+  "metrics": {
+    "exposure_laps": 70.0,
+    "n_laps": 72.0
+  },
+  "model_version": "race-facts-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "57e1359f8953676204da7f5080f64fd72e9f4e2e7f368c47cd7a46debf20564e",
+  "race_name": "Austrian Grand Prix",
+  "round": 11,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    11
+  ]
+}

@@ -92,7 +92,9 @@ def rc(
     flag: str | None = None,
     scope: str | None = None,
     sector: int | None = None,
+    lap: int | None = None,
 ) -> dict[str, object]:
+    """One race-control message; `lap` is race control's (leader's) lap number."""
     return {
         "date": when,
         "category": category,
@@ -100,6 +102,7 @@ def rc(
         "flag": flag,
         "scope": scope,
         "sector": sector,
+        "lap_number": lap,
     }
 
 

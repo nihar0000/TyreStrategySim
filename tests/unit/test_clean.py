@@ -270,6 +270,77 @@ class TestTrackStatus:
         assert {6, 7, 8, 9, 10} <= hit  # window runs to the restart, not the early clear
         assert 12 not in hit
 
+    def test_2026_red_flag_wording_runs_the_window_to_the_restart(self) -> None:
+        # 2026 sends no flag=RED: only "RED FLAG - RACE SUSPENDED" (category
+        # Other) and "SESSION ABORTED". The early TRACK CLEAR (cars stopped)
+        # must not close the window.
+        spec = RaceSpec()
+        t = lambda lap, s=5: lap_start(spec, 1, lap) + pd.Timedelta(s, unit="s")  # noqa: E731
+        spec = replace(
+            spec,
+            race_control=[
+                rc(t(6), "SessionStatus", "SESSION ABORTED"),
+                rc(t(6, 6), "Other", "RED FLAG - RACE SUSPENDED"),
+                rc(t(8), "Flag", "TRACK CLEAR", "CLEAR", "Track"),
+                rc(t(10), "SessionStatus", "SESSION STARTED"),
+            ],
+        )
+        laps, _ = run(spec, track_status_laps_after=0)
+        hit = {lap for d, lap in flagged(laps, "flag_track_status") if d == 1}
+        assert {6, 7, 8, 9, 10} <= hit
+        assert 12 not in hit
+
+    def test_a_note_mentioning_a_red_flag_is_not_one(self) -> None:
+        spec = RaceSpec()
+        note = "INCIDENT INVOLVING CAR 6 (HAD) NOTED - RED FLAG INFRINGEMENT"
+        spec = replace(spec, race_control=[rc(lap_start(spec, 1, 6), "Other", note)])
+        laps, _ = run(spec, track_status_laps_after=0)
+        assert not laps["flag_track_status"].any()
+
+    def test_standing_restart_lap_after_a_formation_lap_is_flagged(self) -> None:
+        # 2026 Monaco: red flag, restart (SESSION STARTED), a formation lap,
+        # then the standing start one lap later. "First lap after" catches the
+        # formation lap only; the STANDING START message marks the real start.
+        spec = RaceSpec()
+        t = lambda lap, s=5: lap_start(spec, 1, lap) + pd.Timedelta(s, unit="s")  # noqa: E731
+        # Synthetic cars keep their gaps; place the start inside every car's lap 10.
+        start = lap_start(spec, 4, 10) + pd.Timedelta(5, unit="s")
+        assert start < lap_end(spec, 1, 10)
+        spec = replace(
+            spec,
+            race_control=[
+                rc(t(6), "Flag", "RED FLAG", "RED", "Track"),
+                rc(t(9, -3), "SessionStatus", "SESSION STARTED"),
+                rc(start, "Other", "STANDING START"),
+            ],
+        )
+        laps, _ = run(spec, track_status_laps_after=1)
+        for driver in (1, 2, 3, 4):
+            hit = {lap for d, lap in flagged(laps, "flag_track_status") if d == driver}
+            assert 10 in hit, driver  # the standing-start lap
+            assert 11 not in hit, driver
+
+    def test_restart_announcement_alone_flags_nothing(self) -> None:
+        # "... STANDING START PROCEDURE" is announced while the cars are
+        # stopped; it is not the start itself.
+        spec = RaceSpec()
+        msg = "RACE WILL RESUME AT 15:44 - STANDING START PROCEDURE"
+        spec = replace(spec, race_control=[rc(lap_start(spec, 1, 12), "Other", msg)])
+        laps, _ = run(spec, track_status_laps_after=1)
+        assert not laps["flag_track_status"].any()
+
+    def test_restart_lap_for_a_car_with_no_lap_in_progress(self) -> None:
+        # Car 2 has no timed lap spanning the start message (its lap time is
+        # missing): its first lap starting afterwards is the restart lap.
+        spec = replace(RaceSpec(), missing_time={(2, 10)})
+        when = lap_start(spec, 1, 10) + pd.Timedelta(20, unit="s")
+        spec = replace(spec, race_control=[rc(when, "Other", "ROLLING START")])
+        laps, _ = run(spec, track_status_laps_after=0)
+        hit2 = {lap for d, lap in flagged(laps, "flag_track_status") if d == 2}
+        assert 11 in hit2
+        hit1 = {lap for d, lap in flagged(laps, "flag_track_status") if d == 1}
+        assert hit1 == {10}
+
     def test_safety_car_after_restart_without_deployed_message(self) -> None:
         # São Paulo-style: SC, RED, TRACK CLEAR (stopped), SESSION STARTED, then
         # "SAFETY CAR IN THIS LAP" with no new DEPLOYED, then TRACK CLEAR.

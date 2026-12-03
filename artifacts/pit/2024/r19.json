@@ -1,0 +1,24 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "90a689650abe4414",
+  "flags": [],
+  "git_sha": "041c0ca3",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 21.457966,
+    "green_q1_s": 20.965197,
+    "green_q3_s": 23.273185,
+    "n_green": 21.0
+  },
+  "model_version": "pit-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "42b4bcaf6840a02effab53494704771809a8d284f85c353d47aa86e28258ee83",
+  "race_name": "United States Grand Prix",
+  "round": 19,
+  "schema_version": 1,
+  "season": 2024,
+  "seed": 42,
+  "training_rounds": [
+    19
+  ]
+}

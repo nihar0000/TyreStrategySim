@@ -1,79 +1,107 @@
-# Per-circuit overrides — only values that CANNOT be estimated from timing data.
-# NOT LOADED BY ANY CODE YET. Phase 3 (pit-loss model) will decide whether these
-# priors are needed at all; pit loss is meant to be estimated from OpenF1 /pit data.
+# Venue of each race: the physical track behind (season, round).
 #
-# Keys are informal circuit slugs. Ingest currently stores only Jolpica's race name
-# (e.g. "Bahrain Grand Prix"), so a circuit key must be added before these can join.
-# Values are rough public figures and must be checked against fitted data.
+# Why this file exists: the Safety Car model pools a venue's SC/VSC history
+# across seasons, because Safety Car risk comes from the track layout (walls,
+# run-off, where a stopped car can be recovered), not from the car or tyre
+# rules (docs/adr/0008-sc-venue-history.md). Race names can't be the key:
+# in 2026 the "Spanish Grand Prix" moved to Madrid while Barcelona hosted
+# the "Barcelona Grand Prix", and the "Bahrain Grand Prix in Malaysia" was
+# held at Sepang. No API we use gives a venue id, so this is curated by hand.
+#
+# Rules (checked by src/tyresim/data/circuits.py):
+#   - venue is a lower-case slug; the same track uses the same slug in
+#     every season.
+#   - race_name must match the ingested race for that round (else fit fails).
+#   - `source` (URL) is given wherever the race name doesn't make the venue
+#     obvious.
+# A race missing here still works: it gets no venue history (season-average
+# Safety Car risk) and is flagged.
 
-bahrain:
-  pit_lane_delta_prior_s: 22.0
+"2024":
+  1: {race_name: Bahrain Grand Prix, venue: bahrain}
+  2: {race_name: Saudi Arabian Grand Prix, venue: jeddah}
+  3: {race_name: Australian Grand Prix, venue: albert_park}
+  4: {race_name: Japanese Grand Prix, venue: suzuka}
+  5: {race_name: Chinese Grand Prix, venue: shanghai}
+  6: {race_name: Miami Grand Prix, venue: miami}
+  7: {race_name: Emilia Romagna Grand Prix, venue: imola}
+  8: {race_name: Monaco Grand Prix, venue: monaco}
+  9: {race_name: Canadian Grand Prix, venue: montreal}
+  10: {race_name: Spanish Grand Prix, venue: barcelona}
+  11: {race_name: Austrian Grand Prix, venue: red_bull_ring}
+  12: {race_name: British Grand Prix, venue: silverstone}
+  13: {race_name: Hungarian Grand Prix, venue: hungaroring}
+  14: {race_name: Belgian Grand Prix, venue: spa}
+  15: {race_name: Dutch Grand Prix, venue: zandvoort}
+  16: {race_name: Italian Grand Prix, venue: monza}
+  17: {race_name: Azerbaijan Grand Prix, venue: baku}
+  18: {race_name: Singapore Grand Prix, venue: marina_bay}
+  19: {race_name: United States Grand Prix, venue: cota}
+  20: {race_name: Mexico City Grand Prix, venue: mexico_city}
+  21: {race_name: São Paulo Grand Prix, venue: interlagos}
+  22: {race_name: Las Vegas Grand Prix, venue: las_vegas}
+  23: {race_name: Qatar Grand Prix, venue: lusail}
+  24: {race_name: Abu Dhabi Grand Prix, venue: yas_marina}
 
-saudi_arabia:
-  pit_lane_delta_prior_s: 24.0
+"2025":
+  1: {race_name: Australian Grand Prix, venue: albert_park}
+  2: {race_name: Chinese Grand Prix, venue: shanghai}
+  3: {race_name: Japanese Grand Prix, venue: suzuka}
+  4: {race_name: Bahrain Grand Prix, venue: bahrain}
+  5: {race_name: Saudi Arabian Grand Prix, venue: jeddah}
+  6: {race_name: Miami Grand Prix, venue: miami}
+  7: {race_name: Emilia Romagna Grand Prix, venue: imola}
+  8: {race_name: Monaco Grand Prix, venue: monaco}
+  9: {race_name: Spanish Grand Prix, venue: barcelona}
+  10: {race_name: Canadian Grand Prix, venue: montreal}
+  11: {race_name: Austrian Grand Prix, venue: red_bull_ring}
+  12: {race_name: British Grand Prix, venue: silverstone}
+  13: {race_name: Belgian Grand Prix, venue: spa}
+  14: {race_name: Hungarian Grand Prix, venue: hungaroring}
+  15: {race_name: Dutch Grand Prix, venue: zandvoort}
+  16: {race_name: Italian Grand Prix, venue: monza}
+  17: {race_name: Azerbaijan Grand Prix, venue: baku}
+  18: {race_name: Singapore Grand Prix, venue: marina_bay}
+  19: {race_name: United States Grand Prix, venue: cota}
+  20: {race_name: Mexico City Grand Prix, venue: mexico_city}
+  21: {race_name: São Paulo Grand Prix, venue: interlagos}
+  22: {race_name: Las Vegas Grand Prix, venue: las_vegas}
+  23: {race_name: Qatar Grand Prix, venue: lusail}
+  24: {race_name: Abu Dhabi Grand Prix, venue: yas_marina}
 
-australia:
-  pit_lane_delta_prior_s: 24.0
-
-japan:
-  pit_lane_delta_prior_s: 22.0
-
-china:
-  pit_lane_delta_prior_s: 22.0
-
-miami:
-  pit_lane_delta_prior_s: 23.0
-
-emilia_romagna:
-  pit_lane_delta_prior_s: 22.0
-
-monaco:
-  pit_lane_delta_prior_s: 28.0  # long, slow pit lane
-
-canada:
-  pit_lane_delta_prior_s: 22.0
-
-spain:
-  pit_lane_delta_prior_s: 21.0
-
-austria:
-  pit_lane_delta_prior_s: 19.0  # shortest pit lane on calendar
-
-great_britain:
-  pit_lane_delta_prior_s: 21.0
-
-hungary:
-  pit_lane_delta_prior_s: 22.0
-
-belgium:
-  pit_lane_delta_prior_s: 19.0
-
-netherlands:
-  pit_lane_delta_prior_s: 22.0
-
-italy:
-  pit_lane_delta_prior_s: 22.0  # Monza
-
-azerbaijan:
-  pit_lane_delta_prior_s: 24.0
-
-singapore:
-  pit_lane_delta_prior_s: 26.0
-
-united_states:
-  pit_lane_delta_prior_s: 23.0  # COTA
-
-mexico:
-  pit_lane_delta_prior_s: 22.0
-
-brazil:
-  pit_lane_delta_prior_s: 22.0
-
-las_vegas:
-  pit_lane_delta_prior_s: 24.0
-
-qatar:
-  pit_lane_delta_prior_s: 22.0
-
-abu_dhabi:
-  pit_lane_delta_prior_s: 22.0
+"2026":
+  1: {race_name: Australian Grand Prix, venue: albert_park}
+  2: {race_name: Chinese Grand Prix, venue: shanghai}
+  3: {race_name: Japanese Grand Prix, venue: suzuka}
+  4: {race_name: Miami Grand Prix, venue: miami}
+  5: {race_name: Canadian Grand Prix, venue: montreal}
+  6: {race_name: Monaco Grand Prix, venue: monaco}
+  7:
+    race_name: Barcelona Grand Prix
+    venue: barcelona
+    source: https://press.pirelli.com/the-tyre-compound-selections-for-monte-carlo-and-barcelona/
+  8: {race_name: Austrian Grand Prix, venue: red_bull_ring}
+  9: {race_name: British Grand Prix, venue: silverstone}
+  10: {race_name: Belgian Grand Prix, venue: spa}
+  11: {race_name: Hungarian Grand Prix, venue: hungaroring}
+  12: {race_name: Dutch Grand Prix, venue: zandvoort}
+  13: {race_name: Italian Grand Prix, venue: monza}
+  14:
+    race_name: Spanish Grand Prix
+    venue: madrid
+    source: https://press.pirelli.com/tyre-compounds-selected-for-zandvoort-monza-and-madrid/
+  15: {race_name: Azerbaijan Grand Prix, venue: baku}
+  16:
+    race_name: Bahrain Grand Prix in Malaysia
+    venue: sepang
+    source: https://press.pirelli.com/tyre-compound-selections-for-baku-sepang-and-singapore/
+  17: {race_name: Singapore Grand Prix, venue: marina_bay}
+  18: {race_name: United States Grand Prix, venue: cota}
+  19: {race_name: Mexico City Grand Prix, venue: mexico_city}
+  20:
+    race_name: Brazilian Grand Prix
+    venue: interlagos
+    source: https://press.pirelli.com/the-compound-selection-for-austin-mexico-city-and-so-paulo/
+  21: {race_name: Las Vegas Grand Prix, venue: las_vegas}
+  22: {race_name: Qatar Grand Prix, venue: lusail}
+  23: {race_name: Abu Dhabi Grand Prix, venue: yas_marina}

@@ -18,6 +18,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from tyresim.data.schemas import Compound
+from tyresim.data.strict_yaml import as_int, load_strict
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -123,7 +124,7 @@ class Nominations:
 def load_nominations(path: Path) -> Nominations:
     """Load and validate the nominations file. Raises NominationsError."""
     try:
-        loaded = yaml.load(path.read_text(encoding="utf-8"), Loader=_StrictLoader)  # noqa: S506
+        loaded = load_strict(path)
     except (OSError, yaml.YAMLError) as exc:
         msg = f"cannot read compound nominations {path}: {exc}"
         raise NominationsError(msg) from exc
@@ -159,35 +160,8 @@ def load_nominations(path: Path) -> Nominations:
 
 
 def _as_int(value: object, what: str) -> int:
-    if isinstance(value, bool):
-        msg = f"{what} must be an integer, got {value!r}"
-        raise NominationsError(msg)
     try:
-        return int(str(value))
+        return as_int(value)
     except ValueError as exc:
         msg = f"{what} must be an integer, got {value!r}"
         raise NominationsError(msg) from exc
-
-
-class _StrictLoader(yaml.SafeLoader):
-    """SafeLoader that rejects duplicate keys.
-
-    Plain safe_load keeps the last of two identical keys without a word, so
-    a round pasted twice with different compounds would silently win.
-    """
-
-
-def _no_duplicates(
-    loader: _StrictLoader, node: yaml.MappingNode, deep: bool = False
-) -> dict[object, object]:
-    seen: set[object] = set()
-    for key_node, _ in node.value:
-        key = loader.construct_object(key_node, deep=deep)
-        if key in seen:
-            msg = f"duplicate key {key!r} at line {key_node.start_mark.line + 1}"
-            raise NominationsError(msg)
-        seen.add(key)
-    return loader.construct_mapping(node, deep=deep)
-
-
-_StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_duplicates)

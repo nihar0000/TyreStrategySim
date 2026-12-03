@@ -1,0 +1,26 @@
+{
+  "config_hash": "f69d82594525741a",
+  "data_hash": "cfebed511d1be0df",
+  "flags": [
+    "pit_too_few_green_stops"
+  ],
+  "git_sha": "041c0ca3",
+  "kind": "pit_loss",
+  "metrics": {
+    "green_median_s": 26.635228,
+    "green_q1_s": 24.653022,
+    "green_q3_s": 28.617434,
+    "n_green": 2.0
+  },
+  "model_version": "pit-2",
+  "nominations_hash": "fcf2fbaec36560ad",
+  "payload_sha256": "250e937c997acca0b863ea3af2b454783a6656a71b6a398ac9774ca72612d648",
+  "race_name": "Azerbaijan Grand Prix",
+  "round": 15,
+  "schema_version": 1,
+  "season": 2026,
+  "seed": 42,
+  "training_rounds": [
+    15
+  ]
+}

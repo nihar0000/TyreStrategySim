@@ -1,0 +1,433 @@
+{
+  "baseline": {
+    "cvar90_s": 5528.624,
+    "expected_s": 5038.339,
+    "family": "M-H",
+    "gap_to_best_p10_s": 0.0,
+    "gap_to_best_p90_s": 0.0,
+    "mean_forced_sc_s": 5239.898,
+    "mean_no_sc_s": 5038.257,
+    "mean_s": 5182.742,
+    "p10_s": 5030.077,
+    "p50_s": 5117.384,
+    "p90_s": 5407.415,
+    "p_beats_baseline": 0.0,
+    "p_beats_best": 0.0,
+    "plan": "M-18-H",
+    "rank_forced_sc": 1,
+    "rank_no_sc": 1,
+    "std_s": 161.864,
+    "stops": 1,
+    "windows": [
+      [
+        1,
+        15,
+        22
+      ]
+    ]
+  },
+  "baseline_note": "",
+  "context": {
+    "beta_source": "partially pooled: HARD (w=0.59), MEDIUM (w=0.44)",
+    "compounds": [
+      "HARD",
+      "MEDIUM"
+    ],
+    "config_hash": "f69d82594525741a",
+    "driver": null,
+    "excluded_compounds": {
+      "SOFT": "only 25 clean laps from 5 stints"
+    },
+    "flags": [
+      "thin_data:SOFT",
+      "sigma_fallback"
+    ],
+    "pit": {
+      "median_s": 20.611319,
+      "median_se_s": 0.69246,
+      "multiplier": {
+        "SC": 0.4,
+        "VSC": 0.819232
+      },
+      "p_slow": 0.103448,
+      "sigma_s": 1.235435,
+      "slow_mean_excess_s": 4.041013,
+      "sources": {
+        "core": "this race (5 green stops)",
+        "multiplier:SC": "config (SC not estimated from lap times; measured median 0.91, n=38)",
+        "multiplier:VSC": "data (n=59)",
+        "tail": "data (n=261 stops, 27 slow; 3 race(s) left out)"
+      }
+    },
+    "provenance": {
+      "deg": "5d3f33280f03",
+      "deg_git_sha": "c8b759c2",
+      "pit": "4d6c9c57e72a",
+      "race_facts": "fea82552b256"
+    },
+    "safety_car": {
+      "lap_factor": {
+        "SC": 1.44674,
+        "VSC": 1.165539
+      },
+      "p_lap1": 0.122807,
+      "per_lap": {
+        "SC": 0.011335,
+        "VSC": 0.016059
+      },
+      "sources": {
+        "lap1": "7 of 57 races had a lap-1 deployment",
+        "lap_factor:SC": "data (674 laps)",
+        "lap_factor:VSC": "data (520 laps)",
+        "rate:SC": "2026: 12 deployments in 857 laps (16 races)",
+        "rate:VSC": "2026: 17 deployments in 857 laps (16 races)",
+        "venue": "spa: 0 deployments vs 0.47 expected in 1 other race(s)"
+      },
+      "venue_rr": 0.80954
+    },
+    "stint_caps": {
+      "HARD": 33,
+      "MEDIUM": 22
+    },
+    "venue": "spa"
+  },
+  "n_candidates": 44656,
+  "n_laps": 45,
+  "n_sims": 10000,
+  "n_simulated": 50,
+  "race_name": "Belgian Grand Prix",
+  "ranking": [
+    {
+      "cvar90_s": 5528.624,
+      "expected_s": 5038.339,
+      "family": "M-H",
+      "gap_to_best_p10_s": 0.0,
+      "gap_to_best_p90_s": 0.0,
+      "mean_forced_sc_s": 5239.898,
+      "mean_no_sc_s": 5038.257,
+      "mean_s": 5182.742,
+      "p10_s": 5030.077,
+      "p50_s": 5117.384,
+      "p90_s": 5407.415,
+      "p_beats_baseline": 0.0,
+      "p_beats_best": 0.0,
+      "plan": "M-18-H",
+      "rank_forced_sc": 1,
+      "rank_no_sc": 1,
+      "std_s": 161.864,
+      "stops": 1,
+      "windows": [
+        [
+          1,
+          15,
+          22
+        ]
+      ]
+    },
+    {
+      "cvar90_s": 5529.062,
+      "expected_s": 5038.339,
+      "family": "H-M",
+      "gap_to_best_p10_s": -4.905,
+      "gap_to_best_p90_s": 4.723,
+      "mean_forced_sc_s": 5239.937,
+      "mean_no_sc_s": 5038.257,
+      "mean_s": 5182.842,
+      "p10_s": 5030.175,
+      "p50_s": 5117.474,
+      "p90_s": 5407.818,
+      "p_beats_baseline": 0.311,
+      "p_beats_best": 0.311,
+      "plan": "H-27-M",
+      "rank_forced_sc": 2,
+      "rank_no_sc": 2,
+      "std_s": 161.978,
+      "stops": 1,
+      "windows": [
+        [
+          1,
+          23,
+          30
+        ]
+      ]
+    },
+    {
+      "cvar90_s": 5538.206,
+      "expected_s": 5047.337,
+      "family": "M-H-H",
+      "gap_to_best_p10_s": 3.516,
+      "gap_to_best_p90_s": 16.375,
+      "mean_forced_sc_s": 5249.018,
+      "mean_no_sc_s": 5047.324,
+      "mean_s": 5192.115,
+      "p10_s": 5039.463,
+      "p50_s": 5127.938,
+      "p90_s": 5415.81,
+      "p_beats_baseline": 0.062,
+      "p_beats_best": 0.062,
+      "plan": "M-11-H-28-H",
+      "rank_forced_sc": 5,
+      "rank_no_sc": 3,
+      "std_s": 162.064,
+      "stops": 2,
+      "windows": [
+        [
+          1,
+          7,
+          15
+        ],
+        [
+          2,
+          24,
+          32
+        ]
+      ]
+    },
+    {
+      "cvar90_s": 5538.687,
+      "expected_s": 5047.337,
+      "family": "H-M-H",
+      "gap_to_best_p10_s": 4.265,
+      "gap_to_best_p90_s": 15.587,
+      "mean_forced_sc_s": 5248.956,
+      "mean_no_sc_s": 5047.324,
+      "mean_s": 5192.152,
+      "p10_s": 5039.437,
+      "p50_s": 5128.399,
+      "p90_s": 5417.799,
+      "p_beats_baseline": 0.049,
+      "p_beats_best": 0.049,
+      "plan": "H-17-M-28-H",
+      "rank_forced_sc": 3,
+      "rank_no_sc": 4,
+      "std_s": 162.16,
+      "stops": 2,
+      "windows": [
+        [
+          1,
+          13,
+          21
+        ],
+        [
+          2,
+          24,
+          32
+        ]
+      ]
+    },
+    {
+      "cvar90_s": 5538.441,
+      "expected_s": 5047.377,
+      "family": "H-H-M",
+      "gap_to_best_p10_s": 4.695,
+      "gap_to_best_p90_s": 15.527,
+      "mean_forced_sc_s": 5248.997,
+      "mean_no_sc_s": 5047.357,
+      "mean_s": 5192.232,
+      "p10_s": 5039.882,
+      "p50_s": 5128.282,
+      "p90_s": 5417.674,
+      "p_beats_baseline": 0.037,
+      "p_beats_best": 0.037,
+      "plan": "H-18-H-35-M",
+      "rank_forced_sc": 4,
+      "rank_no_sc": 5,
+      "std_s": 162.022,
+      "stops": 2,
+      "windows": [
+        [
+          1,
+          13,
+          21
+        ],
+        [
+          2,
+          30,
+          38
+        ]
+      ]
+    },
+    {
+      "cvar90_s": 5543.607,
+      "expected_s": 5051.506,
+      "family": "M-M-H",
+      "gap_to_best_p10_s": -0.409,
+      "gap_to_best_p90_s": 28.975,
+      "mean_forced_sc_s": 5252.763,
+      "mean_no_sc_s": 5051.556,
+      "mean_s": 5195.996,
+      "p10_s": 5038.835,
+      "p50_s": 5136.173,
+      "p90_s": 5424.934,
+      "p_beats_baseline": 0.105,
+      "p_beats_best": 0.105,
+      "plan": "M-13-M-26-H",
+      "rank_forced_sc": 6,
+      "rank_no_sc": 7,
+      "std_s": 163.42,
+      "stops": 2,
+      "windows": [
+        [
+          1,
+          9,
+          17
+        ],
+        [
+          2,
+          21,
+          30
+        ]
+      ]
+    },
+    {
+      "cvar90_s": 5543.364,
+      "expected_s": 5051.511,
+      "family": "M-H-M",
+      "gap_to_best_p10_s": 0.466,
+      "gap_to_best_p90_s": 27.731,
+      "mean_forced_sc_s": 5252.907,
+      "mean_no_sc_s": 5051.553,
+      "mean_s": 5196.039,
+      "p10_s": 5039.236,
+      "p50_s": 5134.951,
+      "p90_s": 5424.487,
+      "p_beats_baseline": 0.093,
+      "p_beats_best": 0.093,
+      "plan": "M-12-H-32-M",
+      "rank_forced_sc": 8,
+      "rank_no_sc": 6,
+      "std_s": 163.217,
+      "stops": 2,
+      "windows": [
+        [
+          1,
+          9,
+          17
+        ],
+        [
+          2,
+          28,
+          36
+        ]
+      ]
+    },
+    {
+      "cvar90_s": 5544.002,
+      "expected_s": 5051.506,
+      "family": "H-M-M",
+      "gap_to_best_p10_s": 0.116,
+      "gap_to_best_p90_s": 28.781,
+      "mean_forced_sc_s": 5252.859,
+      "mean_no_sc_s": 5051.556,
+      "mean_s": 5196.071,
+      "p10_s": 5038.906,
+      "p50_s": 5135.916,
+      "p90_s": 5423.875,
+      "p_beats_baseline": 0.098,
+      "p_beats_best": 0.098,
+      "plan": "H-19-M-32-M",
+      "rank_forced_sc": 7,
+      "rank_no_sc": 8,
+      "std_s": 163.496,
+      "stops": 2,
+      "windows": [
+        [
+          1,
+          15,
+          24
+        ],
+        [
+          2,
+          28,
+          36
+        ]
+      ]
+    },
+    {
+      "cvar90_s": 5552.325,
+      "expected_s": 5062.932,
+      "family": "M-H-H-H",
+      "gap_to_best_p10_s": 16.783,
+      "gap_to_best_p90_s": 32.957,
+      "mean_forced_sc_s": 5263.967,
+      "mean_no_sc_s": 5062.908,
+      "mean_s": 5207.398,
+      "p10_s": 5054.973,
+      "p50_s": 5144.361,
+      "p90_s": 5431.006,
+      "p_beats_baseline": 0.001,
+      "p_beats_best": 0.001,
+      "plan": "M-7-H-19-H-32-H",
+      "rank_forced_sc": 10,
+      "rank_no_sc": 9,
+      "std_s": 161.547,
+      "stops": 3,
+      "windows": [
+        [
+          1,
+          5,
+          12
+        ],
+        [
+          2,
+          14,
+          25
+        ],
+        [
+          3,
+          28,
+          37
+        ]
+      ]
+    },
+    {
+      "cvar90_s": 5552.869,
+      "expected_s": 5062.932,
+      "family": "H-H-H-M",
+      "gap_to_best_p10_s": 15.943,
+      "gap_to_best_p90_s": 34.435,
+      "mean_forced_sc_s": 5263.795,
+      "mean_no_sc_s": 5062.908,
+      "mean_s": 5207.47,
+      "p10_s": 5055.061,
+      "p50_s": 5144.489,
+      "p90_s": 5433.099,
+      "p_beats_baseline": 0.003,
+      "p_beats_best": 0.003,
+      "plan": "H-13-H-26-H-38-M",
+      "rank_forced_sc": 9,
+      "rank_no_sc": 10,
+      "std_s": 161.705,
+      "stops": 3,
+      "windows": [
+        [
+          1,
+          8,
+          17
+        ],
+        [
+          2,
+          20,
+          31
+        ],
+        [
+          3,
+          33,
+          40
+        ]
+      ]
+    }
+  ],
+  "round": 10,
+  "search": {
+    "max_stops": 3,
+    "min_stint_laps": 5,
+    "n_top_strategies": 50,
+    "per_family": 3,
+    "table_rows": 10,
+    "window_tolerance_s": 1.0
+  },
+  "season": 2026,
+  "seed": 42,
+  "version": "optimise-1"
+}
